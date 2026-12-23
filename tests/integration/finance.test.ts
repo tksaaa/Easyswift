@@ -1,0 +1,63 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { assigned, complete, count, E, ok, order, rows, signIn, slot, world, type World } from "./helpers";
+let w: World; beforeAll(async () => { w = await world(); });
+const today = () => new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
+const confirmed = async (h: number, d = 1) => { const id = await order(w, { scheduled_start: slot(h, d) }); ok(await w.owner.post(`/orders/${id}/status`, { to: "confirmed" })); return id; };
+
+describe("payments", () => {
+  it("records a payment once however often it is submitted, and keeps payment status separate", async () => {
+    const id = await confirmed(9), key = crypto.randomUUID(), b = { order_id: id, amount_minor: 3000, method: "cash" };
+    const r = await Promise.all([1, 2, 3].map(() => w.owner.post("/payments", b, key))); expect(r.some((x) => x.status === 200)).toBe(true);
+    expect((await w.owner.post("/payments", b, key)).body.duplicate).toBe(true);
+    expect(await count("SELECT COUNT(*) n FROM payments WHERE order_id=?", id)).toBe(1);
+    expect(ok(await w.owner.get(`/orders/${id}`))).toMatchObject({ status: "confirmed", payment_status: "partial", paid_minor: 3000 });
+    expect((await w.owner.post("/payments", { ...b, amount_minor: 4000 }, key)).body.error).toBe("idempotency_mismatch");
+  });
+  it("refuses overpayment, over-refund and payment on drafts, leaving nothing behind", async () => {
+    const id = await confirmed(10);
+    expect((await w.owner.post("/payments", { order_id: id, amount_minor: 8001, method: "cash" })).body.error).toBe("overpayment");
+    expect(await count("SELECT COUNT(*) n FROM payments WHERE order_id=?", id)).toBe(0); expect(await count("SELECT COUNT(*) n FROM batch_guards")).toBe(0);
+    const pay = ok(await w.owner.post("/payments", { order_id: id, amount_minor: 8000, method: "card" })).id; expect(ok(await w.owner.get(`/orders/${id}`)).payment_status).toBe("paid");
+    expect((await w.owner.post(`/payments/${pay}/refund`, { amount_minor: 8001, reason: "too much" })).body.error).toBe("refund_exceeds_payment");
+    ok(await w.owner.post(`/payments/${pay}/refund`, { amount_minor: 2000, reason: "Late arrival" }));
+    const race = await Promise.all([1, 2].map(() => w.owner.post(`/payments/${pay}/refund`, { amount_minor: 4000, reason: "race test" }))); expect(race.filter((x) => x.status === 200)).toHaveLength(1);
+    ok(await w.owner.post(`/payments/${pay}/refund`, { amount_minor: 2000, reason: "Rest" }));
+    expect(ok(await w.owner.get(`/orders/${id}`))).toMatchObject({ payment_status: "refunded", refunded_minor: 8000 });
+    expect((await w.owner.post("/payments", { order_id: await order(w), amount_minor: 100, method: "cash" })).body.error).toBe("order_not_payable");
+  });
+  it("closes a day once and rejects later changes to it", async () => {
+    const id = await confirmed(11), d = today(), e = ok(await w.owner.get(`/reconciliation/${d}`)).rows.find((r: { method: string }) => r.method === "bank_transfer");
+    ok(await w.owner.post("/payments", { order_id: id, amount_minor: 1500, method: "bank_transfer" })); const close = (x: object) => w.owner.post(`/reconciliation/${d}`, { method: "bank_transfer", ...x });
+    expect((await close({ counted_minor: e.expected + 1400 })).body.error).toBe("reason_required");
+    expect(ok(await close({ counted_minor: e.expected + 1400, note: "1 AED bank fee" })).difference_minor).toBe(-100);
+    expect((await w.owner.post("/payments", { order_id: id, amount_minor: 100, method: "bank_transfer" })).body.error).toBe("day_closed"); expect((await close({ counted_minor: 0, note: "x" })).body.error).toBe("day_closed");
+  });
+});
+it("voids expenses instead of deleting them and keeps the ledger equal to its sources", async () => {
+  const e = ok(await w.owner.post("/expenses", { category_id: "exc_fuel", amount_minor: 12000, spent_on: today(), zone_id: w.zone })).id; ok(await w.owner.post("/expenses", { category_id: "exc_marketing", amount_minor: 5000, spent_on: today() }));
+  ok(await w.owner.post(`/expenses/${e}/void`, { reason: "Entered twice" })); expect((await w.owner.post(`/expenses/${e}/void`, { reason: "again" })).body.error).toBe("already_voided");
+  const i = ok(await w.owner.get("/finance/integrity")); expect(i.orders).toEqual([]); expect(i.ledger.ledger_minor).toBe(i.ledger.source_minor);
+  await expect(rows("UPDATE financial_transactions SET amount_minor=0")).rejects.toThrow(/append_only/);
+});
+it("counts revenue on completion, without VAT, and matches the per-service and per-zone totals", async () => {
+  ok(await w.owner.put("/settings", { vat_enabled: true, vat_bp: 500, prices_include_vat: false })); const id = await assigned(w, { scheduled_start: slot(12) }); ok(await w.owner.put("/settings", { vat_enabled: false }));
+  expect(ok(await w.owner.get(`/orders/${id}`))).toMatchObject({ tax_minor: 400, total_minor: 8400 });
+  const q = `?preset=custom&from=${today()}&to=${new Date(slot(12) + 4 * 3600_000).toISOString().slice(0, 10)}`, over = async () => ok(await w.owner.get("/analytics/overview" + q)).current;
+  const before = await over(); await complete(w, id); const after = await over();
+  expect(after.revenue_minor - before.revenue_minor).toBe(8000); expect(after.completed - before.completed).toBe(1); expect(after.net_profit_minor).toBe(after.revenue_minor - after.expenses_minor);
+  const sum = (x: { revenue_minor: number }[]) => x.reduce((s, y) => s + y.revenue_minor, 0);
+  expect([sum(ok(await w.owner.get("/analytics/breakdowns" + q)).services), sum(ok(await w.owner.get("/analytics/areas" + q + "&by=zone")).rows), sum(ok(await w.owner.get("/analytics/trends" + q)).rows)]).toEqual([after.revenue_minor, after.revenue_minor, after.revenue_minor]);
+});
+it("issues invoice and receipt PDFs in both languages and keeps the file private", async () => {
+  const id = await assigned(w, { scheduled_start: slot(15) }); expect((await w.owner.post("/invoices", { order_id: id, kind: "receipt" })).body.error).toBe("receipt_needs_payment");
+  ok(await w.owner.post("/payments", { order_id: id, amount_minor: 8000, method: "cash" }));
+  const a = ok(await w.owner.post("/invoices", { order_id: id, language: "ar" })), b = ok(await w.owner.post("/invoices", { order_id: id, kind: "receipt", language: "en" })); expect(a.number).toMatch(/^INV-\d{4}-\d{5}$/); expect(b.number).toMatch(/^RCT-/);
+  const media = (await rows("SELECT media_id FROM invoices WHERE id=?", a.id))[0]!, f = await w.owner.get(`/files/${media.media_id}`);
+  expect(f.headers.get("content-type")).toBe("application/pdf"); expect(f.headers.get("cache-control")).toContain("no-store"); expect(f.text.slice(0, 5)).toBe("%PDF-");
+  expect((await (await signIn("dispatcher")).get(`/files/${media.media_id}`)).status).toBe(404); expect((await E.MEDIA.list()).objects.length).toBeGreaterThanOrEqual(2);
+});
+it("hides money from people without finance access", async () => {
+  const d = await signIn("dispatcher"), k = ok(await d.get("/analytics/overview")).current; expect(Object.keys(k).filter((x) => x.endsWith("_minor"))).toEqual([]);
+  for (const p of ["/payments", "/expenses", "/ledger", "/invoices", "/finance/integrity"]) expect((await d.get(p)).status).toBe(403);
+  expect((await d.get("/analytics/heatmap?metric=revenue")).body.error).toBe("forbidden");
+});
