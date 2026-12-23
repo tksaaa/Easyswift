@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "easyswift-dev",
+  "main": "apps/worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "dist/web", "binding": "ASSETS", "run_worker_first": ["/*", "!/assets/*", "!/brand/*"], "not_found_handling": "none" },
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf", "**/*.bin"], "fallthrough": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "easyswift-dev", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "easyswift-dev-media" }, { "binding": "BACKUPS", "bucket_name": "easyswift-dev-backups" }],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "easyswift-dev-jobs" }],
+    "consumers": [{ "queue": "easyswift-dev-jobs", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 5, "dead_letter_queue": "easyswift-dev-dlq" }, { "queue": "easyswift-dev-dlq", "max_batch_size": 10, "max_batch_timeout": 5 }]
+  },
+  "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "30 20 * * *"] },
+  "observability": { "enabled": true },
+  "vars": { "APP_ENV": "development", "WHATSAPP_ADAPTER": "dev", "AI_ADAPTER": "rules", "ROUTING_ADAPTER": "approximate", "GEOCODING_ADAPTER": "districts" },
+  "dev": { "port": 8787 }
+}
