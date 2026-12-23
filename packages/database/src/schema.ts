@@ -1,0 +1,382 @@
+/**
+ * EasySwift D1 schema (Drizzle). Property names equal column names on purpose, so the
+ * same identifiers are used by Drizzle queries, raw analytics SQL and API payloads.
+ * Conventions: ids = text, time = unix ms integer, money = integer minor units (fils), booleans = 0/1.
+ */
+import { sql } from "drizzle-orm";
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+
+const now = sql`(unixepoch() * 1000)`;
+const id = () => text().primaryKey();
+const ts = () => integer().notNull().default(now);
+const flag = (d: 0 | 1 = 0) => integer().notNull().default(d);
+const minor = () => integer().notNull().default(0);
+const num = (d = 0) => integer().notNull().default(d);
+const mk = () => ({ id: id(), created_at: ts(), updated_at: ts() });
+/** Foreign key helper; the callback is lazy so tables may reference each other in any order. */
+const fk = (f: () => AnySQLiteColumn) => text().references(f);
+
+/* ───────────── Identity ───────────── */
+export const users = sqliteTable("users", {
+  ...mk(),
+  email: text().notNull(),
+  name: text().notNull(),
+  password_hash: text(),
+  locale: text().notNull().default("ar"),
+  active: flag(1),
+  must_change_password: flag(0),
+  employee_id: fk(() => employees.id),
+  last_login_at: integer(),
+}, (t) => [uniqueIndex("users_email_uq").on(t.email), uniqueIndex("users_employee_uq").on(t.employee_id)]);
+export const roles = sqliteTable("roles", { id: id(), name_en: text().notNull(), name_ar: text().notNull(), system: flag(0), created_at: ts() });
+export const permissions = sqliteTable("permissions", { id: id(), area: text().notNull() });
+export const role_permissions = sqliteTable("role_permissions", {
+  role_id: text().notNull().references(() => roles.id, { onDelete: "cascade" }),
+  permission_id: text().notNull().references(() => permissions.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.role_id, t.permission_id] })]);
+export const user_roles = sqliteTable("user_roles", {
+  user_id: text().notNull().references(() => users.id, { onDelete: "cascade" }),
+  role_id: text().notNull().references(() => roles.id),
+}, (t) => [primaryKey({ columns: [t.user_id, t.role_id] })]);
+export const sessions = sqliteTable("sessions", {
+  id: id(), // SHA-256 of the cookie token, never the token itself
+  user_id: text().notNull().references(() => users.id, { onDelete: "cascade" }),
+  created_at: ts(), expires_at: integer().notNull(), last_seen_at: ts(), user_agent: text(),
+}, (t) => [index("sessions_user_ix").on(t.user_id), index("sessions_exp_ix").on(t.expires_at)]);
+export const rate_limits = sqliteTable("rate_limits", { key: id(), count: num(), reset_at: integer().notNull() });
+export const settings = sqliteTable("settings", { key: id(), value: text().notNull(), is_public: flag(0), updated_at: ts(), updated_by: text() });
+export const feature_flags = sqliteTable("feature_flags", { key: id(), enabled: flag(0), updated_at: ts(), updated_by: text() });
+export const audit_logs = sqliteTable("audit_logs", {
+  id: id(), at: ts(), actor_id: text(), action: text().notNull(), entity: text().notNull(), entity_id: text(), detail: text(), correlation_id: text(),
+}, (t) => [index("audit_at_ix").on(t.at), index("audit_entity_ix").on(t.entity, t.entity_id)]);
+
+/* ───────────── Customers ───────────── */
+export const customers = sqliteTable("customers", {
+  ...mk(),
+  name: text().notNull(),
+  phone: text(), // E.164; null only after erasure or merge
+  language: text().notNull().default("ar"),
+  status: text().notNull().default("active"),
+  vip: flag(0),
+  source: text(),
+  campaign_id: fk(() => campaigns.id),
+  comm_pref: text().notNull().default("whatsapp"),
+  marketing_consent: flag(0),
+  opted_out: flag(0),
+  notes: text(),
+  merged_into_id: text(),
+  erased_at: integer(),
+}, (t) => [
+  uniqueIndex("customers_phone_uq").on(t.phone), index("customers_created_ix").on(t.created_at), index("customers_name_ix").on(t.name),
+  check("customers_status_ck", sql`${t.status} in ('active','blocked','merged','erased')`),
+]);
+export const customer_locations = sqliteTable("customer_locations", {
+  ...mk(),
+  customer_id: fk(() => customers.id).notNull(),
+  label: text(), address: text(), lat: real(), lng: real(),
+  source: text().notNull().default("manual_pin"),
+  verified: flag(0),
+  original: text(), // untouched source payload
+}, (t) => [index("cloc_customer_ix").on(t.customer_id),
+  check("cloc_lat_ck", sql`${t.lat} is null or (${t.lat} between -90 and 90)`),
+  check("cloc_lng_ck", sql`${t.lng} is null or (${t.lng} between -180 and 180)`)]);
+export const vehicles = sqliteTable("vehicles", {
+  ...mk(),
+  customer_id: fk(() => customers.id).notNull(),
+  make: text(), model: text(), category_id: fk(() => vehicle_categories.id), color: text(), plate: text(), notes: text(),
+  preferred_service_id: fk(() => services.id), active: flag(1),
+}, (t) => [index("vehicles_customer_ix").on(t.customer_id)]);
+export const customer_notes = sqliteTable("customer_notes", {
+  id: id(), created_at: ts(), customer_id: fk(() => customers.id).notNull(), author_id: text(), body: text().notNull(),
+}, (t) => [index("cnotes_customer_ix").on(t.customer_id)]);
+export const consent_records = sqliteTable("consent_records", {
+  id: id(), at: ts(), customer_id: fk(() => customers.id).notNull(), kind: text().notNull(), granted: integer().notNull(), source: text().notNull(), actor_id: text(),
+}, (t) => [index("consent_customer_ix").on(t.customer_id, t.at)]);
+
+/* ───────────── Catalog ───────────── */
+export const vehicle_categories = sqliteTable("vehicle_categories", { ...mk(), name_en: text().notNull(), name_ar: text().notNull(), sort: num(), active: flag(1) });
+export const service_categories = sqliteTable("service_categories", { ...mk(), name_en: text().notNull(), name_ar: text().notNull(), sort: num(), active: flag(1) });
+export const services = sqliteTable("services", {
+  ...mk(),
+  category_id: fk(() => service_categories.id),
+  kind: text().notNull().default("service"), // service | package | addon
+  name_en: text().notNull(), name_ar: text().notNull(), description_en: text(), description_ar: text(),
+  duration_min: num(60), taxable: flag(1), active: flag(1), is_public: flag(0), sort: num(), material_cost_minor: minor(),
+}, (t) => [check("services_dur_ck", sql`${t.duration_min} between 0 and 1440`), check("services_kind_ck", sql`${t.kind} in ('service','package','addon')`)]);
+export const package_items = sqliteTable("package_items", {
+  ...mk(), package_id: fk(() => services.id).notNull(), service_id: fk(() => services.id).notNull(), qty: num(1),
+}, (t) => [uniqueIndex("pkg_items_uq").on(t.package_id, t.service_id)]);
+export const service_prices = sqliteTable("service_prices", {
+  ...mk(),
+  service_id: fk(() => services.id).notNull(),
+  vehicle_category_id: fk(() => vehicle_categories.id), // null = base price
+  price_minor: integer().notNull(), effective_from: text().notNull(), effective_to: text(),
+}, (t) => [index("sprices_ix").on(t.service_id, t.vehicle_category_id, t.effective_from), check("sprices_ck", sql`${t.price_minor} >= 0`)]);
+export const promotions = sqliteTable("promotions", {
+  ...mk(),
+  code: text().notNull(), name: text().notNull(), kind: text().notNull().default("percent"), // percent (basis points) | fixed (fils)
+  value: integer().notNull(), min_order_minor: minor(), max_uses: integer(), used_count: num(), starts_on: text(), ends_on: text(), campaign_id: fk(() => campaigns.id), active: flag(1),
+}, (t) => [uniqueIndex("promo_code_uq").on(t.code), check("promo_uses_ck", sql`${t.max_uses} is null or ${t.used_count} <= ${t.max_uses}`), check("promo_val_ck", sql`${t.value} >= 0 and (${t.kind} = 'fixed' or ${t.value} <= 10000)`)]);
+
+/* ───────────── Workforce ───────────── */
+export const employees = sqliteTable("employees", {
+  ...mk(),
+  name: text().notNull(), phone: text(), email: text(), job_title: text(), status: text().notNull().default("active"),
+  zone_id: fk(() => zones.id), available: flag(1), hired_on: text(), notes: text(),
+}, (t) => [check("emp_status_ck", sql`${t.status} in ('active','on_leave','terminated')`)]);
+export const teams = sqliteTable("teams", {
+  ...mk(), name: text().notNull(), leader_id: fk(() => employees.id), zone_id: fk(() => zones.id), vehicle_label: text(), daily_capacity: num(8), available: flag(1), active: flag(1),
+});
+export const team_members = sqliteTable("team_members", {
+  ...mk(), team_id: fk(() => teams.id).notNull(), employee_id: fk(() => employees.id).notNull(),
+}, (t) => [uniqueIndex("team_members_uq").on(t.team_id, t.employee_id), index("team_members_emp_ix").on(t.employee_id)]);
+export const employee_schedules = sqliteTable("employee_schedules", {
+  ...mk(), employee_id: fk(() => employees.id).notNull(), weekday: integer().notNull(), start_time: text().notNull(), end_time: text().notNull(),
+}, (t) => [uniqueIndex("emp_sched_uq").on(t.employee_id, t.weekday), check("emp_sched_wd_ck", sql`${t.weekday} between 0 and 6`)]);
+export const employee_availability = sqliteTable("employee_availability", {
+  ...mk(), employee_id: fk(() => employees.id).notNull(), kind: text().notNull().default("leave"), date_from: text().notNull(), date_to: text().notNull(), reason: text(),
+}, (t) => [index("emp_avail_ix").on(t.employee_id, t.date_from)]);
+export const attendance = sqliteTable("attendance", {
+  ...mk(), employee_id: fk(() => employees.id).notNull(), day: text().notNull(), check_in_at: integer(), check_out_at: integer(), corrected_by: text(), correction_reason: text(),
+}, (t) => [uniqueIndex("attendance_uq").on(t.employee_id, t.day), check("attendance_ck", sql`${t.check_out_at} is null or ${t.check_out_at} >= ${t.check_in_at}`)]);
+
+/* ───────────── Geography ───────────── */
+export const operating_regions = sqliteTable("operating_regions", {
+  ...mk(), name_en: text().notNull(), name_ar: text().notNull(), west: real().notNull(), south: real().notNull(), east: real().notNull(), north: real().notNull(), active: flag(0),
+});
+export const districts = sqliteTable("districts", {
+  ...mk(), region_id: fk(() => operating_regions.id), zone_id: fk(() => zones.id), name_en: text().notNull(), name_ar: text().notNull(),
+  lat: real(), lng: real(), // reference point only; never a boundary
+  source: text(), verified: flag(0), active: flag(1),
+});
+export const zones = sqliteTable("zones", {
+  ...mk(), region_id: fk(() => operating_regions.id), code: text().notNull(), name_en: text().notNull(), name_ar: text().notNull(), color: text().notNull().default("#35559E"),
+  active: flag(0), priority: num(), // overlap winner: highest priority, then smallest area, then code
+  geometry: text(), area_km2: real(), west: real(), south: real(), east: real(), north: real(), approved: flag(0), synthetic: flag(0),
+  open_time: text(), close_time: text(), daily_capacity: integer(), travel_fee_minor: minor(), min_order_minor: minor(), deleted_at: integer(),
+}, (t) => [uniqueIndex("zones_code_uq").on(t.code), index("zones_bbox_ix").on(t.active, t.west, t.east)]);
+export const zone_services = sqliteTable("zone_services", {
+  zone_id: text().notNull().references(() => zones.id, { onDelete: "cascade" }), service_id: fk(() => services.id).notNull(), available: flag(1),
+}, (t) => [primaryKey({ columns: [t.zone_id, t.service_id] })]);
+export const route_plans = sqliteTable("route_plans", {
+  ...mk(), day: text().notNull(), name: text(), team_id: fk(() => teams.id), employee_id: fk(() => employees.id), status: text().notNull().default("draft"), provider: text().notNull(), approximate: flag(1),
+  distance_m: num(), duration_s: num(), fuel_cost_minor: minor(), geometry: text(), created_by: text(),
+}, (t) => [index("route_day_ix").on(t.day)]);
+export const route_stops = sqliteTable("route_stops", {
+  id: id(), plan_id: text().notNull().references(() => route_plans.id, { onDelete: "cascade" }), order_id: fk(() => orders.id).notNull(), seq: integer().notNull(), distance_m: num(), duration_s: num(),
+}, (t) => [uniqueIndex("route_stops_uq").on(t.plan_id, t.order_id)]);
+export const travel_estimates = sqliteTable("travel_estimates", { key: id(), distance_m: integer().notNull(), duration_s: integer().notNull(), provider: text().notNull(), approximate: integer().notNull(), expires_at: integer().notNull() });
+export const geo_aggregates = sqliteTable("geo_aggregates", {
+  day: text().notNull(), zone_id: text().notNull(), district_id: text().notNull(), orders: integer().notNull(), completed: integer().notNull(), cancelled: integer().notNull(), revenue_minor: integer().notNull(), computed_at: ts(),
+}, (t) => [primaryKey({ columns: [t.day, t.zone_id, t.district_id] })]);
+
+/* ───────────── Orders ───────────── */
+export const orders = sqliteTable("orders", {
+  ...mk(),
+  ref: text().notNull(),
+  customer_id: fk(() => customers.id).notNull(), vehicle_id: fk(() => vehicles.id), vehicle_category_id: fk(() => vehicle_categories.id),
+  status: text().notNull().default("draft"),
+  payment_status: text().notNull().default("unpaid"), // unpaid | partial | paid | refunded
+  source: text().notNull().default("manual"), campaign_id: fk(() => campaigns.id), conversation_id: fk(() => conversations.id),
+  ai_generated: flag(0), confirmed_by: text(), priority: num(),
+  scheduled_start: integer(), scheduled_end: integer(),
+  address: text(), lat: real(), lng: real(), location_source: text(), location_status: text().notNull().default("missing"), // missing | unverified | verified
+  original_location: text(), h3: text(),
+  district_id: fk(() => districts.id), district_estimated: flag(0), zone_id: fk(() => zones.id), coverage: text().notNull().default("unknown"), // unknown | inside | outside
+  employee_id: fk(() => employees.id), team_id: fk(() => teams.id), accepted_at: integer(),
+  subtotal_minor: minor(), travel_fee_minor: minor(), discount_minor: minor(), tax_minor: minor(), total_minor: minor(), vat_bp: num(), promotion_id: fk(() => promotions.id),
+  paid_minor: minor(), refunded_minor: minor(), payment_method: text(), subscription_id: fk(() => subscriptions.id), subscription_value_minor: minor(),
+  customer_notes: text(), internal_notes: text(), cancel_reason: text(),
+  travel_distance_m: integer(), travel_duration_s: integer(), travel_estimated: flag(1),
+  departed_at: integer(), arrived_at: integer(), started_at: integer(), washed_at: integer(), completed_at: integer(), cancelled_at: integer(),
+  recurring_id: fk(() => recurring_bookings.id), idempotency_key: text(), version: num(1), rating: integer(), rating_comment: text(),
+}, (t) => [
+  uniqueIndex("orders_ref_uq").on(t.ref), uniqueIndex("orders_idem_uq").on(t.idempotency_key),
+  index("orders_status_ix").on(t.status, t.scheduled_start), index("orders_sched_ix").on(t.scheduled_start), index("orders_created_ix").on(t.created_at),
+  index("orders_customer_ix").on(t.customer_id, t.created_at), index("orders_zone_ix").on(t.zone_id, t.scheduled_start), index("orders_district_ix").on(t.district_id, t.scheduled_start),
+  index("orders_emp_ix").on(t.employee_id, t.scheduled_start), index("orders_team_ix").on(t.team_id, t.scheduled_start), index("orders_completed_ix").on(t.completed_at), index("orders_h3_ix").on(t.h3),
+  check("orders_status_ck", sql`${t.status} in ('draft','pending_confirmation','confirmed','scheduled','assigned','on_the_way','arrived','washing','quality_check','completed','cancelled')`),
+  check("orders_money_ck", sql`${t.subtotal_minor} >= 0 and ${t.travel_fee_minor} >= 0 and ${t.discount_minor} >= 0 and ${t.tax_minor} >= 0 and ${t.total_minor} >= 0`),
+  check("orders_paid_ck", sql`${t.paid_minor} >= 0 and ${t.paid_minor} - ${t.refunded_minor} <= ${t.total_minor}`),
+  check("orders_refund_ck", sql`${t.refunded_minor} >= 0 and ${t.refunded_minor} <= ${t.paid_minor}`),
+  check("orders_rating_ck", sql`${t.rating} is null or ${t.rating} between 1 and 5`),
+]);
+export const order_items = sqliteTable("order_items", {
+  id: id(), order_id: fk(() => orders.id).notNull(), service_id: fk(() => services.id), kind: text().notNull(), name_en: text().notNull(), name_ar: text().notNull(),
+  qty: num(1), unit_minor: integer().notNull(), total_minor: integer().notNull(), duration_min: num(), taxable: flag(1), material_cost_minor: minor(),
+}, (t) => [index("oitems_order_ix").on(t.order_id), index("oitems_service_ix").on(t.service_id), check("oitems_ck", sql`${t.qty} > 0 and ${t.unit_minor} >= 0 and ${t.total_minor} = ${t.qty} * ${t.unit_minor}`)]);
+export const order_status_history = sqliteTable("order_status_history", {
+  id: id(), order_id: fk(() => orders.id).notNull(), at: ts(), from_status: text(), to_status: text().notNull(), actor_id: text(), reason: text(), override: flag(0),
+}, (t) => [index("osh_order_ix").on(t.order_id, t.at)]);
+export const order_assignments = sqliteTable("order_assignments", {
+  id: id(), order_id: fk(() => orders.id).notNull(), at: ts(), employee_id: text(), team_id: text(), actor_id: text(), source: text().notNull().default("manual"),
+}, (t) => [index("oasg_order_ix").on(t.order_id)]);
+export const order_notes = sqliteTable("order_notes", {
+  id: id(), order_id: fk(() => orders.id).notNull(), created_at: ts(), author_id: text(), body: text().notNull(),
+}, (t) => [index("onotes_order_ix").on(t.order_id)]);
+export const media_assets = sqliteTable("media_assets", {
+  id: id(), created_at: ts(), r2_key: text().notNull(), mime: text().notNull(), size: integer().notNull(), kind: text().notNull(), // before | after | whatsapp | invoice | report
+  sha256: text(), order_id: fk(() => orders.id), message_id: text(), uploaded_by: text(), deleted_at: integer(),
+}, (t) => [uniqueIndex("media_key_uq").on(t.r2_key), index("media_order_ix").on(t.order_id)]);
+/** One row per 15-minute slot a person or team is busy. The primary key is the double-booking guard. */
+export const resource_slots = sqliteTable("resource_slots", {
+  resource: text().notNull(), // 'e:<employee>' | 't:<team>'
+  slot: integer().notNull(), order_id: fk(() => orders.id).notNull(),
+}, (t) => [primaryKey({ columns: [t.resource, t.slot] }), index("slots_order_ix").on(t.order_id)]);
+export const recurring_bookings = sqliteTable("recurring_bookings", {
+  ...mk(), customer_id: fk(() => customers.id).notNull(), vehicle_id: fk(() => vehicles.id), location_id: fk(() => customer_locations.id), service_id: fk(() => services.id).notNull(),
+  interval_days: integer().notNull(), time: text().notNull(), next_on: text().notNull(), ends_on: text(), active: flag(1),
+}, (t) => [check("recur_ck", sql`${t.interval_days} between 1 and 365`)]);
+export const closures = sqliteTable("closures", { ...mk(), name: text().notNull(), kind: text().notNull().default("holiday"), date_from: text().notNull(), date_to: text().notNull(), zone_id: fk(() => zones.id) });
+export const incidents = sqliteTable("incidents", {
+  ...mk(), order_id: fk(() => orders.id), employee_id: fk(() => employees.id), severity: text().notNull().default("low"), body: text().notNull(), status: text().notNull().default("open"), resolution: text(),
+});
+
+/* ───────────── WhatsApp ───────────── */
+export const whatsapp_accounts = sqliteTable("whatsapp_accounts", { ...mk(), phone_number_id: text().notNull(), display_phone: text(), adapter: text().notNull(), active: flag(1) }, (t) => [uniqueIndex("wa_acc_uq").on(t.phone_number_id)]);
+export const conversations = sqliteTable("conversations", {
+  ...mk(), customer_id: fk(() => customers.id).notNull(), phone: text().notNull(), status: text().notNull().default("open"), // open | pending | closed
+  assigned_to: fk(() => users.id), unread: num(), last_message_at: integer(), last_inbound_at: integer(), last_preview: text(), summary: text(), intent: text(),
+}, (t) => [uniqueIndex("conv_phone_uq").on(t.phone), index("conv_last_ix").on(t.last_message_at)]);
+export const conversation_assignments = sqliteTable("conversation_assignments", { id: id(), at: ts(), conversation_id: fk(() => conversations.id).notNull(), user_id: text(), actor_id: text() });
+export const messages = sqliteTable("messages", {
+  id: id(), created_at: ts(), conversation_id: fk(() => conversations.id).notNull(), direction: text().notNull(), // in | out | note
+  type: text().notNull(), body: text(), payload: text(), provider_id: text(), idempotency_key: text(), template_id: text(), media_id: text(),
+  status: text().notNull().default("received"), // received | queued | sending | sent | delivered | read | failed
+  error: text(), attempts: num(), author_id: text(), provider_at: integer(), order_id: text(),
+}, (t) => [uniqueIndex("msg_provider_uq").on(t.provider_id), uniqueIndex("msg_idem_uq").on(t.idempotency_key), index("msg_conv_ix").on(t.conversation_id, t.created_at), index("msg_status_ix").on(t.status)]);
+export const message_events = sqliteTable("message_events", {
+  id: id(), at: ts(), message_id: fk(() => messages.id).notNull(), status: text().notNull(), provider_at: integer(), detail: text(),
+}, (t) => [uniqueIndex("msg_event_uq").on(t.message_id, t.status)]);
+export const message_templates = sqliteTable("message_templates", {
+  ...mk(), name: text().notNull(), language: text().notNull().default("ar"), category: text().notNull().default("utility"), body: text().notNull(),
+  approval: text().notNull().default("draft"), // draft | submitted | approved | rejected; approval itself happens in Meta
+  purpose: text(), active: flag(1),
+}, (t) => [uniqueIndex("tpl_uq").on(t.name, t.language)]);
+export const quick_replies = sqliteTable("quick_replies", { ...mk(), title: text().notNull(), body_ar: text().notNull(), body_en: text().notNull(), sort: num(), active: flag(1) });
+export const webhook_events = sqliteTable("webhook_events", {
+  id: id(), received_at: ts(), provider: text().notNull(), event_key: text().notNull(), payload: text(), status: text().notNull().default("pending"), // pending | done | failed | dead
+  attempts: num(), error: text(), processed_at: integer(), correlation_id: text(),
+}, (t) => [uniqueIndex("wh_key_uq").on(t.provider, t.event_key), index("wh_status_ix").on(t.status, t.received_at)]);
+export const integration_health = sqliteTable("integration_health", {
+  key: id(), status: text().notNull(), adapter: text().notNull(), detail: text(), last_ok_at: integer(), last_error_at: integer(), last_error: text(), error_count: num(), checked_at: ts(),
+});
+
+/* ───────────── Finance ───────────── */
+export const payments = sqliteTable("payments", {
+  id: id(), created_at: ts(), order_id: fk(() => orders.id), subscription_id: fk(() => subscriptions.id), customer_id: fk(() => customers.id), amount_minor: integer().notNull(), refunded_minor: minor(),
+  method: text().notNull(), received_at: integer().notNull(), reference: text(), note: text(), idempotency_key: text().notNull(), recorded_by: text(), reconciliation_id: fk(() => reconciliations.id), provider: text().notNull().default("manual"),
+}, (t) => [uniqueIndex("pay_idem_uq").on(t.idempotency_key), index("pay_order_ix").on(t.order_id), index("pay_at_ix").on(t.received_at), check("pay_ck", sql`${t.amount_minor} > 0 and ${t.refunded_minor} >= 0 and ${t.refunded_minor} <= ${t.amount_minor}`)]);
+export const refunds = sqliteTable("refunds", {
+  id: id(), created_at: ts(), payment_id: fk(() => payments.id).notNull(), order_id: fk(() => orders.id), amount_minor: integer().notNull(), method: text().notNull(), reason: text().notNull(), idempotency_key: text().notNull(), recorded_by: text(),
+}, (t) => [uniqueIndex("refund_idem_uq").on(t.idempotency_key), index("refund_pay_ix").on(t.payment_id), check("refund_ck", sql`${t.amount_minor} > 0`)]);
+export const expense_categories = sqliteTable("expense_categories", {
+  ...mk(), name_en: text().notNull(), name_ar: text().notNull(), kind: text().notNull().default("operating"), // direct = cost of service | operating
+  code: text(), active: flag(1),
+}, (t) => [uniqueIndex("expcat_code_uq").on(t.code)]);
+export const expenses = sqliteTable("expenses", {
+  ...mk(), category_id: fk(() => expense_categories.id).notNull(), amount_minor: integer().notNull(), spent_on: text().notNull(), description: text(), method: text().notNull().default("cash"),
+  order_id: fk(() => orders.id), employee_id: fk(() => employees.id), team_id: fk(() => teams.id), district_id: fk(() => districts.id), zone_id: fk(() => zones.id), vehicle_label: text(),
+  campaign_id: fk(() => campaigns.id), supplier_id: fk(() => suppliers.id), recorded_by: text(), voided_at: integer(), void_reason: text(), idempotency_key: text(),
+}, (t) => [uniqueIndex("exp_idem_uq").on(t.idempotency_key), index("exp_on_ix").on(t.spent_on), check("exp_ck", sql`${t.amount_minor} > 0`)]);
+/** Append-only ledger. Every money movement writes exactly one row, in the same batch as its source record. */
+export const financial_transactions = sqliteTable("financial_transactions", {
+  id: id(), at: ts(), kind: text().notNull(), // payment | refund | expense | expense_void | adjustment
+  source_id: text().notNull(), order_id: text(), amount_minor: integer().notNull(), // signed: money in is positive
+  method: text(), actor_id: text(), note: text(),
+}, (t) => [uniqueIndex("ft_source_uq").on(t.kind, t.source_id), index("ft_at_ix").on(t.at)]);
+export const invoices = sqliteTable("invoices", {
+  id: id(), created_at: ts(), number: text().notNull(), kind: text().notNull().default("invoice"), // invoice | receipt
+  order_id: fk(() => orders.id), payment_id: fk(() => payments.id), customer_id: fk(() => customers.id), language: text().notNull(), snapshot: text().notNull(), total_minor: integer().notNull(),
+  media_id: fk(() => media_assets.id), issued_by: text(), voided_at: integer(),
+}, (t) => [uniqueIndex("inv_number_uq").on(t.number), index("inv_order_ix").on(t.order_id)]);
+export const invoice_items = sqliteTable("invoice_items", {
+  id: id(), invoice_id: fk(() => invoices.id).notNull(), name_en: text().notNull(), name_ar: text().notNull(), qty: integer().notNull(), unit_minor: integer().notNull(), total_minor: integer().notNull(),
+});
+export const reconciliations = sqliteTable("reconciliations", {
+  id: id(), created_at: ts(), day: text().notNull(), method: text().notNull(), expected_minor: integer().notNull(), counted_minor: integer().notNull(), difference_minor: integer().notNull(), note: text(), closed_by: text(),
+}, (t) => [uniqueIndex("recon_uq").on(t.day, t.method), check("recon_ck", sql`${t.difference_minor} = ${t.counted_minor} - ${t.expected_minor}`)]);
+export const counters = sqliteTable("counters", { key: id(), value: integer().notNull() });
+
+/* ───────────── Growth ───────────── */
+export const subscription_plans = sqliteTable("subscription_plans", {
+  ...mk(), name_en: text().notNull(), name_ar: text().notNull(), period: text().notNull().default("monthly"), // weekly | monthly | prepaid
+  valid_days: num(30), credits: integer().notNull(), price_minor: integer().notNull(), max_vehicles: num(1), vehicle_category_id: fk(() => vehicle_categories.id), service_id: fk(() => services.id), cancellation_policy: text(), active: flag(1),
+}, (t) => [check("plan_ck", sql`${t.credits} > 0 and ${t.price_minor} >= 0 and ${t.valid_days} > 0`)]);
+export const subscriptions = sqliteTable("subscriptions", {
+  ...mk(), customer_id: fk(() => customers.id).notNull(), plan_id: fk(() => subscription_plans.id).notNull(), status: text().notNull().default("active"), // active | cancelled | expired
+  starts_on: text().notNull(), expires_on: text().notNull(), credits_total: integer().notNull(), credits_used: num(), price_minor: integer().notNull(), paid_minor: minor(), renewed_from_id: text(), cancel_reason: text(),
+}, (t) => [index("subs_customer_ix").on(t.customer_id), uniqueIndex("subs_renew_uq").on(t.renewed_from_id), check("subs_credits_ck", sql`${t.credits_used} >= 0 and ${t.credits_used} <= ${t.credits_total}`), check("subs_paid_ck", sql`${t.paid_minor} >= 0 and ${t.paid_minor} <= ${t.price_minor}`)]);
+export const subscription_vehicles = sqliteTable("subscription_vehicles", { subscription_id: fk(() => subscriptions.id).notNull(), vehicle_id: fk(() => vehicles.id).notNull() }, (t) => [primaryKey({ columns: [t.subscription_id, t.vehicle_id] })]);
+export const subscription_usage = sqliteTable("subscription_usage", {
+  id: id(), at: ts(), subscription_id: fk(() => subscriptions.id).notNull(), order_id: fk(() => orders.id).notNull(), delta: integer().notNull(), actor_id: text(),
+}, (t) => [uniqueIndex("subs_usage_uq").on(t.order_id, t.delta)]);
+export const loyalty_accounts = sqliteTable("loyalty_accounts", {
+  customer_id: text().primaryKey().references(() => customers.id), balance: num(), referral_code: text().notNull(), created_at: ts(),
+}, (t) => [uniqueIndex("loy_code_uq").on(t.referral_code), check("loy_ck", sql`${t.balance} >= 0`)]);
+export const loyalty_transactions = sqliteTable("loyalty_transactions", {
+  id: id(), at: ts(), customer_id: fk(() => customers.id).notNull(), kind: text().notNull(), // earn | redeem | referral | adjust
+  points: integer().notNull(), source_key: text().notNull(), order_id: text(), reward_id: text(), note: text(), actor_id: text(),
+}, (t) => [uniqueIndex("loy_src_uq").on(t.source_key), index("loy_customer_ix").on(t.customer_id)]);
+export const rewards = sqliteTable("rewards", { ...mk(), name_en: text().notNull(), name_ar: text().notNull(), points: integer().notNull(), value_minor: minor(), active: flag(1) }, (t) => [check("rewards_ck", sql`${t.points} > 0`)]);
+export const referrals = sqliteTable("referrals", {
+  id: id(), created_at: ts(), referrer_id: fk(() => customers.id).notNull(), referred_id: fk(() => customers.id).notNull(), status: text().notNull().default("pending"), rewarded_at: integer(),
+}, (t) => [uniqueIndex("referred_uq").on(t.referred_id), check("ref_self_ck", sql`${t.referrer_id} <> ${t.referred_id}`)]);
+export const campaigns = sqliteTable("campaigns", {
+  ...mk(), name: text().notNull(), channel: text().notNull().default("whatsapp"), tracking_code: text(), starts_on: text(), ends_on: text(), budget_minor: minor(), status: text().notNull().default("draft"), // draft | active | ended
+  audience: text().notNull().default("inactive"), template_id: fk(() => message_templates.id), zone_id: fk(() => zones.id), notes: text(),
+}, (t) => [uniqueIndex("camp_code_uq").on(t.tracking_code)]);
+export const campaign_attribution = sqliteTable("campaign_attribution", {
+  id: id(), at: ts(), campaign_id: fk(() => campaigns.id).notNull(), customer_id: fk(() => customers.id).notNull(), order_id: fk(() => orders.id), evidence: text().notNull(), // tracking_code | promo_code | staff
+}, (t) => [uniqueIndex("attr_order_uq").on(t.order_id)]);
+export const campaign_sends = sqliteTable("campaign_sends", { campaign_id: fk(() => campaigns.id).notNull(), customer_id: fk(() => customers.id).notNull(), message_id: text(), at: ts() }, (t) => [primaryKey({ columns: [t.campaign_id, t.customer_id] })]);
+
+/* ───────────── Inventory ───────────── */
+export const suppliers = sqliteTable("suppliers", { ...mk(), name: text().notNull(), phone: text(), email: text(), notes: text(), active: flag(1) });
+export const inventory_items = sqliteTable("inventory_items", {
+  ...mk(), name_en: text().notNull(), name_ar: text().notNull(), kind: text().notNull().default("consumable"), // product | chemical | consumable | tool
+  unit: text().notNull().default("pcs"), stock: num(), reorder_at: num(), unit_cost_minor: minor(), supplier_id: fk(() => suppliers.id), usage_per_order: real(), active: flag(1),
+}, (t) => [check("inv_stock_ck", sql`${t.stock} >= 0`)]);
+export const team_stock = sqliteTable("team_stock", { team_id: fk(() => teams.id).notNull(), item_id: fk(() => inventory_items.id).notNull(), qty: num() }, (t) => [primaryKey({ columns: [t.team_id, t.item_id] }), check("team_stock_ck", sql`${t.qty} >= 0`)]);
+export const purchases = sqliteTable("purchases", {
+  id: id(), created_at: ts(), supplier_id: fk(() => suppliers.id), item_id: fk(() => inventory_items.id).notNull(), qty: integer().notNull(), total_minor: integer().notNull(), purchased_on: text().notNull(), expense_id: fk(() => expenses.id), recorded_by: text(), idempotency_key: text().notNull(),
+}, (t) => [uniqueIndex("purchase_idem_uq").on(t.idempotency_key), check("purchase_ck", sql`${t.qty} > 0 and ${t.total_minor} >= 0`)]);
+export const stock_movements = sqliteTable("stock_movements", {
+  id: id(), at: ts(), item_id: fk(() => inventory_items.id).notNull(), kind: text().notNull(), // purchase | consume | allocate | return | adjust | waste
+  qty: integer().notNull(), unit_cost_minor: minor(), team_id: fk(() => teams.id), order_id: fk(() => orders.id), note: text(), actor_id: text(), idempotency_key: text().notNull(),
+}, (t) => [uniqueIndex("sm_idem_uq").on(t.idempotency_key), index("sm_item_ix").on(t.item_id, t.at)]);
+export const equipment = sqliteTable("equipment", {
+  ...mk(), name: text().notNull(), serial: text(), status: text().notNull().default("available"), // available | assigned | maintenance | retired
+  team_id: fk(() => teams.id), purchased_on: text(), cost_minor: minor(), next_maintenance_on: text(), notes: text(),
+});
+export const equipment_assignments = sqliteTable("equipment_assignments", { id: id(), at: ts(), equipment_id: fk(() => equipment.id).notNull(), team_id: fk(() => teams.id), actor_id: text() });
+export const maintenance_records = sqliteTable("maintenance_records", {
+  ...mk(), equipment_id: fk(() => equipment.id).notNull(), done_on: text().notNull(), kind: text().notNull().default("service"), cost_minor: minor(), next_due_on: text(), notes: text(),
+});
+
+/* ───────────── System ───────────── */
+export const notifications = sqliteTable("notifications", {
+  id: id(), at: ts(), category: text().notNull(), severity: text().notNull().default("info"), user_id: fk(() => users.id), permission: text(), params: text(), link: text(), dedupe_key: text(),
+}, (t) => [uniqueIndex("notif_dedupe_uq").on(t.dedupe_key), index("notif_at_ix").on(t.at)]);
+export const notification_reads = sqliteTable("notification_reads", { notification_id: text().notNull().references(() => notifications.id, { onDelete: "cascade" }), user_id: text().notNull().references(() => users.id, { onDelete: "cascade" }), at: ts() }, (t) => [primaryKey({ columns: [t.notification_id, t.user_id] })]);
+export const notification_prefs = sqliteTable("notification_prefs", { user_id: text().notNull().references(() => users.id, { onDelete: "cascade" }), category: text().notNull(), enabled: flag(1) }, (t) => [primaryKey({ columns: [t.user_id, t.category] })]);
+export const background_jobs = sqliteTable("background_jobs", {
+  id: id(), created_at: ts(), kind: text().notNull(), payload: text(), status: text().notNull().default("pending"), // pending | done | failed | dead
+  attempts: num(), error: text(), finished_at: integer(), correlation_id: text(), dedupe_key: text(),
+}, (t) => [uniqueIndex("jobs_dedupe_uq").on(t.dedupe_key), index("jobs_status_ix").on(t.status, t.created_at)]);
+export const idempotency_keys = sqliteTable("idempotency_keys", { key: id(), created_at: ts(), user_id: text(), request_hash: text().notNull(), response: text(), status: integer() });
+export const report_definitions = sqliteTable("report_definitions", {
+  ...mk(), name: text().notNull(), kind: text().notNull().default("daily"), language: text().notNull().default("ar"), hour: num(21), recipients: text(), active: flag(0),
+}, (t) => [check("repdef_ck", sql`${t.hour} between 0 and 23 and ${t.kind} in ('daily','weekly','monthly')`)]);
+export const generated_reports = sqliteTable("generated_reports", {
+  id: id(), created_at: ts(), definition_id: fk(() => report_definitions.id), kind: text().notNull(), language: text().notNull(), period_from: text().notNull(), period_to: text().notNull(), data: text().notNull(), media_id: fk(() => media_assets.id), dedupe_key: text(),
+}, (t) => [uniqueIndex("genrep_uq").on(t.dedupe_key)]);
+export const imports = sqliteTable("imports", {
+  id: id(), created_at: ts(), kind: text().notNull(), filename: text(), status: text().notNull(), total: integer().notNull(), inserted: num(), skipped: num(), failed: num(), errors: text(), created_ids: text(), actor_id: text(), rolled_back_at: integer(),
+});
+export const ai_requests = sqliteTable("ai_requests", { id: id(), at: ts(), actor_id: text(), purpose: text().notNull(), provider: text().notNull(), ok: integer().notNull(), detail: text(), duration_ms: integer() }, (t) => [index("ai_at_ix").on(t.at)]);
+export const request_metrics = sqliteTable("request_metrics", {
+  hour: integer().notNull(), route: text().notNull(), requests: num(), errors: num(), auth_failures: num(), total_ms: num(), max_ms: num(),
+}, (t) => [primaryKey({ columns: [t.hour, t.route] })]);
+/** A row with ok=0 violates the check and aborts the whole D1 batch: our compare-and-set primitive. */
+export const batch_guards = sqliteTable("batch_guards", { ok: integer().notNull() }, (t) => [check("batch_guard_ck", sql`${t.ok} = 1`)]);
