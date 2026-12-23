@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@font-face { font-family: Plex; src: url(/fonts/plex-la-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Plex; src: url(/fonts/plex-la-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: Plex; src: url(/fonts/plex-la-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: Plex; src: url(/fonts/plex-ar-400.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: Plex; src: url(/fonts/plex-ar-600.woff2) format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: Plex; src: url(/fonts/plex-ar-700.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF; }
+
+@theme inline {
+  --font-sans: Plex, system-ui, sans-serif;
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-sunk: var(--sunk); --color-line: var(--line); --color-ink: var(--ink); --color-mute: var(--mute);
+  --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-tint: var(--tint); --color-gold: #edbf69; --color-nav: var(--nav);
+  --color-good: var(--good); --color-warn: var(--warn); --color-bad: var(--bad); --color-bad-tint: var(--bad-tint); --color-warn-tint: var(--warn-tint); --color-good-tint: var(--good-tint);
+}
+:root {
+  --bg: #f5f7fb; --panel: #fff; --sunk: #eef2f9; --line: #dbe2ee; --ink: #182230; --mute: #55627a; --brand: #35559e; --brand-ink: #2c4a8d; --tint: #e8eefa; --nav: #35559e;
+  --good: #187a41; --warn: #8f5b00; --bad: #b92f2f; --bad-tint: #fdeceb; --warn-tint: #fdf3dd; --good-tint: #e5f5ec;
+  --c1: #3a62bd; --c2: #e08a1e; --c3: #8b5bd6; --c4: #0e9c86; --c5: #c79a00; --c6: #cf4f8c; --seq: 58, 98, 189;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #0e1626; --panel: #152036; --sunk: #1b2842; --line: #2a3957; --ink: #e8edf7; --mute: #a3b1cb; --brand: #4a6fc4; --brand-ink: #a9c1f5; --tint: #20335c; --nav: #13213f;
+  --good: #62cf92; --warn: #ecc063; --bad: #f58f8a; --bad-tint: #40212a; --warn-tint: #3b301b; --good-tint: #17382b;
+  --c1: #5f86e0; --c2: #e08128; --c3: #9a78e6; --c4: #12a08a; --c5: #b98a00; --c6: #d95c97; --seq: 120, 158, 240;
+  color-scheme: dark;
+}
+@layer base {
+  * { border-color: var(--line); }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 0.9375rem/1.55 var(--font-sans); font-variant-numeric: tabular-nums; }
+  button, [role="button"], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+  table { font-variant-numeric: tabular-nums; }
+}
+@layer components {
+  .field { @apply w-full min-h-10 rounded-md border border-line bg-panel px-3 py-2 text-ink placeholder:text-mute/80 disabled:bg-sunk disabled:text-mute aria-invalid:border-bad; }
+  .panel { @apply rounded-lg border border-line bg-panel; }
+  .lnk { @apply text-brand-ink underline-offset-4 hover:underline; }
+  .maplibregl-ctrl-attrib a { text-decoration: underline; }
+  p .lnk, .note .lnk { @apply underline; }
+}
+@media (pointer: coarse) { .field { min-height: 2.75rem; font-size: 1rem; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+@media print { .no-print { display: none !important; } body { background: #fff; } }
+.maplibregl-ctrl-group { background: var(--panel) !important; }
+[data-theme="dark"] .maplibregl-ctrl-group button span { filter: invert(1); }
+.maplibregl-map { font-family: inherit !important; }
+.recharts-surface:focus, .recharts-wrapper *:focus:not(:focus-visible) { outline: none; }
