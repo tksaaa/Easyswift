@@ -1,8 +1,9 @@
 /** Builds wrangler.<environment>.jsonc from infrastructure/wrangler.template.jsonc and environment variables. Names nothing secret.
- *  Refuses missing values, so a half-configured environment cannot be deployed.   node scripts/render-config.mjs staging|production */
+ *  Refuses missing values, so a half-configured environment cannot be deployed.   node scripts/render-config.mjs staging|production [--office]
+ *  --office leaves the public hosts to the separate storefront Worker and serves only the Access-protected app and team hosts. */
 import { readFileSync, writeFileSync } from "node:fs";
 
-const env = process.argv[2]; if (!["staging", "production"].includes(env)) { console.error("usage: node scripts/render-config.mjs staging|production"); process.exit(1); }
+const env = process.argv[2], office = process.argv.includes("--office"); if (!["staging", "production"].includes(env)) { console.error("usage: node scripts/render-config.mjs staging|production"); process.exit(1); }
 const optional = { WWW_HOST: "", WHATSAPP_ADAPTER: "none", WHATSAPP_API_VERSION: "v23.0", AI_ADAPTER: "rules", ROUTING_ADAPTER: "approximate", ROUTING_URL: "", GEOCODING_ADAPTER: "districts", GEOCODING_URL: "" };
 /** The owner's domain. An environment variable of the same name replaces any of these. */
 const D = "easyswift.online", hostsOf = env === "production" ? { PUBLIC_HOST: D, WWW_HOST: `www.${D}`, APP_HOST: `app.${D}`, TEAM_HOST: `team.${D}`, API_HOST: `api.${D}` } : { PUBLIC_HOST: `staging.${D}`, APP_HOST: `staging-app.${D}`, TEAM_HOST: `staging-team.${D}`, API_HOST: `staging-api.${D}` };
@@ -12,6 +13,7 @@ if (missing.length || bad.length) { console.error([missing.length && `Missing: $
 if (env === "production" && (vars.WHATSAPP_ADAPTER || "none") === "dev") { console.error("The development WhatsApp adapter cannot be used in production."); process.exit(1); }
 const cfg = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ""));
 const hosts = [vars.PUBLIC_HOST, vars.WWW_HOST, vars.APP_HOST, vars.TEAM_HOST, vars.API_HOST].filter(Boolean); if (new Set(hosts).size !== hosts.length) { console.error("Every hostname must be different."); process.exit(1); }
-cfg.routes = hosts.map((pattern) => ({ pattern, custom_domain: true })); if ((vars.AI_ADAPTER || "rules") === "workers-ai") cfg.ai = { binding: "AI" };
+cfg.routes = (office ? [vars.APP_HOST, vars.TEAM_HOST] : hosts).map((pattern) => ({ pattern, custom_domain: true })); if ((vars.AI_ADAPTER || "rules") === "workers-ai") cfg.ai = { binding: "AI" };
 for (const [k, v] of Object.entries(cfg.vars)) if (v === "") delete cfg.vars[k];
-writeFileSync(`wrangler.${env}.jsonc`, JSON.stringify(cfg, null, 2) + "\n"); console.log(`wrote wrangler.${env}.jsonc for ${hosts.join(", ")}`);
+if (office) cfg.name = `easyswift-${env}-office`;
+const file = `wrangler.${env}${office ? "-office" : ""}.jsonc`; writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n"); console.log(`wrote ${file} for ${cfg.routes.map((r) => r.pattern).join(", ")}`);

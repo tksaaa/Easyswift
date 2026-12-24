@@ -12,9 +12,23 @@ npx wrangler deploy --dry-run --config wrangler.storefront.jsonc
 npx wrangler deploy --config wrangler.storefront.jsonc
 ```
 
-## Full application deployment plan
+## Office release, 24 December 2026
 
-The following steps concern the separately gated application. R2 and Access could not be verified with the available authorization. Do not overwrite the public Worker with the full configuration until storage, authorization, secrets, backups and staging have passed their gates. Reuse the existing production database. Do not run a second bootstrap against existing records.
+The owner authorized the office on the domain. A second Worker, `easyswift-production-office`, serves `app.easyswift.online` and `team.easyswift.online`. It shares the production database with the storefront and owns the queues, the schedules and the two private R2 buckets. The storefront Worker is unchanged.
+
+Both hosts are behind one Cloudflare Access application that allows only the owner. The first owner exists and `needs_setup` is false, so no bootstrap token is set. Not done yet: a restore drill from a live backup, `api.easyswift.online` (needed for the WhatsApp webhook), `CREDENTIALS_KEY`, and staging.
+
+To add a member of staff: add their email to the Access policy, then create the user in the office with the same email.
+
+```sh
+export D1_DATABASE_ID=…  ACCESS_TEAM_DOMAIN=…  ACCESS_AUD=…
+npm run build:web
+node scripts/render-config.mjs production --office    # writes wrangler.production-office.jsonc, ignored by git
+npx wrangler deploy --dry-run --config wrangler.production-office.jsonc
+npx wrangler deploy --config wrangler.production-office.jsonc
+```
+
+Do not deploy without `--office` while the storefront Worker holds the public hosts.
 
 ## Shape
 

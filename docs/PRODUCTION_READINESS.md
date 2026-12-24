@@ -1,6 +1,6 @@
 # Readiness
 
-**24 December 2026** — [The public site](https://easyswift.online) is live in Arabic and English. The office, team portal and integrations remain offline. See [deployment](CLOUDFLARE_DEPLOYMENT.md) and [current verification](audit/REMEDIATION_TRACKER.md) for the latest status.
+**24 December 2026** — [The public site](https://easyswift.online) is live in Arabic and English. The office is live at `app.easyswift.online` for the owner only, behind Cloudflare Access. Integrations remain offline. See [deployment](CLOUDFLARE_DEPLOYMENT.md) and [current verification](audit/REMEDIATION_TRACKER.md) for the latest status.
 
 **Not ready for production.** Full application verification and external activation remain open.
 
@@ -9,7 +9,7 @@
 | Code, tests, build | Passed locally |
 | Backup restored | Passed locally. Not on Cloudflare |
 | Staging | Not created |
-| Cloudflare Access, custom domains | Public domains active. Access and private hosts pending |
+| Cloudflare Access, custom domains | Public, office and team hosts active. Access allows only the owner |
 | WhatsApp with Meta | Not connected |
 | Real services and prices | Loaded from the published list |
 | Hours, 40 minutes per car, three-car rule | Entered |
@@ -35,7 +35,7 @@
 
 **The day**
 - [ ] Approval by the owner in the GitHub workflow
-- [ ] Owner account made, bootstrap token deleted
+- [x] Owner account made, no bootstrap token set
 - [ ] One real booking from message to invoice with a member of staff as the customer
 - [ ] Backup run by hand
 
