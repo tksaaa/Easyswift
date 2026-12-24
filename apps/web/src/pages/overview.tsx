@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarDays, ClipboardCheck, Clock3, Tags, UserRoundCog } from "lucide-react";
+import { ChevronLeft, Clock3, Tags, UserRoundCog, type LucideIcon } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { NOTIFICATION_CATEGORIES } from "@easyswift/shared/notifications";
 import { useAction, useApi, api, type Row } from "../lib/api";
@@ -8,11 +8,11 @@ import { useI18n, type I18n, type Key } from "../lib/i18n";
 import { useCan, useSession } from "../lib/session";
 import { Board, DayNav } from "../components/board";
 import { Bars, Figures, HourGrid, Trend, type Fig } from "../components/charts";
-import { isLate, OrderLine } from "../components/order-bits";
+import { isLate, OrderLine, services } from "../components/order-bits";
 import { OrdersMap } from "../components/orders-map";
 import { RangePicker, useRange, type RangeState } from "../components/range";
 import { Sel } from "../components/resource";
-import { Btn, Dl, Empty, Load, Page, Panel, Segmented } from "../components/ui";
+import { Btn, Dl, Empty, Load, Page, Panel, Segmented, Status } from "../components/ui";
 import { NoteRow } from "../shell";
 
 type F = "n" | "money" | "pct" | "min" | "dec";
@@ -25,38 +25,34 @@ export function BucketPick({ v, set }: { v: Bucket; set: (b: Bucket) => void }) 
 export const useTrends = (r: RangeState, bucket: Bucket) => useApi<{ rows: Row[] }>("/analytics/trends", { ...r.q, bucket });
 export const axisDay = (i: I18n, b: Bucket) => (r: Row) => (b === "month" ? i.date(r.day, "month") : i.date(r.day));
 
-function OwnerDesk({ empty }: { empty: boolean }) {
-  const i = useI18n(), can = useCan(), { user } = useSession();
-  if (!user.roles.includes("owner")) return null;
-  return <>
-    <section className="owner-desk" aria-label={i.t("office.quick")}>
-      <div className="relative">
-        <p className="text-sm font-semibold">{i.date(today(), "long")}</p>
-        <h2>{i.t("office.hello", { name: user.name })}</h2>
-        <div className="flex flex-wrap gap-2">
-          {can("orders.read") && <Link to="/orders/calendar"><CalendarDays size={17} />{i.t("office.schedule")}</Link>}
-          <Link to="/daily"><ClipboardCheck size={17} />{i.t("nav.daily")}</Link>
-        </div>
-      </div>
-    </section>
-    {empty && <section className="panel owner-start">
-      <h2>{i.t("office.setup")}</h2>
-      <p className="mt-1 text-sm text-mute">{i.t("office.empty")}</p>
-      <div>
-        {can("catalog.read") && <Link to="/admin/services"><Tags />{i.t("office.prices")}</Link>}
-        {can("settings.read") && <Link to="/admin/settings"><Clock3 />{i.t("office.hours")}</Link>}
-        {can("users.manage") && <Link to="/admin/users"><UserRoundCog />{i.t("office.people")}</Link>}
-      </div>
-    </section>}
-  </>;
+/** First steps, shown only until the first order exists. */
+function Start() {
+  const i = useI18n(), can = useCan(), steps = [can("catalog.read") && ["/admin/services", Tags, "office.prices"], can("settings.read") && ["/admin/settings", Clock3, "office.hours"], can("users.manage") && ["/admin/users", UserRoundCog, "office.people"]].filter(Boolean) as [string, LucideIcon, Key][];
+  return steps.length ? <Panel title={i.t("office.setup")} flush><ul className="mt-2 divide-y divide-line border-t border-line">{steps.map(([to, Icon, k]) => <li key={to}><Link to={to} className="flex min-h-13 items-center gap-3 px-4 hover:bg-sunk/70"><Icon size={18} aria-hidden className="text-brand-ink" /><span className="flex-1">{i.t(k)}</span><ChevronLeft size={17} aria-hidden className="text-mute ltr:rotate-180" /></Link></li>)}</ul></Panel> : null;
 }
-
+/** The home page answers three things: what needs a person, how the business is doing, and what is booked today. */
 export function Dashboard() {
-  const i = useI18n(), can = useCan(), owner = useSession().user.roles.includes("owner"), r = useRange("last30"), [b, setB] = useState<Bucket>("day"), o = useApi<{ current: Row; previous: Row; range: Row; previous_range: Row }>("/analytics/overview", r.q, { refetchInterval: 60_000 }), tr = useTrends(r, b), br = useApi<Row>("/analytics/breakdowns", r.q), pk = useApi<{ rows: { weekday: number; hour: number; orders: number }[] }>("/analytics/peak", r.q), money = can("finance.read"), geo = can("geo.read");
+  const i = useI18n(), can = useCan(), { user } = useSession(), r = useRange("last30"), day = today(), money = can("finance.read"), orders = can("orders.read"), every = { refetchInterval: 30_000 };
+  const o = useApi<{ current: Row; previous: Row; range: Row; previous_range: Row }>("/analytics/overview", r.q, { refetchInterval: 60_000 }), tr = useTrends(r, "day"), note = usePeriodNote(o.data);
+  const now = useApi<{ rows: Row[]; total: number }>(orders ? "/orders" : null, { from: day, to: day, limit: 200, sort: "scheduled_start", dir: "asc" }, every), wait = useApi<{ total: number }>(orders ? "/orders" : null, { status: "draft,pending_confirmation", limit: 1 }, every), any = useApi<{ total: number }>(orders ? "/orders" : null, { limit: 1 });
+  const rows = (now.data?.rows ?? []).filter((x) => x.status !== "cancelled"), late = rows.filter((x) => isLate(x)).length, free = rows.filter((x) => ["confirmed", "scheduled"].includes(x.status) && !x.team_id && !x.employee_id).length;
+  const todo = ([["k.pending", wait.data?.total ?? 0, "/orders/new"], ["k.delayed", late, "/live"], ["k.unassigned", free, can("dispatch.write") ? "/dispatch" : "/live"]] as [Key, number, string][]).filter(([, n]) => n > 0);
+  return <Page title={i.t("office.hello", { name: user.name })} intro={i.date(day, "long")} actions={<RangePicker r={r} />}><div className="grid gap-5">
+    {todo.length > 0 && <ul aria-label={i.t("office.todo")} className="flex flex-wrap gap-2">{todo.map(([k, n, to]) => <li key={k}><Link to={to} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-warn-tint px-4 font-semibold text-warn hover:underline pointer-coarse:min-h-11">{i.t(k)}<bdi>{i.num(n)}</bdi></Link></li>)}</ul>}
+    <Load q={o}>{(d) => <div title={note}><Figures big className="desk-figures" items={figs(i, d, money ? ["revenue_minor", "net_profit_minor", "outstanding_minor", "cars_washed"] : ["orders", "completed", "cars_washed", "on_time_rate"])} /></div>}</Load>
+    {any.data?.total === 0 && <Start />}
+    <div className="grid items-start gap-5 xl:grid-cols-2">
+      {orders && <Panel flush title={i.t("office.today")} actions={<Link className="lnk text-sm font-semibold" to="/orders/calendar">{i.t("office.schedule")}</Link>}><Load q={now}>{() => rows.length ? <ul className="mt-2 divide-y divide-line border-t border-line">{rows.slice(0, 7).map((x) => <li key={x.id}><Link to={`/orders/${x.id}`} className="flex min-h-14 items-center gap-4 px-4 py-2 hover:bg-sunk/70"><b className="w-20 shrink-0">{x.scheduled_start ? i.time(x.scheduled_start) : "—"}</b><span className="min-w-0 flex-1"><span className="block truncate">{x.customer_name}</span><span className="block truncate text-sm text-mute">{services(i, x)}</span></span><Status s={x.status} /></Link></li>)}{rows.length > 7 && <li><Link className="lnk flex min-h-11 items-center justify-center text-sm font-semibold" to={`/orders?from=${day}&to=${day}`}>{i.t("u.show_all", { n: rows.length })}</Link></li>}</ul> : <Empty title={i.t("office.none_today")} />}</Load></Panel>}
+      <Load q={tr}>{(t) => money ? <Trend title={i.t("k.revenue_minor")} rows={t.rows} x={axisDay(i, "day")} axis={(n) => i.compact(n / 100)} series={[{ key: "revenue_minor", label: i.t("k.revenue_minor"), kind: "bar", fmt: i.money }]} /> : <Trend title={i.t("k.orders")} rows={t.rows} x={axisDay(i, "day")} series={[{ key: "orders", label: i.t("k.orders"), kind: "bar" }]} />}</Load>
+    </div>
+    <Link className="lnk justify-self-start font-semibold" to="/analytics/overview">{i.t("nav.full_report")}</Link></div></Page>;
+}
+/** Every indicator on one page, for whoever wants the detail. */
+export function FullReport() {
+  const i = useI18n(), can = useCan(), r = useRange("last30"), [b, setB] = useState<Bucket>("day"), o = useApi<{ current: Row; previous: Row; range: Row; previous_range: Row }>("/analytics/overview", r.q, { refetchInterval: 60_000 }), tr = useTrends(r, b), br = useApi<Row>("/analytics/breakdowns", r.q), pk = useApi<{ rows: { weekday: number; hour: number; orders: number }[] }>("/analytics/peak", r.q), money = can("finance.read"), geo = can("geo.read");
   const zones = useApi<{ rows: Row[] }>(geo ? "/analytics/areas" : null, { ...r.q, by: "zone" }), dist = useApi<{ rows: Row[] }>(geo ? "/analytics/areas" : null, { ...r.q, by: "district" }), wf = useApi<Row>(can("workforce.read") ? "/analytics/workforce" : null, r.q), note = usePeriodNote(o.data), nm = (x: Row) => i.pick(x, "name");
-  return <Page title={i.t("nav.dashboard")} crumbs={[[i.t("nav.overview")]]} intro={note} actions={<RangePicker r={r} />}><Load q={o}>{(d) => <div className="grid gap-5"><OwnerDesk empty={d.current.orders === 0 && d.current.completed === 0} /><Figures big className="desk-figures" items={figs(i, d, money ? ["revenue_minor", "net_profit_minor", "cars_washed", "completed"] : ["orders", "completed", "cars_washed", "on_time_rate"])} />
-    {!owner && d.current.orders === 0 && d.current.completed === 0 && <Panel><Empty title={i.t("dash.empty")}>{can("orders.write") && <Link className="lnk" to="/orders">{i.t("nav.orders")}</Link>}</Empty></Panel>}
-    <DispatchSummary current={d.current} />
+  return <Page title={i.t("nav.full_report")} intro={note} actions={<RangePicker r={r} />}><Load q={o}>{(d) => <div className="grid gap-5"><Figures big className="desk-figures" items={figs(i, d, money ? ["revenue_minor", "net_profit_minor", "cars_washed", "completed"] : ["orders", "completed", "cars_washed", "on_time_rate"])} />
+    {d.current.orders === 0 && d.current.completed === 0 && <Panel><Empty title={i.t("dash.empty")}>{can("orders.write") && <Link className="lnk" to="/orders">{i.t("nav.orders")}</Link>}</Empty></Panel>}
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg">{i.t("nav.intelligence")}</h2><BucketPick v={b} set={setB} /></div>
     <div className="grid gap-5 xl:grid-cols-2">{money && <Load q={tr}>{(t) => <Trend title={i.t("dash.money")} rows={t.rows} x={axisDay(i, b)} axis={(n) => i.compact(n / 100)} series={[{ key: "revenue_minor", label: i.t("k.revenue_minor"), kind: "bar", fmt: i.money }, { key: "expenses_minor", label: i.t("k.expenses_minor"), kind: "bar", fmt: i.money }, { key: "profit_minor", label: i.t("k.profit_minor"), fmt: i.money, color: 4 }]} />}</Load>}<Load q={tr}>{(t) => <Trend title={i.t("dash.orders")} rows={t.rows} x={axisDay(i, b)} series={[{ key: "orders", label: i.t("k.orders") }, { key: "completed", label: i.t("k.completed"), color: 4 }, { key: "cancelled", label: i.t("k.cancelled"), color: 6 }]} />}</Load></div>
     <details className="metrics">
@@ -77,17 +73,6 @@ export function Dashboard() {
     <div className="grid gap-5 xl:grid-cols-2"><section><h2 className="mb-2 text-lg">{i.t("nav.workforce")}</h2><Figures className="xl:grid-cols-3" items={figs(i, d, ["active_employees", "available_employees", "active_teams", "team_capacity", "utilization", "orders_per_team"])} /></section>{geo && dist.data && zones.data && <Leaders d={dist.data.rows} z={zones.data.rows} />}</div>
     {wf.data && <Bars title={i.t("dash.productivity")} rows={wf.data.employees.filter((e: Row) => e.completed).map((e: Row) => ({ label: e.name, value: e.completed, sub: e.utilization == null ? undefined : `${i.t("k.utilization")} ${i.pct(e.utilization)}` }))} />}
     {can("orders.read") && <section><h2 className="mb-2 text-lg">{i.t("nav.map")}</h2><OrdersMap className="h-[60dvh]" filter={{ from: d.range.from as string, to: d.range.to as string }} /></section>}</div>}</Load></Page>;
-}
-function DispatchSummary({ current }: { current: Row }) {
-  const i = useI18n(), can = useCan(), go = useNavigate();
-  return <section className="dispatch-summary" aria-label={i.t("dash.action")}>
-    <h2>{i.t("dash.action")}</h2>
-    <dl>{(["delayed", "unassigned", "pending", "active"] as const).map((key) =>
-      <div key={key} className={key !== "active" && current[key] > 0 ? "attention" : ""}>
-        <dt>{i.t(`k.${key}`)}</dt><dd>{i.num(current[key] ?? 0)}</dd>
-      </div>)}</dl>
-    {can("orders.read") && <Btn kind="primary" onClick={() => go("/live")}>{i.t("nav.live")}</Btn>}
-  </section>;
 }
 function Leaders({ d, z }: { d: Row[]; z: Row[] }) {
   const i = useI18n(), top = (l: Row[], k: string) => l.filter((x) => x[k] != null && x[k] > 0).sort((a, b) => b[k] - a[k])[0], line = (k: Key, x: Row | undefined, v: (r: Row) => string): false | [string, string] => (x ? [i.t(k), `${i.pick(x, "name")} (${v(x)})`] : [i.t(k), "—"]);

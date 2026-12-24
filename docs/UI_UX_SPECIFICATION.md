@@ -2,7 +2,9 @@
 
 ## Dashboard
 
-- A side menu groups the screens into Overview, AI agent, Operations, Communication, Customers, Geography, Workforce, Finance, Analytics, Inventory and Administration. People see only what their role allows.
+- The side menu is short: Home, Orders, Booking calendar, Customers, Team, Finance, Services and prices, Settings. Staff other than the owner also see Dispatch and WhatsApp. People see only what their role allows.
+- Related pages sit in a row of tabs above the title. Every other page is under All sections and in search.
+- Home shows what needs attention, four figures, today's bookings and one chart. All indicators are in the Full report.
 - The top bar has search (Ctrl+K), new order, notifications, theme and account.
 - On phones the menu becomes a drawer and wide tables scroll inside their panel, never the page.
 - One period picker is shared by all analytics. Every period is compared with an equal one before it.

@@ -1,50 +1,62 @@
 import { Command } from "cmdk";
-import { Bell, ChevronDown, ExternalLink, Languages, LogOut, Menu as MenuIcon, PanelRightClose, PanelRightOpen, Plus, Search, UserRound, X } from "lucide-react";
+import { Bell, ExternalLink, Languages, LayoutGrid, LogOut, Menu as MenuIcon, Plus, Search, UserRound, X } from "lucide-react";
 import { Dialog as RD, Popover as RP } from "radix-ui";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { Permission } from "@easyswift/shared/access";
 import { api, useAction, useApi, type Row } from "./lib/api";
 import { useDebounced, useMedia, useOnline } from "./lib/hooks";
 import { ThemeMenu } from "./components/theme";
 import { useI18n, type Key } from "./lib/i18n";
-import { NAV, type NavItem } from "./lib/nav";
+import { MAIN, NAV, type NavGroup, type NavItem } from "./lib/nav";
 import { useCan, useSession } from "./lib/session";
-import { Btn, cn, Empty, IconBtn, Load, Ltr, Menu, Note, Status } from "./components/ui";
+import { Btn, cn, Empty, IconBtn, Load, Ltr, Menu, Note, Page, Status } from "./components/ui";
 import { OrderForm } from "./components/order-form";
 
 export function useNav() { const s = useSession(), can = useCan(); return NAV.map((g) => ({ ...g, items: g.items.filter((x) => (x.perm === null || can(x.perm)) && (!x.flag || s.flags[x.flag])) })).filter((g) => g.items.length); }
-const exact = new Set(["/orders", "/customers", "/ai"]);
-
-function Side({ rail, onGo }: { rail?: boolean; onGo?: () => void }) {
-  const i = useI18n(), nav = useNav(), { pathname } = useLocation(), current = nav.find((g) => g.items.some((x) => pathname === x.to || (!exact.has(x.to) && pathname.startsWith(x.to + "/"))) || g.items.some((x) => pathname.startsWith(x.to)))?.k, [open, set] = useState<string | null>(null), shown = open ?? current;
-  return <nav aria-label={i.t("u.main_menu")} className="flex-1 overflow-y-auto px-2 pb-6 [scrollbar-color:#ffffff50_transparent]">{nav.map((g) => { const on = shown === g.k, Icon = g.icon; return <div key={g.k} className="mt-1">
-    <button type="button" aria-expanded={rail ? undefined : on} title={rail ? i.t(g.k) : undefined} onClick={() => set(on ? "-" : g.k)} className={cn("flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-start font-semibold text-white/95 hover:bg-white/10", rail && "justify-center px-0", current === g.k && !on && "bg-white/10")}><Icon size={18} aria-hidden />{rail ? <span className="sr-only">{i.t(g.k)}</span> : <><span className="flex-1">{i.t(g.k)}</span><ChevronDown size={15} aria-hidden className={cn("opacity-70 transition-transform", on && "rotate-180")} /></>}</button>
-    {on && <ul className={cn("mb-2", !rail && "ms-[1.3rem] border-s border-white/20 ps-2")}>{g.items.map((x) => <li key={x.to}><Item x={x} rail={rail} onGo={onGo} /></li>)}</ul>}</div>; })}</nav>;
+interface MainNav { k: Key; icon: NavItem["icon"]; tabs: NavItem[] }
+/** The short menu for this person, and which entry the open page belongs to. */
+export function useMain(): { main: MainNav[]; current?: MainNav; rest: NavGroup[] } {
+  const nav = useNav(), owner = useSession().user.roles.includes("owner"), { pathname } = useLocation(), all = nav.flatMap((g) => g.items);
+  const main = MAIN.filter((m) => !(m.staff && owner)).map((m) => ({ k: m.k, icon: m.icon, tabs: m.tabs.flatMap((to) => all.find((x) => x.to === to) ?? []) })).filter((m) => m.tabs.length), used = new Set(main.flatMap((m) => m.tabs.map((x) => x.to)));
+  // the closest page wins, so the calendar is not mistaken for the order list it sits under
+  const near = all.filter((x) => pathname === x.to || pathname.startsWith(x.to + "/")).sort((x, y) => y.to.length - x.to.length)[0];
+  return { main, current: near && main.find((m) => m.tabs.includes(near)), rest: nav.map((g) => ({ ...g, items: g.items.filter((x) => !used.has(x.to)) })).filter((g) => g.items.length) };
 }
-function Item({ x, rail, onGo }: { x: NavItem; rail?: boolean; onGo?: () => void }) {
-  const i = useI18n(), Icon = x.icon;
-  return <NavLink to={x.to} end={exact.has(x.to)} onClick={onGo} title={rail ? i.t(x.k) : undefined} className={({ isActive }) => cn("relative flex min-h-9 items-center gap-2.5 rounded-md px-3 text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-gold pointer-coarse:min-h-11", rail && "justify-center px-0", isActive && "bg-white/15 font-semibold text-white before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-gold")}><Icon size={16} aria-hidden className="shrink-0 opacity-85" />{rail ? <span className="sr-only">{i.t(x.k)}</span> : i.t(x.k)}</NavLink>;
+function Side({ onGo }: { onGo?: () => void }) {
+  const i = useI18n(), { main, current, rest } = useMain(), { pathname } = useLocation(), more = !current && pathname !== "/account" && pathname !== "/notifications";
+  const row = (to: string, k: Key, Icon: NavItem["icon"], on: boolean) => <li key={to}><Link to={to} onClick={onGo} aria-current={on ? "page" : undefined} className={cn("flex min-h-11 items-center gap-3 rounded-lg px-3 text-white/85 transition-colors hover:bg-white/10 hover:text-white", on && "bg-white/15 font-semibold text-white")}><Icon size={19} aria-hidden className={cn("shrink-0", on && "text-gold")} />{i.t(k)}</Link></li>;
+  return <nav aria-label={i.t("u.main_menu")} className="flex flex-1 flex-col overflow-y-auto px-3 pt-3 pb-4"><ul className="grid gap-1">{main.map((m) => row(m.tabs[0]!.to, m.k, m.icon, m === current))}</ul>{rest.length > 0 && <ul className="mt-auto border-t border-white/15 pt-3">{row("/more", "nav.more", LayoutGrid, more)}</ul>}</nav>;
 }
-const Brand = ({ rail }: { rail?: boolean }) => { const i = useI18n(); return <div className={cn("flex h-16 shrink-0 items-center gap-3 px-4", rail && "justify-center px-0")}><img src={i.rtl ? "/brand/logo-180.png" : "/api/public/brand/logo-en.png"} alt={i.t("brand")} width={46} height={46} className="rounded-full ring-1 ring-white/25" />{!rail && <span className="leading-tight font-semibold text-white">{i.t("brand")}<span className="block text-sm font-normal text-white/75">{i.t("u.office")}</span></span>}</div>; };
+/** Pages that belong together, one press apart. */
+function SectionTabs() {
+  const i = useI18n(), { current } = useMain(), { pathname } = useLocation(), tabs = current?.tabs ?? [];
+  if (tabs.length < 2 || !tabs.some((x) => x.to === pathname)) return null;
+  return <nav aria-label={i.t(current!.k)} className="no-print mx-auto flex w-full max-w-[1500px] gap-1.5 overflow-x-auto px-4 pt-4 sm:px-6">{tabs.map((x) => { const on = x.to === pathname; return <Link key={x.to} to={x.to} aria-current={on ? "page" : undefined} className={cn("inline-flex min-h-9 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap pointer-coarse:min-h-11", on ? "bg-brand text-white" : "text-mute hover:bg-sunk hover:text-ink")}>{i.t(x.k)}</Link>; })}</nav>;
+}
+/** Everything that is not in the short menu, in one place. */
+export function More() {
+  const i = useI18n(), { rest } = useMain();
+  return <Page title={i.t("nav.more")} intro={i.t("office.more_intro")}><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{rest.map((g) => { const Icon = g.icon; return <section key={g.k} className="panel p-4"><h2 className="mb-2 flex items-center gap-2.5 text-base"><Icon size={18} aria-hidden className="text-brand-ink" />{i.t(g.k)}</h2><ul>{g.items.map((x) => <li key={x.to}><Link to={x.to} className="-mx-2 flex min-h-9 items-center rounded-md px-2 text-mute hover:bg-sunk hover:text-ink pointer-coarse:min-h-11">{i.t(x.k)}</Link></li>)}</ul></section>; })}</div></Page>;
+}
+const Brand = () => { const i = useI18n(); return <div className="flex h-18 shrink-0 items-center gap-3 px-4"><img src={i.rtl ? "/brand/logo-180.png" : "/api/public/brand/logo-en.png"} alt={i.t("brand")} width={46} height={46} className="rounded-full ring-1 ring-white/25" /><span className="leading-tight font-semibold text-white">{i.t("brand")}<span className="block text-sm font-normal text-white/75">{i.t("u.office")}</span></span></div>; };
 
 export function Shell({ children }: { children: ReactNode }) {
-  const i = useI18n(), s = useSession(), dev = !["production", "staging"].includes(s.environment), can = useCan(), wide = useMedia("(min-width: 1024px)"), [rail, setRail] = useState(() => localStorage.getItem("es.rail") === "1"), [drawer, setDrawer] = useState(false), [find, setFind] = useState(false), [add, setAdd] = useState(false), online = useOnline(), nav = useNavigate(), { pathname } = useLocation();
+  const i = useI18n(), s = useSession(), dev = !["production", "staging"].includes(s.environment), can = useCan(), wide = useMedia("(min-width: 1024px)"), [drawer, setDrawer] = useState(false), [find, setFind] = useState(false), [add, setAdd] = useState(false), online = useOnline(), nav = useNavigate(), { pathname } = useLocation();
   const out = useAction(() => api.post("/auth/logout"), { done: () => location.assign("/app") });
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setFind((x) => !x); } }; addEventListener("keydown", h); return () => removeEventListener("keydown", h); }, []);
   useEffect(() => { document.getElementById("main")?.scrollTo?.(0, 0); scrollTo(0, 0); }, [pathname]);
   return <div className="flex min-h-dvh" style={{ "--top": dev ? "5.25rem" : "3.5rem" } as CSSProperties}><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[70] focus:rounded focus:bg-panel focus:px-4 focus:py-2">{i.t("u.skip")}</a>
-    {wide && <aside className={cn("no-print sticky top-0 flex h-dvh shrink-0 flex-col bg-nav", rail ? "w-[4.25rem]" : "w-64")}><Brand rail={rail} /><Side rail={rail} /><button type="button" onClick={() => { localStorage.setItem("es.rail", rail ? "0" : "1"); setRail(!rail); }} className="flex min-h-11 items-center justify-center gap-2 border-t border-white/15 text-sm text-white/80 hover:bg-white/10">{rail === i.rtl ? <PanelRightClose size={17} aria-hidden /> : <PanelRightOpen size={17} aria-hidden />}<span className={rail ? "sr-only" : ""}>{i.t(rail ? "u.expand" : "u.collapse")}</span></button></aside>}
+    {wide && <aside className="no-print sticky top-0 flex h-dvh w-60 shrink-0 flex-col bg-nav"><Brand /><Side /></aside>}
     {!wide && <RD.Root open={drawer} onOpenChange={setDrawer}><RD.Portal><RD.Overlay className="fixed inset-0 z-40 bg-black/45" /><RD.Content dir={i.rtl ? "rtl" : "ltr"} aria-describedby={undefined} className="fixed inset-y-0 start-0 z-50 flex w-[min(19rem,86vw)] flex-col bg-nav"><RD.Title className="sr-only">{i.t("u.main_menu")}</RD.Title><div className="flex items-center justify-between"><Brand /><RD.Close aria-label={i.t("u.close")} className="me-3 grid size-11 place-items-center text-white"><X size={20} /></RD.Close></div><Side onGo={() => setDrawer(false)} /></RD.Content></RD.Portal></RD.Root>}
     <div className="flex min-w-0 flex-1 flex-col"><header className="no-print sticky top-0 z-30 flex h-14 items-center gap-1.5 border-b border-line bg-panel px-3 sm:px-5">
       {!wide && <IconBtn label={i.t("u.main_menu")} icon={<MenuIcon size={20} />} onClick={() => setDrawer(true)} />}
       <button type="button" onClick={() => setFind(true)} className="me-auto flex min-h-9 min-w-10 items-center gap-2 rounded-md border border-line bg-bg px-3 text-mute hover:text-ink pointer-coarse:min-h-11 sm:w-80"><Search size={16} aria-hidden /><span className="sr-only flex-1 text-start sm:not-sr-only">{i.t("u.search_all")}</span><kbd aria-hidden className="hidden rounded border border-line px-1.5 text-xs sm:inline" dir="ltr">Ctrl K</kbd></button>
       {can("orders.write") && <Btn kind="primary" icon={<Plus size={17} />} onClick={() => setAdd(true)} aria-label={i.t("u.new_order")}><span className="hidden sm:inline">{i.t("u.new_order")}</span></Btn>}
       <Bellbox /><ThemeMenu />
-      <Btn kind="quiet" className="hidden px-2.5 sm:inline-flex" icon={<Languages size={18} />} lang={i.lang === "ar" ? "en" : "ar"} onClick={() => i.setLang(i.lang === "ar" ? "en" : "ar")}>{i.lang === "ar" ? "EN" : "ع"}</Btn>
       <Menu trigger={<button type="button" aria-label={i.t("u.account")} className="grid size-9 place-items-center rounded-full bg-tint font-semibold text-brand-ink pointer-coarse:size-11">{s.user.name.trim()[0]}</button>} header={<div className="border-b border-line px-2.5 pt-1 pb-2"><p className="font-semibold">{s.user.name}</p><Ltr className="text-sm text-mute">{s.user.email}</Ltr></div>}
         items={[{ label: i.t("u.account"), icon: <UserRound size={16} />, to: "/account" }, { label: i.lang === "ar" ? "English" : "العربية", icon: <Languages size={16} />, onClick: () => i.setLang(i.lang === "ar" ? "en" : "ar") }, { label: i.t("u.open_team"), icon: <ExternalLink size={16} />, href: "/team", hide: !s.user.employee_id }, { label: i.t("u.sign_out"), icon: <LogOut size={16} />, onClick: () => out.run() }]} />
-    </header>{!online && <Note tone="warn" className="rounded-none text-center">{i.t("u.offline_banner")}</Note>}{dev && <p className="no-print bg-warn-tint h-7 truncate px-4 text-center text-sm leading-7 text-warn">{i.t("u.dev_banner")}</p>}<main id="main" tabIndex={-1} className="flex-1 outline-none">{children}</main></div>
+    </header>{!online && <Note tone="warn" className="rounded-none text-center">{i.t("u.offline_banner")}</Note>}{dev && <p className="no-print bg-warn-tint h-7 truncate px-4 text-center text-sm leading-7 text-warn">{i.t("u.dev_banner")}</p>}<main id="main" tabIndex={-1} className="flex-1 outline-none"><SectionTabs />{children}</main></div>
     <Palette open={find} onClose={() => setFind(false)} onNew={() => setAdd(true)} />{add && <OrderForm onClose={() => setAdd(false)} onSaved={(id) => nav(`/orders/${id}`)} />}</div>;
 }
 function Palette({ open, onClose, onNew }: { open: boolean; onClose: () => void; onNew: () => void }) {

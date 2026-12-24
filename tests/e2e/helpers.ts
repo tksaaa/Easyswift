@@ -14,7 +14,7 @@ export type Who = keyof typeof ACCOUNTS;
 export async function open(b: Browser, who: Who, { lang = "en", width = 1440, height = 900 }: { lang?: Lang; width?: number; height?: number } = {}): Promise<{ page: Page; ctx: BrowserContext }> {
   const ctx = await b.newContext({ viewport: { width, height } }); await ctx.addInitScript((l) => { if (!localStorage.getItem("es.lang")) localStorage.setItem("es.lang", l); }, lang);
   const page = await ctx.newPage(), [area, email] = ACCOUNTS[who], s = seed(); await page.goto(`/${area}`);
-  await page.locator("input[type=email]").fill(email); await page.locator("input[type=password]").fill(who === "owner" ? PASSWORD : who === "field" ? s.field : s.roles[who]!); await page.locator("button[type=submit]").click(); await page.locator("nav").first().waitFor({ state: "attached" });
+  await page.locator("input[type=email]").fill(email); await page.locator("input[type=password]").fill(who === "owner" ? PASSWORD : who === "field" ? s.field : s.roles[who]!); await page.locator("button[type=submit]").click(); await page.locator("input[type=email]").waitFor({ state: "detached" });
   return { page, ctx };
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests read arbitrary response shapes
