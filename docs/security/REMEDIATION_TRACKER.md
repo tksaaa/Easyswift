@@ -28,7 +28,7 @@
 | SEC-24 | MEDIUM | Known weakness in an old esbuild inside a development tool | Done | `npm run scan:deps` in CI |
 | SEC-25 | LOW | The secret scan did not read the history | Done | `npm run scan:secrets -- --history` in CI |
 | SEC-26 | INFORMATIONAL | Two packages were installed and never used | Done | Build and tests |
-| SEC-27 | MEDIUM | Production still runs the code from before these fixes | Waiting for the owner | Approve the release |
+| SEC-27 | MEDIUM | Production ran the code from before these fixes | Done | Released 24 December 2026 and checked from outside |
 | SEC-28 | MEDIUM | `main` has no protection on GitHub | Waiting for the owner | Require a pull request and the CI checks, block force pushes |
 | SEC-29 | MEDIUM | The deployment environments have no reviewer | Waiting for the owner | Create `production` and `staging` with a required reviewer before storing any token |
 | SEC-30 | MEDIUM | A second factor depends on Cloudflare Access and was not checked | Waiting for the owner | Require a second factor for the owner and administrators |
@@ -42,4 +42,4 @@
 
 ## Next action
 
-The owner approves the release. Order: push, database migrations 0009 and 0010, office Worker, storefront Worker, then the checks in [OWNER_SECURITY_ACTIONS.md](OWNER_SECURITY_ACTIONS.md).
+The owner's steps in [OWNER_SECURITY_ACTIONS.md](OWNER_SECURITY_ACTIONS.md).

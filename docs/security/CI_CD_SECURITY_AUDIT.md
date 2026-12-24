@@ -15,4 +15,4 @@
 | Environments with a reviewer | **None** (SEC-29) |
 | Dependabot | **Off** (SEC-33) |
 
-The releases so far were made from the owner's computer, not by this workflow. The new CI steps have been run locally, not yet on GitHub.
+The releases so far were made from the owner's computer, not by this workflow. The new CI steps, including the scan of the whole history, passed on GitHub. The first browser run there failed on one test that read a reply after the page had left; the test was corrected.

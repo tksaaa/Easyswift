@@ -38,7 +38,7 @@ Audit baseline is 81909f0 plus the previous uncommitted AI implementation. The t
 | Import, CSV and Excel | Done | Integration, browser | Owner's files |
 | Public site, four themes | Done | Browser | Content, publishing |
 | Backup and restore | Done | Integration, local drill | Drill on Cloudflare |
-| Security audit of 24 December 2026 | Fixed in the code, not released | Unit, integration, browser | [Owner's steps](security/OWNER_SECURITY_ACTIONS.md) |
+| Security audit of 24 December 2026 | Fixed and released | Unit, integration, browser | [Owner's steps](security/OWNER_SECURITY_ACTIONS.md) |
 | CI, deployment files | Done | GitHub Actions, dry run | Accounts |
 
 ## Known gaps

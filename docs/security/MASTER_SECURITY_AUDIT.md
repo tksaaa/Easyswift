@@ -1,17 +1,17 @@
 # Security audit
 
-24 December 2026. Code, configuration, history and local behaviour, with read-only requests to the public addresses. No test touched production data, no message was sent, nothing was deployed.
+24 December 2026. Code, configuration, history and local behaviour, with read-only requests to the public addresses. No test touched production data, no message was sent, nothing was deployed during the audit. The release followed with the owner's approval.
 
-**Result:** no critical or high finding. 26 findings fixed in the code, 11 open. Production still runs the earlier code.
+**Result:** no critical or high finding. 26 findings fixed and released the same day, 10 open. The table counts SEC-27, the release itself, as fixed.
 
 | Severity | Found | Fixed in the code | Open |
 |---|---|---|---|
 | CRITICAL | 0 | 0 | 0 |
 | HIGH | 0 | 0 | 0 |
-| MEDIUM | 16 | 10 | 6 |
+| MEDIUM | 16 | 11 | 5 |
 | LOW | 19 | 15 | 4 |
 | INFORMATIONAL | 2 | 1 | 1 |
-| **Total** | **37** | **26** | **11** |
+| **Total** | **37** | **27** | **10** |
 
 ## Before and after
 

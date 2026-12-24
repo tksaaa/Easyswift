@@ -16,4 +16,6 @@
 
 They are on every answer, including redirects, unknown hosts and errors. Files served without the Worker get theirs from `apps/web/public/_headers`, which was read from the local server.
 
-**Live site on 24 December 2026, before release:** headers present, HSTS still with `includeSubDomains`, no resource policy, http answers without a redirect. Browsers that visited keep the earlier HSTS rule until they see the new one.
+**Live site on 24 December 2026, after the release:** the public host sends all of these, http moves to https with 308, and a write over http gets 403. Browsers that visited earlier keep the older HSTS rule until they see the new one. The office was not read from inside, because it needs a sign-in.
+
+Cloudflare adds its own statistics script to the public pages. The policy blocks it, which only leaves a message in the browser's console.

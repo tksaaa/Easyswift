@@ -36,4 +36,4 @@
 
 ## Not run
 
-TruffleHog, an outside penetration test, attacks on a real AI model, anything against real Meta accounts, load on production, a restore on Cloudflare, the new CI steps on GitHub.
+TruffleHog, an outside penetration test, attacks on a real AI model, anything against real Meta accounts, load on production, a restore on Cloudflare.

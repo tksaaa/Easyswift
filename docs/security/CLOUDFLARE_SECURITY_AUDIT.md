@@ -1,6 +1,6 @@
 # Cloudflare
 
-Checked from the configuration files and by read-only requests from outside. **The dashboard was not opened, and nothing was changed.**
+Checked from the configuration files and by read-only requests from outside. **The dashboard was not opened.**
 
 | Item | Seen | Verified |
 |---|---|---|
@@ -8,7 +8,7 @@ Checked from the configuration files and by read-only requests from outside. **T
 | Public host | Private paths, `/.env`, `/.git/config` and `/api/orders` give 404 | From outside |
 | API host | Does not answer. Not deployed | From outside |
 | `workers.dev`, previews | Off in both configurations | Configuration and test |
-| http | Answers without moving to https. The new code moves it | From outside |
+| http | Moves to https since the release | From outside |
 | Storefront | Bound only to the database and its files. No buckets, queues or secrets | Dry run |
 | Always Use HTTPS, lowest TLS version | Unknown | No |
 | WAF, rate rules, bot settings | Unknown | No |

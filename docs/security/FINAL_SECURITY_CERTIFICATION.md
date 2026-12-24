@@ -10,7 +10,7 @@
 | AI_AGENT_SECURITY | **PASS** | Injection, approvals, budget and rights tested with a stand-in model. No real provider is connected |
 | SECRET_MANAGEMENT | **PASS** | Files, builds and history scanned; no real secret. The secrets set on Cloudflare were not listed |
 | INFRASTRUCTURE_SECURITY | **NOT_VERIFIED** | The Cloudflare dashboard was not checked. GitHub protection is off |
-| PRODUCTION_SECURITY | **NOT_READY** | The live system still runs the earlier code, and the items above are open |
+| PRODUCTION_SECURITY | **NOT_READY** | The fixes are live, but the infrastructure is not verified and no restore was tried on Cloudflare |
 
 ## Acceptance gates
 
@@ -26,7 +26,7 @@
 | Production build | Both Workers, dry run |
 | Dependencies | 0 known weaknesses |
 | Secret and history scan | Done |
-| Headers | Tested locally. Live after release |
+| Headers | Tested locally and read from the live site |
 | Backup | Local drill passed. Cloudflare drill not done |
 
 ## Results
@@ -47,7 +47,6 @@
 
 ## To reach READY
 
-1. Approve and make the release, then repeat the outside checks.
-2. Finish the Cloudflare and GitHub steps in [OWNER_SECURITY_ACTIONS.md](OWNER_SECURITY_ACTIONS.md).
-3. Restore a backup once on Cloudflare, in a separate database.
-4. Legal review of the privacy notice.
+1. Finish the Cloudflare and GitHub steps in [OWNER_SECURITY_ACTIONS.md](OWNER_SECURITY_ACTIONS.md).
+2. Restore a backup once on Cloudflare, in a separate database.
+3. Legal review of the privacy notice.

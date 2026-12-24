@@ -32,8 +32,9 @@ test.describe.serial("from the website basket to a finished booking", () => {
     await page.reload(); await expect(bar).toContainText("140 درهم"); expect(await page.evaluate(() => localStorage.getItem("es.basket"))).not.toMatch(/phone|name|lat|address/);
     await bar.click(); await expect(drawer).toContainText("هذا طلب وليس موعداً مؤكداً"); await expect(drawer).not.toContainText("[object"); await accessible(page); await shot(page, "site-basket-mobile");
     await drawer.getByRole("button", { name: /^حذف: / }).last().click(); await expect(drawer.locator(".sum bdi")).toHaveText("110 درهم");
-    const [r] = await Promise.all([page.waitForResponse("**/api/public/basket"), drawer.getByRole("button", { name: "اطلب عبر واتساب" }).click()]); expect(r.status()).toBe(200);
-    const d = await r.json() as { ref: string; message: string; url: string }; ref = d.ref; message = d.message; await page.waitForURL("https://wa.me/**");
+    let status = 0; // the reply is read on its way in: the page leaves for WhatsApp at once, and the browser then forgets it
+    await page.route("**/api/public/basket", async (x) => { const r = await x.fetch(); status = r.status(); const d = await r.json() as { ref: string; message: string }; ref = d.ref; message = d.message; await x.fulfill({ response: r }); });
+    await drawer.getByRole("button", { name: "اطلب عبر واتساب" }).click(); await page.waitForURL("https://wa.me/**"); expect(status).toBe(200);
     expect(new URL(page.url()).searchParams.get("text")).toBe(message); expect(message).toContain(ref); expect(message).toContain("عدد السيارات: 2"); expect(message).toContain("× 1"); expect(message).toContain("110 درهم");
     expect((await get(owner, `/ops/board?q=${ref}`)).rows).toHaveLength(0); await c.close(); // a basket alone is not a booking
   });

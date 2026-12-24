@@ -1,8 +1,6 @@
 # What the owner needs to do
 
-## Now
-
-1. **Approve the release.** Until then the live system runs the earlier code. The reports stay unpublished until it is out, because the repository is public.
+The release was made on 24 December 2026. These steps remain.
 
 ## Cloudflare dashboard
 
