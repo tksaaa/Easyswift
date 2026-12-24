@@ -4,6 +4,7 @@ import { ChangePassword, Login } from "./pages/auth";
 import { Shell } from "./shell";
 import { SessionProvider, useMe } from "./lib/session";
 import { NAV } from "./lib/nav";
+import { useTheme } from "./lib/hooks";
 import { useI18n } from "./lib/i18n";
 import { Boot, Crash, Empty, Failed, Page, Rows } from "./components/ui";
 
@@ -23,7 +24,7 @@ const R: [string, React.ComponentType][] = [
   ["/admin/settings", pick(ad, "SettingsPage")], ["/admin/services", pick(ad, "Catalog")], ["/admin/users", pick(ad, "UsersPage")], ["/admin/integrations", pick(ad, "Integrations")], ["/admin/flags", pick(ad, "Flags")], ["/admin/audit", pick(ad, "Audit")], ["/admin/security", pick(ad, "Security")], ["/admin/data", pick(() => import("./pages/data"), "DataPage")], ["/admin/health", pick(ad, "Health")],
 ];
 export default function Office() {
-  const me = useMe();
+  const me = useMe(); useTheme();
   if (me.error?.code === "unauthenticated" || me.error?.code === "invalid_credentials") return <BrowserRouter basename="/app"><Login area="app" /></BrowserRouter>;
   if (!me.data) return me.error ? <Failed e={me.error} retry={() => void me.refetch()} /> : <Boot />;
   if (me.data.user.must_change_password) return <ChangePassword forced />;

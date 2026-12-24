@@ -1,11 +1,12 @@
 import { Command } from "cmdk";
-import { Bell, ChevronDown, ExternalLink, Languages, LogOut, Menu as MenuIcon, Moon, PanelRightClose, PanelRightOpen, Plus, Search, Sun, UserRound, X } from "lucide-react";
+import { Bell, ChevronDown, ExternalLink, Languages, LogOut, Menu as MenuIcon, PanelRightClose, PanelRightOpen, Plus, Search, UserRound, X } from "lucide-react";
 import { Dialog as RD, Popover as RP } from "radix-ui";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import type { Permission } from "@easyswift/shared/access";
 import { api, useAction, useApi, type Row } from "./lib/api";
-import { useDebounced, useMedia, useOnline, useTheme } from "./lib/hooks";
+import { useDebounced, useMedia, useOnline } from "./lib/hooks";
+import { ThemeMenu } from "./components/theme";
 import { useI18n, type Key } from "./lib/i18n";
 import { NAV, type NavItem } from "./lib/nav";
 import { useCan, useSession } from "./lib/session";
@@ -28,7 +29,7 @@ function Item({ x, rail, onGo }: { x: NavItem; rail?: boolean; onGo?: () => void
 const Brand = ({ rail }: { rail?: boolean }) => { const i = useI18n(); return <div className={cn("flex h-16 shrink-0 items-center gap-3 px-4", rail && "justify-center px-0")}><img src="/brand/logo-180.png" alt={i.t("brand")} width={46} height={46} className="rounded-full ring-1 ring-white/25" />{!rail && <span className="leading-tight font-semibold text-white">{i.t("brand")}<span className="block text-sm font-normal text-white/75">{i.t("u.office")}</span></span>}</div>; };
 
 export function Shell({ children }: { children: ReactNode }) {
-  const i = useI18n(), s = useSession(), dev = !["production", "staging"].includes(s.environment), can = useCan(), wide = useMedia("(min-width: 1024px)"), [rail, setRail] = useState(() => localStorage.getItem("es.rail") === "1"), [drawer, setDrawer] = useState(false), [find, setFind] = useState(false), [add, setAdd] = useState(false), [theme, setTheme] = useTheme(), online = useOnline(), nav = useNavigate(), { pathname } = useLocation();
+  const i = useI18n(), s = useSession(), dev = !["production", "staging"].includes(s.environment), can = useCan(), wide = useMedia("(min-width: 1024px)"), [rail, setRail] = useState(() => localStorage.getItem("es.rail") === "1"), [drawer, setDrawer] = useState(false), [find, setFind] = useState(false), [add, setAdd] = useState(false), online = useOnline(), nav = useNavigate(), { pathname } = useLocation();
   const out = useAction(() => api.post("/auth/logout"), { done: () => location.assign("/app") });
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setFind((x) => !x); } }; addEventListener("keydown", h); return () => removeEventListener("keydown", h); }, []);
   useEffect(() => { document.getElementById("main")?.scrollTo?.(0, 0); scrollTo(0, 0); }, [pathname]);
@@ -39,7 +40,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {!wide && <IconBtn label={i.t("u.main_menu")} icon={<MenuIcon size={20} />} onClick={() => setDrawer(true)} />}
       <button type="button" onClick={() => setFind(true)} className="me-auto flex min-h-9 min-w-10 items-center gap-2 rounded-md border border-line bg-bg px-3 text-mute hover:text-ink pointer-coarse:min-h-11 sm:w-80"><Search size={16} aria-hidden /><span className="sr-only flex-1 text-start sm:not-sr-only">{i.t("u.search_all")}</span><kbd aria-hidden className="hidden rounded border border-line px-1.5 text-xs sm:inline" dir="ltr">Ctrl K</kbd></button>
       {can("orders.write") && <Btn kind="primary" icon={<Plus size={17} />} onClick={() => setAdd(true)} aria-label={i.t("u.new_order")}><span className="hidden sm:inline">{i.t("u.new_order")}</span></Btn>}
-      <Bellbox /><IconBtn label={i.t(theme === "dark" ? "u.light" : "u.dark")} icon={theme === "dark" ? <Sun size={18} /> : <Moon size={18} />} onClick={() => setTheme(theme === "dark" ? "light" : "dark")} />
+      <Bellbox /><ThemeMenu />
       <Btn kind="quiet" className="hidden px-2.5 sm:inline-flex" icon={<Languages size={18} />} lang={i.lang === "ar" ? "en" : "ar"} onClick={() => i.setLang(i.lang === "ar" ? "en" : "ar")}>{i.lang === "ar" ? "EN" : "ع"}</Btn>
       <Menu trigger={<button type="button" aria-label={i.t("u.account")} className="grid size-9 place-items-center rounded-full bg-tint font-semibold text-brand-ink pointer-coarse:size-11">{s.user.name.trim()[0]}</button>} header={<div className="border-b border-line px-2.5 pt-1 pb-2"><p className="font-semibold">{s.user.name}</p><Ltr className="text-sm text-mute">{s.user.email}</Ltr></div>}
         items={[{ label: i.t("u.account"), icon: <UserRound size={16} />, to: "/account" }, { label: i.lang === "ar" ? "English" : "العربية", icon: <Languages size={16} />, onClick: () => i.setLang(i.lang === "ar" ? "en" : "ar") }, { label: i.t("u.open_team"), icon: <ExternalLink size={16} />, href: "/team", hide: !s.user.employee_id }, { label: i.t("u.sign_out"), icon: <LogOut size={16} />, onClick: () => out.run() }]} />

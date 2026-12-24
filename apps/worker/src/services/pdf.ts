@@ -56,7 +56,7 @@ export async function invoicePdf(d: any): Promise<Uint8Array> {
   s.y = 734; s.rule(GOLD, 2);
   const pair = (k: Key, v: string, k2?: Key, v2?: string) => { s.text(T(k), 48, 9, { color: MUTE }); if (k2) s.text(T(k2), 320, 9, { color: MUTE }); s.y -= 14; s.text(v || "—", 48, 11); if (k2) s.text(v2 || "—", 320, 11); s.y -= 22; };
   s.y = 708; pair("f.customer_id", d.customer.name, "pdf.order_ref", d.order_ref); pair("f.phone", d.customer.phone ?? "", "f.service_at", d.service_at ? when(d.service_at) : ""); if (d.customer.vehicle) pair("f.vehicle_id", d.customer.vehicle);
-  s.y -= 4; s.page.drawRectangle({ x: 48, y: s.y - 7, width: 499.28, height: 24, color: BLUE }); const W = rgb(1, 1, 1);
+  s.y -= 14; s.page.drawRectangle({ x: 48, y: s.y - 7, width: 499.28, height: 24, color: BLUE }); const W = rgb(1, 1, 1);
   s.text(T("f.service_id"), 58, 10, { bold: true, color: W }); s.text(T("f.qty"), 330, 10, { bold: true, color: W }); s.text(T("f.unit_minor"), 160, 10, { bold: true, color: W, end: true }); s.text(T("f.total_minor"), 58, 10, { bold: true, color: W, end: true });
   s.y -= 28;
   for (const i of d.items) { s.need(24); s.text(l === "ar" ? i.name_ar : i.name_en, 58, 10.5); s.text(String(i.qty), 330, 10.5); s.text(aed(i.unit_minor, l), 160, 10.5, { end: true }); s.text(aed(i.total_minor, l), 58, 10.5, { end: true }); s.y -= 9; s.rule(); s.y -= 16; }

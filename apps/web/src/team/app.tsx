@@ -4,7 +4,7 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useParams } from "react-ro
 import type { OrderStatus } from "@easyswift/shared/orders";
 import { api, useAction, useApi, type Row } from "../lib/api";
 import { errorText } from "../lib/errors";
-import { today, useOnline } from "../lib/hooks";
+import { today, useOnline, useTheme } from "../lib/hooks";
 import { useI18n, type Key } from "../lib/i18n";
 import { SessionProvider, useMe, useSession } from "../lib/session";
 import { MoneyInput, QuickForm } from "../components/form";
@@ -12,11 +12,12 @@ import { ChangePassword, Login } from "../pages/auth";
 import { Gallery, Uploader } from "../pages/order";
 import { DayNav } from "../components/board";
 import { dueTone } from "../components/order-bits";
+import { ThemeChoice } from "../components/theme";
 import { Area, Boot, Btn, btn, Check, Crash, Dl, Empty, Failed, Field, Load, Ltr, Note, Panel, Select, Status, Tag } from "../components/ui";
 
 const day = { refetchInterval: 20_000, networkMode: "always" as const };
 export default function Team() {
-  const me = useMe();
+  const me = useMe(); useTheme();
   useEffect(() => { const l = document.createElement("link"); l.rel = "manifest"; l.href = "/team.webmanifest"; document.head.appendChild(l); return () => { document.head.removeChild(l); }; }, []);
   useEffect(() => { if ("serviceWorker" in navigator && import.meta.env.PROD) void navigator.serviceWorker.register("/team-sw.js", { scope: "/team" }).catch(() => { /* the portal works without it */ }); }, []);
   if (me.error?.code === "unauthenticated") return <BrowserRouter basename="/team"><Login area="team" /></BrowserRouter>;
@@ -43,7 +44,7 @@ const routeLink = (s: Row[]) => { const p = s.map((x) => `${x.lat},${x.lng}`); r
 function Upcoming() { const i = useI18n(), q = useApi<Row>("/team/upcoming"); return <Load q={q}>{(d) => { const by = Map.groupBy(d.upcoming as Row[], (o) => i.date(o.scheduled_start, "long")); return <div className="grid gap-4"><h1 className="text-xl">{i.t("tm.upcoming")}</h1>{[...by].map(([k, l]) => <section key={k} className="grid gap-2"><h2 className="text-base">{k}</h2>{l.map((o) => <Card key={o.id} o={o} />)}</section>)}{!by.size && <Panel><Empty title={i.t("tm.no_upcoming")} /></Panel>}</div>; }}</Load>; }
 function Done() { const i = useI18n(), q = useApi<Row>("/team/upcoming"); return <Load q={q}>{(d) => <div className="grid gap-4"><h1 className="text-xl">{i.t("tm.completed")}</h1><p className="text-mute">{i.t("tm.completed_note")}</p><Panel flush>{d.completed.length ? <ul className="divide-y divide-line">{(d.completed as Row[]).map((o) => <li key={o.id} className="flex justify-between gap-3 px-4 py-3"><span><Ltr className="font-semibold">{o.ref}</Ltr><span className="block text-mute">{o[`services_${i.lang}`]}</span></span><span className="text-end text-sm text-mute">{i.dateTime(o.completed_at)}</span></li>)}</ul> : <Empty title={i.t("tm.none_done")} />}</Panel></div>}</Load>; }
 function Attendance() { const i = useI18n(), q = useApi<Row>("/team/upcoming"), t = useApi<Row>("/team/day", { day: today() }); return <div className="grid gap-4"><h1 className="text-xl">{i.t("tm.attendance")}</h1>{t.data && <Clocking a={t.data.attendance} />}<Load q={q}>{(d) => <Panel flush>{d.attendance.length ? <ul className="divide-y divide-line">{(d.attendance as Row[]).map((a) => <li key={a.day} className="flex justify-between gap-3 px-4 py-3"><span>{i.date(a.day, "long")}{a.correction_reason && <span className="block text-sm text-mute">{i.t("wf.correction")}: {a.correction_reason}</span>}</span><span>{i.time(a.check_in_at)} – {i.time(a.check_out_at)}</span></li>)}</ul> : <Empty title={i.t("wf.no_att")} />}</Panel>}</Load></div>; }
-function Me() { const i = useI18n(), s = useSession(), out = useAction(() => api.post("/auth/logout"), { done: () => location.assign("/team") }); return <div className="grid gap-4"><h1 className="text-xl">{i.t("u.account")}</h1><Panel><Dl rows={[[i.t("f.name"), s.user.name], [i.t("f.email"), <Ltr key="e">{s.user.email}</Ltr>]]} /></Panel><p className="text-mute">{i.t("tm.install")}</p><Btn busy={out.busy} className="min-h-12" icon={<LogOut size={17} />} onClick={() => out.run()}>{i.t("u.sign_out")}</Btn></div>; }
+function Me() { const i = useI18n(), s = useSession(), out = useAction(() => api.post("/auth/logout"), { done: () => location.assign("/team") }); return <div className="grid gap-4"><h1 className="text-xl">{i.t("u.account")}</h1><Panel><Dl rows={[[i.t("f.name"), s.user.name], [i.t("f.email"), <Ltr key="e">{s.user.email}</Ltr>]]} /></Panel><Panel><ThemeChoice /></Panel><p className="text-mute">{i.t("tm.install")}</p><Btn busy={out.busy} className="min-h-12" icon={<LogOut size={17} />} onClick={() => out.run()}>{i.t("u.sign_out")}</Btn></div>; }
 
 const CHECKS = ["outside", "glass", "inside", "tools"] as const;
 /** One order, one big next button. Repeating a step after a lost connection is safe: the server answers with the current state. */

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FEATURE_FLAGS, FLAG_DEFAULTS, PERMISSIONS, ROLE_PERMISSIONS, ROLES } from "@easyswift/shared/access";
 import { extractBooking, extractedStart } from "@easyswift/shared/extract";
@@ -107,6 +108,11 @@ describe("definitions", () => {
     for (const [k, [en, ar]] of Object.entries(DICTIONARY)) { expect([k, !!en.trim(), !!ar.trim()]).toEqual([k, true, true]); const v = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(); expect([k, v(en)]).toEqual([k, v(ar)]); if (/[A-Za-z]{4,}/.test(en)) expect([k, en === ar && !/WhatsApp|Instagram|Google|EasySwift/.test(en)]).toEqual([k, false]); }
     const missing: string[] = []; for (const r of Object.values(RESOURCES)) { if (!(`r.${r.name}` in DICTIONARY)) missing.push("r." + r.name); for (const f of r.fields) { if (!(`f.${f.key}` in DICTIONARY)) missing.push("f." + f.key); for (const o of f.options ?? []) if (!(`o.${o}` in DICTIONARY)) missing.push("o." + o); } }
     for (const s of Object.keys(SETTINGS)) if (!(`s.${s}` in DICTIONARY)) missing.push("s." + s); for (const s of ORDER_STATUSES) if (!(`o.${s}` in DICTIONARY)) missing.push("o." + s); expect(missing).toEqual([]); expect(t("ar", "o.draft")).not.toBe(t("en", "o.draft"));
+  });
+  it("defines every text the screens ask for", () => {
+    const missing = new Set<string>(), walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? walk(`${d}/${x.name}`) : /\.tsx?$/.test(x.name) ? [`${d}/${x.name}`] : []));
+    for (const f of walk("apps/web/src")) for (const m of readFileSync(f, "utf8").matchAll(/"((?:u|m|k|f|r|o|e|ord|nav|dash|h|live|dis|rt|wa|cus|grow|geo|ev|z|wf|fin|an|ac|inv|adm|int|fd|en|dat|ic|tm|role|perm|pr)\.[a-z_][a-z0-9_]*)"/g)) if (!/\.(read|write)$/.test(m[1]!) && !(m[1]! in DICTIONARY)) missing.add(`${f}: ${m[1]}`);
+    expect([...missing]).toEqual([]);
   });
   it("keeps least privilege in the default roles", () => {
     for (const r of ROLES) for (const p of ROLE_PERMISSIONS[r]) expect(PERMISSIONS).toContain(p); expect(ROLE_PERMISSIONS.employee).toEqual(["team.portal"]); for (const r of ["dispatcher", "customer_support", "analyst", "operations_manager"] as const) expect(ROLE_PERMISSIONS[r].some((p) => p.startsWith("finance."))).toBe(false); expect(ROLES.filter((r) => ROLE_PERMISSIONS[r].includes("data.erase"))).toEqual(["owner"]);

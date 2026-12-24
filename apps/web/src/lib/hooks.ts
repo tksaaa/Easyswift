@@ -1,3 +1,4 @@
+import { THEMES, type Theme } from "@easyswift/shared/settings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { addDays, dayOf } from "@easyswift/shared/time";
@@ -14,9 +15,8 @@ export function useOnline() { const [o, set] = useState(navigator.onLine); useEf
 export function useLatest<T>(v: T) { const r = useRef(v); useEffect(() => { r.current = v; }); return r; }
 export const today = () => dayOf(Date.now());
 export const shift = (d: string, n: number) => addDays(d, n);
-export type Theme = "light" | "dark";
 export function useTheme(): [Theme, (t: Theme) => void] {
-  const [t, set] = useState<Theme>(() => (localStorage.getItem("es.theme") as Theme | null) ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const [t, set] = useState<Theme>(() => THEMES.find((x) => x === localStorage.getItem("es.theme")) ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   useEffect(() => { document.documentElement.dataset.theme = t; document.dispatchEvent(new Event("es:theme")); }, [t]);
   return [t, (x) => { localStorage.setItem("es.theme", x); set(x); }];
 }

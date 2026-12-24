@@ -6,20 +6,25 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const txt = (n = 4000) => z.string().max(n);
 const phone = z.string().transform((v, c) => { if (!v) return ""; const p = normalizePhone(v); if (!p) c.addIssue({ code: "custom", message: "phone" }); return p ?? ""; });
 const url = z.string().max(500).refine((v) => v === "" || /^https:\/\/[^\s]+$/.test(v), "https_url");
+/** Colour themes of the public site and the staff apps. "light" is the brand blue. */
+export const THEMES = ["light", "sand", "pearl", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
 type Group = "business" | "operations" | "finance" | "geography" | "growth" | "website" | "privacy";
-export interface SettingDef { group: Group; schema: z.ZodType; def: unknown; pub?: boolean; input: "text" | "textarea" | "int" | "real" | "bool" | "time" | "json" | "methods" }
+export interface SettingDef { group: Group; schema: z.ZodType; def: unknown; pub?: boolean; input: "text" | "textarea" | "int" | "real" | "bool" | "time" | "json" | "methods" | "theme" }
 const s = (group: Group, input: SettingDef["input"], schema: z.ZodType, def: unknown, pub = false): SettingDef => ({ group, input, schema, def, pub });
 
-/** Defaults are development placeholders. The API reports whether the owner has confirmed each value. */
+/** Name, WhatsApp number, Instagram accounts and payment methods are the ones the business publishes or the owner stated (24 Dec 2026).
+ *  Every other default is a development placeholder. The API reports whether the owner has confirmed each value. */
 export const SETTINGS = {
   business_name_ar: s("business", "text", txt(120), "إيزي سويفت", true),
-  business_name_en: s("business", "text", txt(120), "EasySwift", true),
+  business_name_en: s("business", "text", txt(120), "Easy Swift", true),
   legal_name: s("business", "text", txt(200), ""),
   trade_license: s("business", "text", txt(80), ""),
   business_address: s("business", "text", txt(300), ""),
-  whatsapp_phone: s("business", "text", phone, "", true),
+  whatsapp_phone: s("business", "text", phone, "+971545070059", true),
   contact_email: s("business", "text", z.union([z.literal(""), z.email()]), "", true),
-  instagram_url: s("business", "text", url, "", true),
+  instagram_url: s("business", "text", url, "https://www.instagram.com/easyswift.ae", true),
+  instagram_url_2: s("business", "text", url, "https://www.instagram.com/easy.swiftae", true),
   open_time: s("operations", "time", hhmm, "08:00"),
   close_time: s("operations", "time", hhmm, "22:00"),
   travel_buffer_min: s("operations", "int", z.number().int().min(0).max(240), 20),
@@ -40,6 +45,7 @@ export const SETTINGS = {
   loyalty_points_per_aed: s("growth", "real", z.number().min(0).max(100), 0),
   referral_points: s("growth", "int", z.number().int().min(0).max(100000), 0),
   site_published: s("website", "bool", z.boolean(), false, true),
+  site_theme: s("website", "theme", z.enum(THEMES), "light", true),
   site_prefill_ar: s("website", "textarea", txt(500), "السلام عليكم، أريد حجز غسيل سيارة.", true),
   site_prefill_en: s("website", "textarea", txt(500), "Hello, I would like to book a car wash.", true),
   site_about_ar: s("website", "textarea", txt(), "", true),
@@ -58,4 +64,4 @@ export const SETTINGS = {
 export type SettingKey = keyof typeof SETTINGS;
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
 /** Facts only the owner can supply; the readiness screen lists the ones still open. */
-export const OWNER_FACTS: SettingKey[] = ["whatsapp_phone", "legal_name", "business_address", "open_time", "close_time", "payment_methods", "vat_enabled", "fuel_l_per_100km", "fuel_price_fils", "map_style_url", "site_privacy_ar", "site_terms_ar", "retain_message_days"];
+export const OWNER_FACTS: SettingKey[] = ["legal_name", "business_address", "open_time", "close_time", "vat_enabled", "fuel_l_per_100km", "fuel_price_fils", "map_style_url", "site_privacy_ar", "site_terms_ar", "retain_message_days"];
