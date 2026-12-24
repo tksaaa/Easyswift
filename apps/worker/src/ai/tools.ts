@@ -9,7 +9,7 @@ import { createOrder } from "../services/orders";
 import { getSettings } from "../services/settings";
 import { suggestTravelFee } from "../services/visits";
 import "./actions";
-import { aed, areaStats, businessSummary, capacityNow, customerStats, demandDays, fleetNow, fleetScenarios, hoursImpact, ideas, L, PERIODS, period, priceProfit, revenueTrend, ruleImpact, serviceStats, subscriptionStats, teamStats, type Assumptions, type ToolOut } from "./analysis";
+import { addonStats, aed, areaStats, businessSummary, capacityNow, customerStats, demandDays, fleetNow, fleetScenarios, hoursImpact, ideas, L, outsideBookings, PERIODS, period, priceProfit, revenueTrend, ruleImpact, serviceStats, subscriptionStats, teamStats, todayBookings, type Assumptions, type ToolOut } from "./analysis";
 import { propose } from "./approvals";
 import { segmentReport } from "./campaigns";
 import { captionOf, claimProblems, compose, contentOf, contentSchema, createProject, editProject, offers, project, sceneSchema, starter, subtitles, type Content } from "./creative";
@@ -35,6 +35,9 @@ const out = (say_en: string, say_ar: string, data: Row, blocks: Block[] = [], ba
 /* ── Reading the business ── */
 const A = "analytics.read" as const, F = "finance.read" as const;
 tool("get_business_summary", "Bookings, cars, revenue, profit, capacity and customers for a period next to the period before.", per, { perms: [A] }, (c, i) => businessSummary(c, i.period));
+tool("get_today_bookings", "Bookings on today's operations board: open, washing, completed, cars, areas and what waits for payment or review.", none, { perms: ["orders.read"] }, (c) => todayBookings(c));
+tool("get_addon_performance", "Which extras are requested most.", per, { perms: [A] }, (c, i) => addonStats(c, i.period));
+tool("get_outside_area_bookings", "Bookings outside Al Amrah by district, with exceptions and those waiting for an area check.", per, { perms: [A, "geo.read"] }, (c, i) => outsideBookings(c, i.period));
 tool("get_order_statistics", "Booking counts, cancellations, visits with several cars and on-time rate.", per, { perms: ["orders.read"] }, (c, i) => businessSummary(c, i.period, ["orders", "completed", "cars_washed", "cancelled", "multi_vehicle_visits", "on_time_rate"]));
 tool("get_customer_statistics", "Customer groups, repeat rate and customers at risk. Counts only.", per, { perms: ["customers.read", A] }, (c, i) => customerStats(c, i.period));
 tool("get_revenue_report", "Revenue over time, without VAT.", per, { perms: [F] }, (c, i) => revenueTrend(c, i.period));

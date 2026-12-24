@@ -39,9 +39,9 @@ test.describe.serial("a booking from start to finish", () => {
     await step("tm.accept", field).click(); await expect(step("tm.accept", field)).toBeHidden();
     for (const [k, s] of [["tm.go_on_the_way", "o.on_the_way"], ["tm.go_arrived", "o.arrived"]] as [K, K][]) { await step(k, field).click(); await status(s, field); }
     const file = { name: "car.jpg", mimeType: "image/jpeg", buffer: await photo(field) }; await field.locator("input[type=file]").first().setInputFiles(file); await expect(field.locator("main img")).toHaveCount(1);
-    await step("tm.go_washing" as K, field).click(); await status("o.washing" as K, field); await step("tm.go_quality_check" as K, field).click(); await status("o.quality_check" as K, field); await field.locator("input[type=file]").nth(1).setInputFiles(file); await expect(field.locator("main img")).toHaveCount(2);
+    await step("tm.start_wash", field).click(); await status("o.washing" as K, field); await step("tm.finish_wash", field).click(); await status("o.quality_check" as K, field); await field.locator("input[type=file]").nth(1).setInputFiles(file); await expect(field.locator("main img")).toHaveCount(2);
     await step("fin.record_payment", field).click(); const pay = field.getByRole("dialog"); await pay.getByRole("button", { name: t("u.save") }).click(); await expect(pay).toBeHidden(); await expect(field.getByText(t("o.paid" as K), { exact: true })).toBeVisible();
-    await step("tm.go_completed" as K, field).click(); const d = field.getByRole("dialog"); for (const b of await d.getByRole("checkbox").all()) await b.check(); await d.getByRole("button", { name: t("tm.go_completed" as K) }).click(); await expect(d).toBeHidden();
+    await status("o.completed" as K, field); // washed and paid: it closes by itself
     const o = await get(page, `/orders/${order}`); expect(o.status).toBe("completed"); expect(o.payment_status).toBe("paid"); expect(o.media).toHaveLength(2);
   });
   test("hides the customer from the crew once the work is done", async () => { const r = await call(field, "GET", `/team/orders/${order}`); expect(r.text).not.toContain("+971507771234"); });

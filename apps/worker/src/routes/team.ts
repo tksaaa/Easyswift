@@ -3,6 +3,7 @@ import { FIELD_NEXT, type OrderStatus, PAYMENT_METHODS } from "@easyswift/shared
 import { addDays, dayOf, dayStart, DAY } from "@easyswift/shared/time";
 import { idem, router } from "../http";
 import { all, ApiError, audit, bad, batch, conflict, insert, notFound, one, rateLimit, run, st, uid, type Ctx, type Row } from "../lib";
+import { finishWash, settle, startWash } from "../services/progress";
 import { plans } from "../services/dispatch";
 import { recordPayment } from "../services/finance";
 import { storeMedia } from "../services/media";
@@ -34,13 +35,16 @@ r.post("/team/orders/:id/advance", { perm: P, summary: "Move my order one step f
   const chain = ["assigned", "on_the_way", "arrived", "washing", "quality_check", "completed"]; if (chain.indexOf(o.status) > chain.indexOf(body.to)) return { status: o.status }; // a late retry of an earlier step
   if (FIELD_NEXT[o.status as OrderStatus] !== body.to) throw conflict("invalid_transition", { from: o.status, to: body.to });
   if (body.to === "completed" && !body.checklist) throw bad("quality_check_required");
-  return { status: (await transition(c, o.id, body.to)).status };
+  await transition(c, o.id, body.to); return { status: (await settle(c, o.id)).status };
 });
 r.post("/team/orders/:id/vehicles/:car", { perm: P, summary: "Start or finish washing one car of my order", body: z.object({ to: z.enum(["washing", "done"]) }) }, async (c, { param, body }) => { const o = await own(c, param("id")); await moveCar(c, o.id, param("car"), body.to); });
 r.post("/team/orders/:id/media", { perm: P, summary: "Upload a photo for my order", query: z.object({ kind: z.enum(["before", "after"]) }) }, async (c, { param, query, http }) => { const o = await own(c, param("id")); if (!["arrived", "washing", "quality_check", "completed"].includes(o.status)) throw conflict("order_locked"); await rateLimit(c.env, "media:" + c.actor.id, 60, 600_000, c.now); if (Number(http.req.header("content-length") ?? 0) > 8_000_000) throw bad("file_too_large"); return { id: await storeMedia(c, await http.req.arrayBuffer(), query.kind, { order_id: o.id }) }; });
 r.post("/team/orders/:id/notes", { perm: P, summary: "Add a note", body: z.object({ body: z.string().trim().min(1).max(2000) }) }, async (c, { param, body }) => { const o = await own(c, param("id")); await insert(c.env, "order_notes", { id: uid("nte"), order_id: o.id, created_at: c.now, author_id: c.actor.id, body: body.body }).run(); });
 r.post("/team/orders/:id/incident", { perm: P, summary: "Report a problem", body: z.object({ severity: z.enum(["low", "medium", "high"]), body: z.string().trim().min(3).max(2000) }) }, async (c, { param, body }) => { const o = await own(c, param("id")); await batch(c.env, [insert(c.env, "incidents", { id: uid("inc"), created_at: c.now, order_id: o.id, employee_id: me(c), ...body }), audit(c, "incident.report", "order", o.id, { severity: body.severity })]); await notify(c, { category: "delayed", severity: body.severity === "high" ? "critical" : "warning", permission: "orders.write", params: { ref: o.ref, kind: "incident" }, link: `/orders/${o.id}` }); });
-r.post("/team/orders/:id/payment", { perm: P, summary: "Record money collected on site, up to the amount due", body: z.object({ amount_minor: z.number().int().min(1).max(100_000_000), method: z.enum(PAYMENT_METHODS) }) }, async (c, { param, body, http }) => { const o = await own(c, param("id")), key = idem(http); if (!["arrived", "washing", "quality_check", "completed"].includes(o.status)) throw conflict("order_not_payable"); if (o.completed_at && c.now - o.completed_at > DAY) throw conflict("order_locked"); return recordPayment(c, { order_id: o.id, ...body }, key); });
+r.post("/team/orders/:id/payment", { perm: P, summary: "Record money collected on site, up to the amount due", body: z.object({ amount_minor: z.number().int().min(1).max(100_000_000), method: z.enum(PAYMENT_METHODS) }) }, async (c, { param, body, http }) => { const o = await own(c, param("id")), key = idem(http); if (!["arrived", "washing", "quality_check", "completed"].includes(o.status)) throw conflict("order_not_payable"); if (o.completed_at && c.now - o.completed_at > DAY) throw conflict("order_locked"); const p = await recordPayment(c, { order_id: o.id, ...body }, key); await settle(c, o.id, p.id); return p; });
+/* One tap for the crew: the steps in between are not asked for. */
+r.post("/team/orders/:id/start", { perm: P, summary: "Start washing my order" }, async (c, { param }) => ({ status: (await startWash(c, (await own(c, param("id"))).id)).status }));
+r.post("/team/orders/:id/finish", { perm: P, summary: "My order is washed. It closes once it is paid" }, async (c, { param }) => ({ status: (await finishWash(c, (await own(c, param("id"))).id)).status }));
 r.post("/team/attendance", { perm: P, summary: "Check in or out", body: z.object({ action: z.enum(["in", "out"]) }) }, async (c, { body }) => {
   const e = me(c), d = dayOf(c.now);
   if (body.action === "in") await insert(c.env, "attendance", { id: uid("att"), employee_id: e, day: d, check_in_at: c.now }, "ON CONFLICT(employee_id,day) DO NOTHING").run();

@@ -1,13 +1,15 @@
 /** Standalone storefront. Only the public renderer and explicitly listed static
- * resources are deployed. No sign-in, staff API, cron or queue handlers. */
+ * resources are deployed. No sign-in, staff API, cron or queue handlers. The one write is a priced basket. */
 import { Hono } from "hono";
 import type { App } from "../http";
+import { ApiError, SYSTEM } from "../lib";
+import { saveBasket } from "../services/baskets";
 import { siteAsset } from "./asset";
 import { secure } from "../headers";
 import { site } from "./site";
 
 const storefront = new Hono<App>();
-const files = /^\/(?:brand\/[a-z0-9-]+\.(?:png|webp)|fonts\/[a-z0-9-]+\.woff2|site\.css|theme\.js|wash\.js|wash\.mp4|wash\.webm|wash-poster\.webp|favicon\.ico|(?:wash|hero|mobile|interior|polish|monthly|wheel|steam)\.webp)$/;
+const files = /^\/(?:brand\/[a-z0-9-]+\.(?:png|webp)|fonts\/[a-z0-9-]+\.woff2|site\.css|theme\.js|wash\.js|order\.js|wash\.mp4|wash\.webm|wash-poster\.webp|favicon\.ico|(?:wash|hero|mobile|interior|polish|monthly|wheel|steam)\.webp)$/;
 storefront.use("*", async (c, next) => {
   const url = new URL(c.req.url);
   const { PUBLIC_HOST, WWW_HOST } = c.env;
@@ -21,6 +23,13 @@ storefront.use("*", async (c, next) => {
   if (url.hostname !== PUBLIC_HOST) return c.notFound();
   await next();
   c.res = await secure(c, c.res, "site");
+});
+/** The only write the storefront offers. It prices a basket and keeps it for a few days under a reference; no booking or customer is created. */
+storefront.post("/api/public/basket", async (c) => {
+  if (c.req.header("origin") !== `https://${c.env.PUBLIC_HOST}` || c.req.header("x-requested-with") !== "easyswift") return c.json({ error: "csrf" }, 403);
+  const raw = await c.req.text(); if (raw.length > 20_000) return c.json({ error: "validation" }, 413);
+  try { return c.json(await saveBasket({ env: c.env, actor: SYSTEM, cid: crypto.randomUUID(), now: Date.now() }, JSON.parse(raw), c.req.header("cf-connecting-ip") ?? "unknown"), 200, { "cache-control": "no-store" }); }
+  catch (e) { if (e instanceof SyntaxError) return c.json({ error: "invalid_json" }, 400); if (e instanceof ApiError) return c.json({ error: e.code }, e.status as 400); throw e; }
 });
 storefront.get("*", async (c) => {
   const path = new URL(c.req.url).pathname;

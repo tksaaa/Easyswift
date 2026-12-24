@@ -64,6 +64,20 @@
       "when": 1798086626398,
       "tag": "0008_ai_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798115096302,
+      "tag": "0009_whatsapp_first",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798115103302,
+      "tag": "0010_live_sync",
+      "breakpoints": true
     }
   ]
 }

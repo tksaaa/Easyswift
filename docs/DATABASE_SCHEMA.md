@@ -1,8 +1,8 @@
 # Database schema
 
-Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql).
+Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql, 0009_whatsapp_first.sql, 0010_live_sync.sql).
 
-Cloudflare D1 (SQLite). 126 tables, 131 indexes, 34 triggers.
+Cloudflare D1 (SQLite). 130 tables, 140 indexes, 44 triggers.
 
 - Money columns end in `_minor` and hold whole fils. Percentages end in `_bp` and hold basis points.
 - Time columns hold Unix milliseconds; day columns (`day`, `*_on`) hold Dubai calendar days as text.
@@ -46,6 +46,16 @@ Cloudflare D1 (SQLite). 126 tables, 131 indexes, 34 triggers.
 | ai_memory_revisions | ai_memory_revisions_no_delete | before delete |
 | ai_usage | ai_usage_final | before update |
 | ai_approvals | ai_approval_payload_fixed | before update of payload,payload_hash,action,requested_by |
+| orders | live_orders_insert | after insert |
+| orders | live_orders_update | after update |
+| order_vehicles | live_order_vehicles_insert | after insert |
+| order_vehicles | live_order_vehicles_update | after update |
+| payments | live_payments_insert | after insert |
+| invoices | live_invoices_insert | after insert |
+| order_exceptions | live_order_exceptions_insert | after insert |
+| order_exceptions | live_order_exceptions_update | after update |
+| automation_events | automation_events_no_update | before update |
+| automation_events | automation_events_no_delete | before delete |
 
 ## Tables
 
@@ -473,6 +483,30 @@ Checks: `"attendance"."check_out_at" is null or "attendance"."check_out_at" >= "
 
 Indexes: audit_at_ix (at); audit_entity_ix (entity, entity_id).
 
+### automation_events
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| message_id | text |  |  |
+| conversation_id | text |  |  |
+| order_id | text |  |  |
+| message_at | integer |  |  |
+| action | text | yes |  |
+| rule | text | yes |  |
+| basis | text | yes |  |
+| confidence | integer |  |  |
+| extracted | text |  |  |
+| before | text |  |  |
+| after | text |  |  |
+| result | text | yes |  |
+| actor_id | text |  |  |
+
+Indexes: auto_order_ix (order_id, at); auto_message_ix (message_id); auto_at_ix (at).
+
+Checks: `"automation_events"."basis" in ('confirmed','ai','estimated','corrected')`.
+
 ### background_jobs
 
 | Column | Type | Required | Refers to |
@@ -497,6 +531,29 @@ Indexes: jobs_dedupe_uq (dedupe_key) unique; jobs_status_ix (status, created_at)
 | ok | integer | yes |  |
 
 Checks: `"batch_guards"."ok" = 1`.
+
+### booking_intents
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| ref | text | yes |  |
+| status | text | yes |  |
+| basket | text | yes |  |
+| message | text | yes |  |
+| language | text | yes |  |
+| cars | integer | yes |  |
+| total_minor | integer | yes |  |
+| plans_minor | integer | yes |  |
+| expires_at | integer | yes |  |
+| used_at | integer |  |  |
+| order_id | text |  |  |
+| message_id | text |  |  |
+
+Indexes: intent_ref_uq (ref) unique; intent_expires_ix (status, expires_at).
+
+Checks: `"booking_intents"."status" in ('open','used')`.
 
 ### campaign_attribution
 
@@ -1068,8 +1125,9 @@ Checks: `"inventory_items"."stock" >= 0`.
 | media_id | text |  | media_assets.id |
 | issued_by | text |  |  |
 | voided_at | integer |  |  |
+| auto_key | text |  |  |
 
-Indexes: inv_number_uq (number) unique; inv_order_ix (order_id).
+Indexes: inv_number_uq (number) unique; inv_auto_uq (auto_key) unique; inv_order_ix (order_id).
 
 ### kb_chunks
 
@@ -1107,6 +1165,14 @@ Indexes: kbchunk_ix (document_id, seq).
 | error | text |  |  |
 
 Indexes: kbdoc_ix (status, created_at).
+
+### live_state
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | integer | yes |  |
+| revision | integer | yes |  |
+| changed_at | integer | yes |  |
 
 ### loyalty_accounts
 
@@ -1309,6 +1375,26 @@ Indexes: notif_dedupe_uq (dedupe_key) unique; notif_at_ix (at).
 
 Indexes: oasg_order_ix (order_id).
 
+### order_exceptions
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| kind | text | yes |  |
+| order_id | text |  |  |
+| conversation_id | text |  |  |
+| message_id | text |  |  |
+| detail | text |  |  |
+| status | text | yes |  |
+| resolved_at | integer |  |  |
+| resolved_by | text |  |  |
+| dedupe_key | text | yes |  |
+
+Indexes: exception_dedupe_uq (dedupe_key) unique; exception_status_ix (status, created_at); exception_order_ix (order_id, status).
+
+Checks: `"order_exceptions"."status" in ('open','resolved','dismissed')`.
+
 ### order_items
 
 | Column | Type | Required | Refers to |
@@ -1396,6 +1482,7 @@ Indexes: osh_order_ix (order_id, at).
 | subscription_id | text |  | subscriptions.id |
 | covered_minor | integer | yes |  |
 | subscription_value_minor | integer | yes |  |
+| requested_plan_id | text |  | subscription_plans.id |
 
 Indexes: order_vehicles_order_ix (order_id, position); order_vehicles_vehicle_ix (vehicle_id).
 
@@ -1474,6 +1561,17 @@ Checks: `"order_vehicles"."status" in ('pending','washing','done','skipped') and
 | rule_exception | integer | yes |  |
 | travel_fee_set | integer | yes |  |
 | travel_vat | text |  |  |
+| eta_at | integer |  |  |
+| eta_by | text |  |  |
+| eta_status | text |  |  |
+| eta_approx | integer | yes |  |
+| eta_confidence | integer |  |  |
+| eta_message_id | text |  |  |
+| eta_confirmed_at | integer |  |  |
+| eta_confirmed_by | text |  |  |
+| requested | text |  |  |
+| count_unclear | integer | yes |  |
+| intent_ref | text |  |  |
 
 Indexes: orders_ref_uq (ref) unique; orders_idem_uq (idempotency_key) unique; orders_status_ix (status, scheduled_start); orders_sched_ix (scheduled_start); orders_created_ix (created_at); orders_customer_ix (customer_id, created_at); orders_zone_ix (zone_id, scheduled_start); orders_district_ix (district_id, scheduled_start); orders_emp_ix (employee_id, scheduled_start); orders_team_ix (team_id, scheduled_start); orders_completed_ix (completed_at); orders_day_ix (COALESCE("scheduled_start", "created_at")); orders_customer_done_ix (customer_id, completed_at); orders_h3_ix (h3).
 

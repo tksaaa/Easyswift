@@ -19,7 +19,7 @@ type Dialog = "pay" | "services" | "place" | "details" | "assign" | "schedule" |
 export function OrderPage() { const { id } = useParams(), i = useI18n(), q = useApi<Row>(`/orders/${id}`, undefined, { refetchInterval: 15_000 }); return <Load q={q} skeleton={<Page title={i.t("f.order_id")}><Panel><div className="h-64" /></Panel></Page>}>{(o) => <Detail o={o} />}</Load>; }
 
 function Detail({ o }: { o: Row }) {
-  const i = useI18n(), can = useCan(), geo = useGeo(), [p, setP] = useParams2(), [dlg, setDlg] = useState<Dialog>(["assign", "schedule"].includes(p.do ?? "") ? (p.do as Dialog) : null), [ask, setAsk] = useState<{ to: OrderStatus; over: boolean } | null>(null), [note, setNote] = useState("");
+  const i = useI18n(), can = useCan(), geo = useGeo(), [p, setP] = useParams2(), [dlg, setDlg] = useState<Dialog>(["assign", "schedule", "place"].includes(p.do ?? "") ? (p.do as Dialog) : null), [ask, setAsk] = useState<{ to: OrderStatus; over: boolean } | null>(null), [note, setNote] = useState("");
   const close = () => { setDlg(null); if (p.do) setP({ do: null }); }, write = can("orders.write"), editable = write && ["draft", "pending_confirmation", "confirmed", "scheduled", "assigned"].includes(o.status), over = can("orders.override");
   const move = useAction((v: { to: string; reason?: string; override?: boolean }) => api.post(`/orders/${o.id}/status`, { ...v, version: o.version }), { ok: "u.saved", done: () => setAsk(null) });
   const addNote = useAction(() => api.post(`/orders/${o.id}/notes`, { body: note }), { done: () => setNote("") });

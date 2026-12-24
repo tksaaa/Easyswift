@@ -10,12 +10,27 @@
 4. A queue job processes it: finds or creates the customer, adds the message, downloads media from Meta hosts only, and reads details for a booking.
 5. After five failures it is parked, and the health screen shows it with a retry button.
 
-## From message to booking
+## From conversation to booking
 
-- Text is read by fixed rules for Arabic and English. If the owner turns on AI help, a model may fill gaps, and its output passes the same checks.
-- The result is one **draft**. Later messages fill empty fields only. A person confirms it.
-- A shared location attaches to the order that needs one. A map link is read from its text; the server never opens it.
-- "Stop" in either language opts the customer out.
+The conversation is the main source of work. `apps/worker/src/services/automation.ts` reads each new message once, with fixed rules for Arabic and English (`packages/shared/src/talk.ts`, `extract.ts`). It never sends anything.
+
+| What was written | What happens |
+|---|---|
+| A customer asks for a wash | One draft booking. Later messages fill its empty fields only |
+| A customer sends the website's request number (`ES-` and five letters or digits) | The saved basket becomes the draft. Prices are worked out again; a difference is raised as a question |
+| A location, or a map link | Attached to the booking that needs one. The link's text is read; the server never opens it |
+| Staff write "I'll reach you in 20 minutes" | An arrival time, marked approximate, waiting for the customer or a person to agree |
+| Staff write "started", "finished" | The booking moves, if exactly one booking fits |
+| Staff write that the full amount was received, with a method | A payment, if the amount equals what is due |
+| A customer says they paid, or sends a picture of a transfer | A question for a person. Never a payment |
+| "Stop" | The customer is opted out |
+
+- When two bookings fit, or a rule stands in the way, the engine asks a person instead of guessing. The question appears on Operations.
+- Time passing never moves a booking.
+- Every automatic step is kept in `automation_events` with the message id, the rule and how sure it was. The rows hold ids, times and numbers, not the text.
+- Old chats received through `history` are stored for reading only. They never create a booking.
+- `smb_app_state_sync` gives names to customers already known. It adds nobody.
+- If the owner turns on AI help, a model may fill gaps, and its output passes the same checks.
 
 ## Sending
 
@@ -44,7 +59,7 @@ The business already answers customers on this number in an app. **Do not regist
 | New number for the system | The current number keeps working untouched | A second number. The safest start |
 | Move the number to the API only | Staff answer only from EasySwift | The number leaves the phone app |
 
-With coexistence: linked devices are signed out at onboarding, sending is limited to 20 messages per second, and groups, calls and catalogue stay outside the API. The webhook already records replies sent from the phone (`message_echoes`). History import (`history`, `smb_app_state_sync`) is **not** built.
+With coexistence: linked devices are signed out at onboarding, sending is limited to 20 messages per second, and groups, calls and catalogue stay outside the API. The webhook reads replies sent from the phone (`smb_message_echoes`), older chats (`history`, up to 180 days) and contact names (`smb_app_state_sync`). Meta offers the last two once, within 24 hours of onboarding. Built and tested with invented events only.
 
 Source: [Meta, onboarding Business app users](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users), read 24 Dec 2026.
 
@@ -54,7 +69,7 @@ Source: [Meta, onboarding Business app users](https://developers.facebook.com/do
 2. Create a system user token with `whatsapp_business_messaging` and `whatsapp_business_management`.
 3. Add a payment method in WhatsApp Manager. See [INFRASTRUCTURE_COSTS.md](INFRASTRUCTURE_COSTS.md).
 4. Set the four secrets on **staging**, set `WHATSAPP_ADAPTER=meta`, deploy.
-5. Set the webhook URL and verify token in the Meta app. Subscribe to `messages`, and for coexistence also `smb_message_echoes`.
+5. Set the webhook URL and verify token in the Meta app. Subscribe to `messages`, and for coexistence also `smb_message_echoes`, `history` and `smb_app_state_sync`. The api host must be deployed first; today it is not.
 6. Submit the templates in Meta, then record each one's name and approval in the dashboard.
 
 ## Verification

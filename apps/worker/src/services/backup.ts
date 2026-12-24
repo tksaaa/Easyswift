@@ -2,7 +2,7 @@ import type { Env } from "../env";
 import { all, sha256 } from "../lib";
 
 /** Short-lived or secret rows are left out: sessions, limits, and password hashes stay in D1 only. */
-const SKIP = new Set(["sessions", "rate_limits", "batch_guards", "travel_estimates", "idempotency_keys", "d1_migrations", "request_metrics", "ai_oauth_states"]);
+const SKIP = new Set(["sessions", "rate_limits", "batch_guards", "travel_estimates", "live_state", "idempotency_keys", "d1_migrations", "request_metrics", "ai_oauth_states"]);
 export const tableNames = async (env: Env) => (await all<{ name: string }>(env, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name")).map((t) => t.name).filter((n) => !SKIP.has(n));
 
 /** Logical backup as gzipped JSON lines in a private bucket, written table by table with a checksum manifest. */

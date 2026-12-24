@@ -19,26 +19,23 @@ test("the dashboard switches to the sand theme and remembers it", async ({ brows
   await page.reload(); await expect(page.locator("main h1")).toBeVisible(); expect(await page.evaluate(ground)).not.toBe(before); await accessible(page); await ctx.close();
 });
 
-test("visitors can browse photos, filter services and prepare a vehicle-specific WhatsApp request", async ({ browser }) => {
+test("visitors can browse photos and jump to a part of the menu", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await page.goto("/?preview=1");
   await page.locator(".slider button").last().click();
   await expect(page.locator(".gallery")).toHaveAttribute("data-slide", "1");
-  await page.locator(".actions .ghost").click();
-  await page.getByRole("button", { name: "الباقات", exact: true }).click();
-  await expect(page.locator(".service:visible")).toHaveCount(3);
-  const offer = page.locator(".service.polish");
-  await offer.locator("summary").click();
-  await expect(offer.locator(".includes")).toContainText("تنظيف المحرك");
-  await offer.getByRole("button", { name: /فورويل/ }).click();
-  const url = new URL((await offer.locator(".reserve").getAttribute("href"))!);
+  await page.getByRole("link", { name: "الباقات", exact: true }).click();
+  await expect(page.locator("#menu-1 h3").first()).toBeInViewport();
+  await ctx.close();
+});
+
+test("without scripts every service still opens WhatsApp with its name", async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false }), page = await ctx.newPage();
+  await page.goto("/?preview=1");
+  const url = new URL((await page.locator('[data-item="svc_gold"]').getAttribute("href"))!);
   expect(url.origin).toBe("https://wa.me");
-  expect(url.searchParams.get("text")).toContain("الباقة الذهبية · فورويل");
-  await page.getByRole("button", { name: "الباقة الشهرية", exact: true }).click();
-  await expect(page.locator(".service:visible")).toHaveCount(1);
-  await expect(page.locator(".monthly .terms")).toBeVisible();
-  await accessible(page);
+  expect(url.searchParams.get("text")).toContain("الباقة الذهبية");
   await ctx.close();
 });
 

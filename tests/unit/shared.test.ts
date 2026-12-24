@@ -116,7 +116,7 @@ describe("definitions", () => {
   });
   it("defines every text the screens ask for", () => {
     const missing = new Set<string>(), walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? walk(`${d}/${x.name}`) : /\.tsx?$/.test(x.name) ? [`${d}/${x.name}`] : []));
-    for (const f of walk("apps/web/src")) for (const m of readFileSync(f, "utf8").matchAll(/"((?:u|m|k|f|r|o|e|ord|nav|dash|h|live|dis|rt|wa|cus|grow|geo|ev|z|wf|fin|an|ac|inv|adm|int|fd|en|dat|ic|tm|role|perm|pr|agt)\.[a-z_][a-z0-9_]*)"/g)) if (!/\.(read|write)$/.test(m[1]!) && !(m[1]! in DICTIONARY)) missing.add(`${f}: ${m[1]}`);
+    for (const f of walk("apps/web/src")) for (const m of readFileSync(f, "utf8").matchAll(/"((?:u|m|k|f|r|o|e|ord|nav|dash|h|live|dis|rt|wa|cus|grow|geo|ev|z|wf|fin|an|ac|inv|adm|int|fd|en|dat|ic|tm|role|perm|pr|agt|ops|iss|exc|act|bas)\.[a-z_][a-z0-9_]*)"/g)) if (!/\.(read|write)$/.test(m[1]!) && !(m[1]! in DICTIONARY)) missing.add(`${f}: ${m[1]}`);
     expect([...missing]).toEqual([]);
   });
   it("has words for every code the agent can show", () => {

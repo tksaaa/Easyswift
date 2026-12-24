@@ -14,6 +14,7 @@ import { customers } from "./routes/customers";
 import { finance } from "./routes/finance";
 import { geoRoutes } from "./routes/geo";
 import { growth } from "./routes/growth";
+import { ops } from "./routes/ops";
 import { orders } from "./routes/orders";
 import { records } from "./routes/records";
 import { team } from "./routes/team";
@@ -74,7 +75,7 @@ app.onError(async (raw, c) => {
 const api = new Hono<App>();
 api.use("*", async (c, next) => { await next(); c.res = await secure(c, c.res, "api"); });
 api.get("/health", async (c) => { await one(c.env, "SELECT 1 x"); return c.json({ ok: true }); });
-for (const r of [authRoutes, orders, customers, finance, geoRoutes, analyticsRoutes, wa, growth, admin, team, ai]) api.route("/", r.app);
+for (const r of [authRoutes, ops, orders, customers, finance, geoRoutes, analyticsRoutes, wa, growth, admin, team, ai]) api.route("/", r.app);
 api.route("/", webhooks);
 api.route("/", records.app); // generic record types last, so specific routes win
 api.get("/openapi.json", (c) => { if (!c.get("ctx").actor.permissions.has("system.read")) throw new ApiError(403, "forbidden"); return c.json(openapi()); });

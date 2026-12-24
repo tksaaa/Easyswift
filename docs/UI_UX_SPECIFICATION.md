@@ -10,6 +10,15 @@
 - One period picker is shared by all analytics. Every period is compared with an equal one before it.
 - An order page shows one main button: the next sensible step. Rarer steps are in a menu.
 
+## Operations
+
+- One screen for the day: a map and a board with three columns: open, washing, completed.
+- One button moves a booking forward: agree the time, start, finished, confirm payment. A booking closes only when it is washed **and** paid.
+- Dragging a card does the same as its button and meets the same checks.
+- "Needs a person" lists the questions the WhatsApp engine could not answer.
+- Each booking shows where its times and payments came from.
+- A mark shows whether the screen is live. It changes by itself when something happens.
+
 ## AI agent
 
 - Only the owner, administrators and operations managers see it.
@@ -22,6 +31,7 @@
 
 - Built for a phone in sunlight: one job per card, one large button for the next step.
 - Steps: accept, on the way, arrived, washing, quality check, completed.
+- One tap starts the wash, one ends it, one confirms the payment. The detailed steps stay available.
 - If the connection drops, the step waits in a queue on the phone and is sent in order when the connection returns. The server records it once, with the time it **arrived**, not the time it was tapped. Photos and payments need a connection.
 - The installed app keeps only the interface. No customer data is cached on the phone.
 - It never asks for the phone's location. "Navigate" opens the customer's point in a maps app.
@@ -30,7 +40,10 @@
 
 Home, Services, How it works, Coverage, About, Questions, Contact, Privacy, Terms, each in Arabic and English.
 
-- The main action opens WhatsApp with a prepared message.
+- Ordering works like a restaurant menu: choose a wash, the car type, the number of cars and the extras (with the number of cars for each), then review the basket.
+- The server prices the basket and gives it a request number. WhatsApp opens with the message ready. Nothing is booked until the customer sends it, and the page says so.
+- The basket on the phone holds ids and quantities only.
+- Without JavaScript the same WhatsApp links still work.
 - The site answers "coming soon" until the owner publishes it. Staff can preview it with `?preview=1` in development.
 - Prices appear only for services the owner entered. Coverage appears only after approval. Privacy and terms appear only when written.
 - It never shows a map of orders, a customer or a coordinate.

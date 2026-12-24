@@ -48,6 +48,15 @@ const script = (...steps: ((a: Ask) => Partial<Reply>)[]) => { let n = 0; setTex
 const MODEL = "openai:gpt-6.2-sol", budget = (b: Row) => w.owner.put("/ai/budgets", b), json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } });
 
 describe("acceptance", () => {
+  it("answers about today, extras and visits outside Al Amrah from the same records as the operations page", async () => {
+    const today = await say(w.owner, "كم حجوزات اليوم؟"), board = ok(await w.owner.get("/ops/board")); expect(today.status).toBe("completed"); expect(today.answer!.text ?? JSON.stringify(today.answer)).toContain(`${board.summary.open} مفتوح`);
+    const cust = w.customer, id = `ord_x${crypto.randomUUID().slice(0, 12)}`, at = Date.now() - 2 * DAY;
+    await E.DB.prepare("INSERT INTO orders (id,ref,customer_id,status,scheduled_start,completed_at,created_at,subtotal_minor,tax_minor,total_minor,vat_bp,vehicle_count,area_status,rule_exception) VALUES (?1,?1,?2,'completed',?3,?3,?3,6000,286,6000,500,2,'outside',1)").bind(id, cust, at).run();
+    await E.DB.prepare("INSERT INTO order_items (id,order_id,service_id,kind,name_en,name_ar,qty,unit_minor,total_minor) VALUES (?1||'a',?1,'svc_full','main','Wash','غسيل',1,4000,4000),(?1||'b',?1,'svc_incense','addon','Car incense','تبخير المركبة',2,1000,2000)").bind(id).run();
+    const extra = await say(w.owner, "ما هي أكثر الإضافات طلباً هذا الأسبوع؟"), t = extra.blocks.find((b) => b.title === "addons")!; expect(t.rows.find((x: Row) => x.name_en === "Car incense")).toMatchObject({ sold: 2 }); expect(t.rows.some((x: Row) => x.name_en === "Wash")).toBe(false);
+    const out = await say(w.owner, "كم حجز خارج العامرة هذا الأسبوع؟"), o = out.blocks.find((b) => b.title === "outside")!; expect(o.rows.reduce((n: number, x: Row) => n + x.cars, 0)).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify([...today.blocks, ...extra.blocks, ...out.blocks])).not.toMatch(/\+9715\d{8}/); // no phone number reaches a model
+  });
   it("A: explains a second vehicle from recorded work and asks the owner for the missing costs", async () => {
     await history(w.customer, 20, 2);
     const r = await say(w.owner, "حلل آخر ثلاث شهور، هل أحتاج سيارة ثانية؟"); expect(r.status).toBe("completed"); expect(r.answer!.provider).toBe("local");

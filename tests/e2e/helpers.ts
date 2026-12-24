@@ -11,10 +11,13 @@ export const day = (n: number) => new Date(Date.now() + 4 * 3600e3 + n * 864e5).
 export const at = (d: string, hour: number) => Date.parse(`${d}T00:00:00Z`) + (hour - 4) * 3600e3;
 const ACCOUNTS = { owner: ["app", "owner@example.test"], field: ["team", "field@example.test"], finance_manager: ["app", "finance.manager@example.test"], dispatcher: ["app", "dispatcher@example.test"], customer_support: ["app", "customer.support@example.test"], analyst: ["app", "analyst@example.test"] } as const;
 export type Who = keyof typeof ACCOUNTS;
+/** One sign-in per person is reused, because the server allows a limited number of them in a quarter of an hour. */
+const sessions = new Map<Who, Awaited<ReturnType<BrowserContext["cookies"]>>>();
 export async function open(b: Browser, who: Who, { lang = "en", width = 1440, height = 900 }: { lang?: Lang; width?: number; height?: number } = {}): Promise<{ page: Page; ctx: BrowserContext }> {
   const ctx = await b.newContext({ viewport: { width, height } }); await ctx.addInitScript((l) => { if (!localStorage.getItem("es.lang")) localStorage.setItem("es.lang", l); }, lang);
-  const page = await ctx.newPage(), [area, email] = ACCOUNTS[who], s = seed(); await page.goto(`/${area}`);
-  await page.locator("input[type=email]").fill(email); await page.locator("input[type=password]").fill(who === "owner" ? PASSWORD : who === "field" ? s.field : s.roles[who]!); await page.locator("button[type=submit]").click(); await page.locator("input[type=email]").waitFor({ state: "detached" });
+  const page = await ctx.newPage(), [area, email] = ACCOUNTS[who], s = seed(), known = sessions.get(who); if (known) await ctx.addCookies(known); await page.goto(`/${area}`);
+  const form = page.locator("input[type=email]"); await form.or(page.locator("main h1")).first().waitFor(); if (!(await form.count())) return { page, ctx };
+  await page.locator("input[type=email]").fill(email); await page.locator("input[type=password]").fill(who === "owner" ? PASSWORD : who === "field" ? s.field : s.roles[who]!); await page.locator("button[type=submit]").click(); await page.locator("input[type=email]").waitFor({ state: "detached" }); sessions.set(who, await ctx.cookies());
   return { page, ctx };
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests read arbitrary response shapes

@@ -9,6 +9,7 @@ import { runPublication } from "../ai/social";
 import { all, ApiError, batch, insert, log, notFound, one, run, st, systemCtx, uid, update, type Ctx, type Row } from "../lib";
 import { backup } from "./backup";
 import { health } from "./health";
+import { issueDocuments } from "./finance";
 import { notice, notify } from "./notify";
 import { createOrder } from "./orders";
 import { generateReport, runSchedules } from "./reports";
@@ -26,7 +27,7 @@ export async function enqueue(c: Ctx, kind: string, payload: Row = {}, dedupe?: 
 /** The agent's own queue. Each kind carries on something a person started or approved; none can begin a new task. */
 const AI: Partial<Record<JobMessage["kind"], (env: Env, id: string) => Promise<unknown>>> = { ai_task: runTask, ai_approval: executeApproval, ai_media: runMedia, ai_publish: (env, id) => (id.startsWith("aic_") ? runCampaign(env, id) : runPublication(env, id)) };
 const HANDLERS: Record<string, (c: Ctx, p: Row) => Promise<unknown>> = {
-  backup: (c) => backup(c.env, c.now), aggregate: (c, p) => aggregate(c, p.day), report: (c, p) => generateReport(c, p.kind, p.language, { dedupe: p.dedupe }), campaign: (c, p) => sendCampaign(c, p.id),
+  backup: (c) => backup(c.env, c.now), aggregate: (c, p) => aggregate(c, p.day), report: (c, p) => generateReport(c, p.kind, p.language, { dedupe: p.dedupe }), campaign: (c, p) => sendCampaign(c, p.id), documents: (c, p) => issueDocuments(c, p.order_id, p.payment_id),
 };
 async function runJob(env: Env, id: string) {
   const j = await one(env, "SELECT * FROM background_jobs WHERE id=?", id); if (!j || j.status === "done" || j.status === "dead") return;
@@ -109,7 +110,7 @@ export async function nightly(c: Ctx) {
 export async function retention(c: Ctx, s: Row) {
   const before = (d: number) => c.now - d * DAY;
   await batch(c.env, [st(c.env, "DELETE FROM sessions WHERE expires_at<?", c.now), st(c.env, "DELETE FROM rate_limits WHERE reset_at<?", c.now), st(c.env, "DELETE FROM travel_estimates WHERE expires_at<?", c.now), st(c.env, "DELETE FROM request_metrics WHERE hour<?", Math.floor(before(90) / 3600_000)), st(c.env, "DELETE FROM notifications WHERE at<?", before(90)),
-    st(c.env, "UPDATE webhook_events SET payload=NULL WHERE status='done' AND payload IS NOT NULL AND processed_at<?", before(1)), st(c.env, "DELETE FROM webhook_events WHERE status IN ('done','dead') AND received_at<?", before(s.retain_webhook_days)), s.retain_message_days > 0 && st(c.env, "UPDATE messages SET body=NULL, payload=NULL WHERE created_at<? AND body IS NOT NULL", before(s.retain_message_days))]);
+    st(c.env, "UPDATE webhook_events SET payload=NULL WHERE status='done' AND payload IS NOT NULL AND processed_at<?", before(1)), st(c.env, "DELETE FROM webhook_events WHERE status IN ('done','dead') AND received_at<?", before(s.retain_webhook_days)), s.retain_message_days > 0 && st(c.env, "UPDATE messages SET body=NULL, payload=NULL WHERE created_at<? AND body IS NOT NULL", before(s.retain_message_days)), st(c.env, "DELETE FROM booking_intents WHERE status='open' AND expires_at<?", c.now)]);
   if (s.retain_media_days > 0) for (const m of await all(c.env, "SELECT id,r2_key FROM media_assets WHERE deleted_at IS NULL AND kind IN ('before','after','whatsapp') AND created_at<? LIMIT 200", before(s.retain_media_days))) { await c.env.MEDIA.delete(m.r2_key); await run(c.env, "UPDATE media_assets SET deleted_at=? WHERE id=?", c.now, m.id); }
   await expireDocuments(c, dayOf(c.now)); await run(c.env, "DELETE FROM ai_oauth_states WHERE expires_at<?", c.now);
   if (s.retain_ai_days > 0) for (const v of await all(c.env, "SELECT id FROM ai_conversations WHERE updated_at<? LIMIT 200", before(s.retain_ai_days))) await dropConversation(c, v.id); // costs, approvals and events stay

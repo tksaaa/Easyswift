@@ -212,6 +212,10 @@ export const orders = sqliteTable("orders", {
   area_status: text().notNull().default("review"), // inside | outside | review | out_of_coverage, relative to the rule's zone
   area_reviewed: flag(0), rule_id: fk(() => geo_rules.id), required_vehicles: num(1), rule_exception: flag(0),
   travel_fee_set: flag(0), travel_vat: text(), // included | added | none, copied from the setting when the fee is entered
+  // Arrival time as said in the conversation. scheduled_start stays the agreed appointment; an estimate never replaces it by itself.
+  eta_at: integer(), eta_by: text(), eta_status: text(), eta_approx: flag(0), eta_confidence: integer(), eta_message_id: text(), eta_confirmed_at: integer(), eta_confirmed_by: text(), // by: staff | customer; status: proposed | confirmed
+  requested: text(), // what the conversation asked for, as JSON, until a person edits the booking
+  count_unclear: flag(0), intent_ref: text(),
 }, (t) => [
   uniqueIndex("orders_ref_uq").on(t.ref), uniqueIndex("orders_idem_uq").on(t.idempotency_key),
   index("orders_status_ix").on(t.status, t.scheduled_start), index("orders_sched_ix").on(t.scheduled_start), index("orders_created_ix").on(t.created_at),
@@ -228,7 +232,7 @@ export const order_vehicles = sqliteTable("order_vehicles", {
   id: id(), created_at: ts(), order_id: fk(() => orders.id).notNull(), position: num(1), vehicle_id: fk(() => vehicles.id), vehicle_category_id: fk(() => vehicle_categories.id), label: text(),
   duration_min: num(40), subtotal_minor: minor(), status: text().notNull().default("pending"), // pending | washing | done | skipped
   started_at: integer(), finished_at: integer(), done_by: text(), skip_reason: text(),
-  subscription_id: fk(() => subscriptions.id), covered_minor: minor(), subscription_value_minor: minor(),
+  subscription_id: fk(() => subscriptions.id), covered_minor: minor(), subscription_value_minor: minor(), requested_plan_id: fk(() => subscription_plans.id),
 }, (t) => [index("order_vehicles_order_ix").on(t.order_id, t.position), index("order_vehicles_vehicle_ix").on(t.vehicle_id), check("order_vehicle_ck", sql`${t.status} in ('pending','washing','done','skipped') and ${t.duration_min} > 0`)]);
 /** Travel fees are decided by a manager for each booking. Every decision stays on record. */
 export const travel_fee_decisions = sqliteTable("travel_fee_decisions", {
@@ -301,6 +305,26 @@ export const integration_health = sqliteTable("integration_health", {
   key: id(), status: text().notNull(), adapter: text().notNull(), detail: text(), last_ok_at: integer(), last_error_at: integer(), last_error: text(), error_count: num(), checked_at: ts(),
 });
 
+/* ───────────── Operational automation ───────────── */
+/** A basket the website priced. It is not a booking: it expires unless its reference arrives in a real WhatsApp message. */
+export const booking_intents = sqliteTable("booking_intents", {
+  id: id(), created_at: ts(), ref: text().notNull(), status: text().notNull().default("open"), // open | used
+  basket: text().notNull(), message: text().notNull(), language: text().notNull(), cars: integer().notNull(), total_minor: integer().notNull(), plans_minor: minor(), expires_at: integer().notNull(), used_at: integer(), order_id: text(), message_id: text(),
+}, (t) => [uniqueIndex("intent_ref_uq").on(t.ref), index("intent_expires_ix").on(t.status, t.expires_at), check("intent_status_ck", sql`${t.status} in ('open','used')`)]);
+/** Evidence for every automatic step. Append-only. The message itself stays in messages and is linked by id. */
+export const automation_events = sqliteTable("automation_events", {
+  id: id(), at: ts(), message_id: text(), conversation_id: text(), order_id: text(), message_at: integer(), action: text().notNull(), rule: text().notNull(),
+  basis: text().notNull(), // confirmed | ai | estimated | corrected
+  confidence: integer(), extracted: text(), before: text(), after: text(), result: text().notNull(), actor_id: text(),
+}, (t) => [index("auto_order_ix").on(t.order_id, t.at), index("auto_message_ix").on(t.message_id), index("auto_at_ix").on(t.at), check("auto_basis_ck", sql`${t.basis} in ('confirmed','ai','estimated','corrected')`)]);
+/** Things a person has to decide. What can be read from the booking itself is worked out on the screen and not stored here. */
+export const order_exceptions = sqliteTable("order_exceptions", {
+  id: id(), created_at: ts(), kind: text().notNull(), order_id: text(), conversation_id: text(), message_id: text(), detail: text(), status: text().notNull().default("open"), // open | resolved | dismissed
+  resolved_at: integer(), resolved_by: text(), dedupe_key: text().notNull(),
+}, (t) => [uniqueIndex("exception_dedupe_uq").on(t.dedupe_key), index("exception_status_ix").on(t.status, t.created_at), index("exception_order_ix").on(t.order_id, t.status), check("exception_status_ck", sql`${t.status} in ('open','resolved','dismissed')`)]);
+/** One row. Triggers raise the revision whenever a booking, payment or exception changes; open screens watch it. */
+export const live_state = sqliteTable("live_state", { id: integer().primaryKey(), revision: integer().notNull(), changed_at: integer().notNull() });
+
 /* ───────────── Finance ───────────── */
 export const payments = sqliteTable("payments", {
   id: id(), created_at: ts(), order_id: fk(() => orders.id), subscription_id: fk(() => subscriptions.id), customer_id: fk(() => customers.id), amount_minor: integer().notNull(), refunded_minor: minor(),
@@ -327,8 +351,8 @@ export const financial_transactions = sqliteTable("financial_transactions", {
 export const invoices = sqliteTable("invoices", {
   id: id(), created_at: ts(), number: text().notNull(), kind: text().notNull().default("invoice"), // invoice | receipt
   order_id: fk(() => orders.id), payment_id: fk(() => payments.id), customer_id: fk(() => customers.id), language: text().notNull(), snapshot: text().notNull(), total_minor: integer().notNull(),
-  media_id: fk(() => media_assets.id), issued_by: text(), voided_at: integer(),
-}, (t) => [uniqueIndex("inv_number_uq").on(t.number), index("inv_order_ix").on(t.order_id)]);
+  media_id: fk(() => media_assets.id), issued_by: text(), voided_at: integer(), auto_key: text(), // set when the system issued it, so the same event cannot issue it twice
+}, (t) => [uniqueIndex("inv_number_uq").on(t.number), uniqueIndex("inv_auto_uq").on(t.auto_key), index("inv_order_ix").on(t.order_id)]);
 export const invoice_items = sqliteTable("invoice_items", {
   id: id(), invoice_id: fk(() => invoices.id).notNull(), name_en: text().notNull(), name_ar: text().notNull(), qty: integer().notNull(), unit_minor: integer().notNull(), total_minor: integer().notNull(),
 });

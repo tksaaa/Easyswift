@@ -3,8 +3,9 @@ import { z } from "zod";
 import { sign, verifySignature } from "../adapters/whatsapp";
 import { isLive } from "../env";
 import { id, idem, pageQ, router, type App } from "../http";
-import { all, ApiError, audit, bad, batch, insert, like, notFound, one, rateLimit, run, st, timingSafeEqual, uid } from "../lib";
+import { all, type Ctx, log, ApiError, audit, bad, batch, insert, like, notFound, one, rateLimit, run, st, timingSafeEqual, uid } from "../lib";
 import { assistConversation } from "../services/ai";
+import { onStaff } from "../services/automation";
 import { acceptWebhook, queueMessage, windowOpen } from "../services/whatsapp";
 
 export const webhooks = new Hono<App>();
@@ -15,14 +16,21 @@ webhooks.get("/webhooks/whatsapp", (c) => {
   return c.text(q["hub.challenge"] ?? "");
 });
 webhooks.post("/webhooks/whatsapp", async (c) => {
-  if (Number(c.req.header("content-length") ?? 0) > 1_000_000) throw new ApiError(413, "file_too_large");
+  if (Number(c.req.header("content-length") ?? 0) > 3_000_000) throw new ApiError(413, "file_too_large");
   const raw = await c.req.text(); // the signature covers these exact bytes, so nothing is parsed before it is checked
-  if (raw.length > 1_000_000) throw new ApiError(413, "file_too_large");
+  if (raw.length > 3_000_000) throw new ApiError(413, "file_too_large");
   if (!(await verifySignature(c.env.WHATSAPP_APP_SECRET, raw, c.req.header("x-hub-signature-256")))) { await rateLimit(c.env, "badsig:" + (c.req.header("cf-connecting-ip") ?? "local"), 60, 60_000); throw new ApiError(401, "bad_signature"); }
   let body: unknown; try { body = JSON.parse(raw); } catch { throw new ApiError(400, "invalid_json"); }
   return c.json({ received: await acceptWebhook(c.get("ctx"), body) }); // 200 only after the events are stored
 });
 
+/** What a person writes in the office counts the same as what they write on the phone. Sending never depends on it. */
+async function readOwnMessage(c: Ctx, message: string) {
+  try {
+    const m = (await one(c.env, "SELECT id,body,created_at,conversation_id FROM messages WHERE id=?", message))!, conv = (await one(c.env, "SELECT * FROM conversations WHERE id=?", m.conversation_id))!, cust = (await one(c.env, "SELECT * FROM customers WHERE id=?", conv.customer_id))!;
+    await onStaff(c, { cust, conv, text: m.body, message_id: m.id, message_at: m.created_at, conversation_id: conv.id });
+  } catch { log("warn", "own_message_unread", { cid: c.cid, message }); }
+}
 export const wa = router();
 const r = wa, text = (n: number) => z.string().trim().max(n);
 r.get("/conversations", { perm: "whatsapp.read", summary: "Inbox", query: pageQ.extend({ status: z.enum(["open", "pending", "closed"]).optional(), filter: z.enum(["unread", "mine", "unassigned"]).optional() }) }, async (c, { query: f }) => {
@@ -42,16 +50,17 @@ r.post("/conversations/:id/read", { perm: "whatsapp.read", summary: "Mark as rea
 r.patch("/conversations/:id", { perm: "whatsapp.write", summary: "Change status or assignee", body: z.object({ status: z.enum(["open", "pending", "closed"]).optional(), assigned_to: id.nullable().optional() }) }, async (c, { param, body }) => {
   await batch(c.env, [body.status && st(c.env, "UPDATE conversations SET status=? WHERE id=?", body.status, param("id")), body.assigned_to !== undefined && st(c.env, "UPDATE conversations SET assigned_to=? WHERE id=?", body.assigned_to, param("id")), body.assigned_to !== undefined && insert(c.env, "conversation_assignments", { id: uid("cas"), at: c.now, conversation_id: param("id"), user_id: body.assigned_to, actor_id: c.actor.id }), audit(c, "conversation.update", "conversation", param("id"), body)]);
 });
-r.post("/conversations/:id/messages", { perm: "whatsapp.write", summary: "Send a message or approved template", body: z.object({ text: text(4096).optional(), template_id: id.optional(), params: z.array(text(500)).max(10).optional() }) }, async (c, { param, body, http }) => { await rateLimit(c.env, "send:" + c.actor.id, 60, 60_000, c.now); return queueMessage(c, param("id"), body, idem(http)); });
+r.post("/conversations/:id/messages", { perm: "whatsapp.write", summary: "Send a message or approved template", body: z.object({ text: text(4096).optional(), template_id: id.optional(), params: z.array(text(500)).max(10).optional() }) }, async (c, { param, body, http }) => { await rateLimit(c.env, "send:" + c.actor.id, 60, 60_000, c.now); const m = await queueMessage(c, param("id"), body, idem(http)); if (body.text && !body.template_id && !m.duplicate) await readOwnMessage(c, m.id); return m; });
 r.post("/conversations/:id/notes", { perm: "whatsapp.write", summary: "Internal note, never sent", body: z.object({ body: text(4000).min(1) }) }, async (c, { param, body }) => { await insert(c.env, "messages", { id: uid("msg"), created_at: c.now, conversation_id: param("id"), direction: "note", type: "note", body: body.body, author_id: c.actor.id, status: "received" }).run(); });
 r.post("/conversations/:id/assist", { perm: "whatsapp.read", summary: "Booking details found so far and a suggested reply" }, (c, { param }) => assistConversation(c, param("id")));
 r.post("/messages/:id/retry", { perm: "whatsapp.write", summary: "Send a failed message again after a person checked it" }, async (c, { param }) => { if (!(await run(c.env, "UPDATE messages SET status='queued', attempts=0, error=NULL WHERE id=? AND status='failed' AND direction='out'", param("id")))) throw bad("message_not_failed"); await c.env.JOBS.send({ kind: "wa_send", id: param("id") }); });
 r.get("/whatsapp/agents", { perm: "whatsapp.read", summary: "People who can take conversations" }, async (c) => ({ rows: await all(c.env, "SELECT DISTINCT u.id,u.name FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE u.active=1 AND rp.permission_id='whatsapp.write' ORDER BY u.name") }));
 /** Development only: builds a real signed webhook and sends it through the real endpoint. */
-r.post("/dev/whatsapp/inbound", { perm: "whatsapp.write", summary: "Simulate a customer message (development only)", body: z.object({ from: text(20).min(8), name: text(100).default("Test Customer"), text: text(2000).optional(), lat: z.number().optional(), lng: z.number().optional(), image: z.boolean().optional(), id: text(80).optional() }) }, async (c, { body }) => {
+r.post("/dev/whatsapp/inbound", { perm: "whatsapp.write", summary: "Simulate a customer message, or one sent from the business phone (development only)", body: z.object({ from: text(20).min(8), name: text(100).default("Test Customer"), text: text(2000).optional(), lat: z.number().optional(), lng: z.number().optional(), image: z.boolean().optional(), id: text(80).optional(), outgoing: z.boolean().default(false) }) }, async (c, { body }) => {
   if (isLive(c.env)) throw notFound();
   const from = body.from.replace(/\D/g, ""), m = { id: body.id ?? "wamid.dev." + crypto.randomUUID(), from, timestamp: String(Math.floor(c.now / 1000)), ...(body.lat != null ? { type: "location", location: { latitude: body.lat, longitude: body.lng } } : body.image ? { type: "image", image: { id: "1", caption: body.text } } : { type: "text", text: { body: body.text ?? "" } }) };
-  const raw = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: c.env.WHATSAPP_PHONE_NUMBER_ID ?? "dev" }, contacts: [{ wa_id: from, profile: { name: body.name } }], messages: [m] } }] }] }), secret = c.env.WHATSAPP_APP_SECRET ?? "dev-secret";
+  const metadata = { phone_number_id: c.env.WHATSAPP_PHONE_NUMBER_ID ?? "dev" }, value = body.outgoing ? { metadata, message_echoes: [{ ...m, from: "0", to: from }] } : { metadata, contacts: [{ wa_id: from, profile: { name: body.name } }], messages: [m] };
+  const raw = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: body.outgoing ? "smb_message_echoes" : "messages", value }] }] }), secret = c.env.WHATSAPP_APP_SECRET ?? "dev-secret";
   if (!(await verifySignature(secret, raw, await sign(secret, raw)))) throw new ApiError(500, "internal");
   return { received: await acceptWebhook(c, JSON.parse(raw)) };
 });

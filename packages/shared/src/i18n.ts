@@ -1,4 +1,5 @@
 /** Every interface string in both languages. A missing translation is a type error, not a runtime surprise. */
+import { OPS } from "./i18n-ops";
 import { AGENT } from "./i18n-ai";
 import { BUSINESS } from "./i18n-business";
 import { UI } from "./i18n-ui";
@@ -73,7 +74,7 @@ const CORE = {
   "ai.demand_areas": ["Which areas have the most demand?", "ما أكثر المناطق طلباً؟"], "ai.profitable_areas": ["Which areas are most profitable?", "ما أكثر المناطق ربحية؟"], "ai.top_services": ["Which services sell best?", "ما أكثر الخدمات مبيعاً؟"], "ai.team_capacity": ["Which teams have room today?", "أي الفرق متاحة اليوم؟"], "ai.travel_costs": ["Where is travel most expensive?", "أين تكلفة التنقل الأعلى؟"], "ai.due_customers": ["Which customers are due for another wash?", "من العملاء الذين حان موعد غسلتهم؟"], "ai.demand_days": ["Which days are busiest?", "ما أكثر الأيام ازدحاماً؟"], "ai.marketing_areas": ["Where should we market?", "أين نركّز التسويق؟"], "ai.revenue_change": ["Why did revenue change?", "لماذا تغيّرت الإيرادات؟"], "ai.team_allocation": ["Where do we need more teams?", "أين نحتاج فرقاً إضافية؟"],
 } as const satisfies Record<string, Pair>;
 
-const D = { ...CORE, ...UI, ...BUSINESS, ...AGENT } as const;
+const D = { ...CORE, ...UI, ...BUSINESS, ...AGENT, ...OPS } as const;
 export type Key = keyof typeof D;
 export const DICTIONARY: Record<string, Pair> = D;
 export function t(lang: Lang, key: Key, vars?: Record<string, string | number>): string {

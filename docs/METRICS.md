@@ -6,6 +6,9 @@ An order belongs to the Dubai day it is **scheduled** for, or was created if it 
 |---|---|
 | Revenue | Total minus VAT of completed orders, plus the value of a used subscription credit |
 | Collected | Payments received in the period, whatever order they belong to |
+| Sales | Total of completed orders including VAT |
+| Average per car | Sales ÷ cars washed in completed orders |
+| Extras | Share of completed cars that took each add-on |
 | Refunds | Refunds given in the period |
 | Outstanding | Unpaid part of completed orders |
 | Gross profit | Revenue minus service refunds minus direct expenses (fuel, materials) |

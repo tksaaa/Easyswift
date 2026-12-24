@@ -11134,6 +11134,625 @@
     }
    }
   },
+  "/api/ops/board": {
+   "get": {
+    "summary": "Operations: bookings in three stages with today's totals. Without dates it is today's work",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "orders.read",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
+     },
+     {
+      "name": "stage",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "washing",
+        "completed",
+        "cancelled"
+       ]
+      }
+     },
+     {
+      "name": "team",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "employee",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "zone",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "district",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "area",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/orders/{id}": {
+   "get": {
+    "summary": "One booking with its history and the source of every automatic step",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "orders.read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/orders/{id}/start": {
+   "post": {
+    "summary": "Start washing in one step",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "orders.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/orders/{id}/finish": {
+   "post": {
+    "summary": "The wash is finished. The booking closes only once it is paid",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "orders.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/orders/{id}/payment": {
+   "post": {
+    "summary": "Confirm money received. Without an amount, everything still due",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "finance.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "amount_minor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000
+         },
+         "method": {
+          "type": "string",
+          "enum": [
+           "cash",
+           "card",
+           "bank_transfer"
+          ]
+         }
+        },
+        "required": [
+         "method"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/orders/{id}/confirm": {
+   "post": {
+    "summary": "Agree the arrival time and confirm the booking as far as its details allow",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "orders.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "start": {
+          "type": "integer",
+          "minimum": 1500000000000,
+          "maximum": 4000000000000
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/orders/{id}/cars": {
+   "post": {
+    "summary": "Fill in the type, service or number of cars a conversation left open",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "orders.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "category_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "service_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/orders/{id}/plans": {
+   "post": {
+    "summary": "Open the subscriptions asked for on the website and hold their first wash",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "growth.write",
+    "x-feature-flag": "subscriptions",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/exceptions": {
+   "get": {
+    "summary": "Questions waiting for a person",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "orders.read",
+    "parameters": [],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ops/exceptions/{id}": {
+   "post": {
+    "summary": "Accept or dismiss a question",
+    "tags": [
+     "ops"
+    ],
+    "x-permission": "orders.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "accept",
+           "dismiss"
+          ]
+         }
+        },
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/live": {
+   "get": {
+    "summary": "Server-sent events: a revision number that rises with every change",
+    "tags": [
+     "live"
+    ],
+    "x-permission": "orders.read",
+    "parameters": [],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/basket": {
+   "post": {
+    "summary": "Price a website basket and prepare its WhatsApp message. Nothing is booked until that message arrives",
+    "tags": [
+     "public"
+    ],
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+       }
+      }
+     }
+    },
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/orders": {
    "get": {
     "summary": "Orders with filters, search, sorting and paging",
@@ -25344,6 +25963,84 @@
     }
    }
   },
+  "/api/team/orders/{id}/start": {
+   "post": {
+    "summary": "Start washing my order",
+    "tags": [
+     "team"
+    ],
+    "x-permission": "team.portal",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/team/orders/{id}/finish": {
+   "post": {
+    "summary": "My order is washed. It closes once it is paid",
+    "tags": [
+     "team"
+    ],
+    "x-permission": "team.portal",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/team/attendance": {
    "post": {
     "summary": "Check in or out",
@@ -26058,7 +26755,7 @@
   },
   "/api/dev/whatsapp/inbound": {
    "post": {
-    "summary": "Simulate a customer message (development only)",
+    "summary": "Simulate a customer message, or one sent from the business phone (development only)",
     "tags": [
      "dev"
     ],
@@ -26098,6 +26795,10 @@
          "id": {
           "type": "string",
           "maxLength": 80
+         },
+         "outgoing": {
+          "default": false,
+          "type": "boolean"
          }
         },
         "required": [

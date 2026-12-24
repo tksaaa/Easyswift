@@ -11,7 +11,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 - Money is whole fils (1 AED = 100). Times are Unix milliseconds. Days are `YYYY-MM-DD` in Asia/Dubai.
 - Errors look like `{ "error": "code", "detail": …, "correlation_id": "…" }`. 401 not signed in, 403 not allowed, 404 not found, 409 conflict, 422 invalid fields, 429 slow down.
 
-## Endpoints (361)
+## Endpoints (375)
 
 "session" means any signed-in person. "public" means no session; those endpoints protect themselves in other ways (signature, one-time token, rate limit).
 
@@ -189,7 +189,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
-| POST | `/api/dev/whatsapp/inbound` | whatsapp.write | Simulate a customer message (development only) |
+| POST | `/api/dev/whatsapp/inbound` | whatsapp.write | Simulate a customer message, or one sent from the business phone (development only) |
 
 ### dispatch
 
@@ -279,6 +279,12 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 |---|---|---|---|
 | GET | `/api/ledger` | finance.read | Append-only ledger |
 
+### live
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/live` | orders.read | Server-sent events: a revision number that rises with every change |
+
 ### lookup
 
 | Method | Path | Permission | Purpose |
@@ -308,6 +314,21 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | POST | `/api/notifications/read` | session | Mark one or all as read |
 | GET | `/api/notifications/prefs` | session | Muted categories |
 | PUT | `/api/notifications/prefs` | session | Mute or unmute a category |
+
+### ops
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/ops/board` | orders.read | Operations: bookings in three stages with today's totals. Without dates it is today's work |
+| GET | `/api/ops/orders/:id` | orders.read | One booking with its history and the source of every automatic step |
+| POST | `/api/ops/orders/:id/start` | orders.write | Start washing in one step |
+| POST | `/api/ops/orders/:id/finish` | orders.write | The wash is finished. The booking closes only once it is paid |
+| POST | `/api/ops/orders/:id/payment` | finance.write | Confirm money received. Without an amount, everything still due |
+| POST | `/api/ops/orders/:id/confirm` | orders.write | Agree the arrival time and confirm the booking as far as its details allow |
+| POST | `/api/ops/orders/:id/cars` | orders.write | Fill in the type, service or number of cars a conversation left open |
+| POST | `/api/ops/orders/:id/plans` | growth.write + flag `subscriptions` | Open the subscriptions asked for on the website and hold their first wash |
+| GET | `/api/ops/exceptions` | orders.read | Questions waiting for a person |
+| POST | `/api/ops/exceptions/:id` | orders.write | Accept or dismiss a question |
 
 ### orders
 
@@ -356,6 +377,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 |---|---|---|---|
 | GET | `/api/public/brand/logo-en.png` | public | The English logo, or the Arabic one while it is missing |
 | GET | `/api/public/media/:token` | public | One creative file through a signed link that expires |
+| POST | `/api/public/basket` | public | Price a website basket and prepare its WhatsApp message. Nothing is booked until that message arrives |
 
 ### reconciliation
 
@@ -594,6 +616,8 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | POST | `/api/team/orders/:id/notes` | team.portal | Add a note |
 | POST | `/api/team/orders/:id/incident` | team.portal | Report a problem |
 | POST | `/api/team/orders/:id/payment` | team.portal | Record money collected on site, up to the amount due |
+| POST | `/api/team/orders/:id/start` | team.portal | Start washing my order |
+| POST | `/api/team/orders/:id/finish` | team.portal | My order is washed. It closes once it is paid |
 | POST | `/api/team/attendance` | team.portal | Check in or out |
 
 ### users

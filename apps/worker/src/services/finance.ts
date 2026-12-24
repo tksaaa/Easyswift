@@ -103,7 +103,7 @@ export async function integrityCheck(c: Ctx) {
 }
 
 /* ── Invoices ── */
-export async function issueInvoice(c: Ctx, i: { order_id: string; kind: "invoice" | "receipt"; language: "ar" | "en"; payment_id?: string }) {
+export async function issueInvoice(c: Ctx, i: { order_id: string; kind: "invoice" | "receipt"; language: "ar" | "en"; payment_id?: string; /** set by the system so one event issues one document */ auto_key?: string }) {
   const o = await one(c.env, "SELECT o.*,c.name customer_name,c.phone customer_phone,v.make,v.model FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN vehicles v ON v.id=o.vehicle_id WHERE o.id=?", i.order_id); if (!o) throw notFound();
   if (["draft", "pending_confirmation", "cancelled"].includes(o.status)) throw conflict("order_not_payable");
   const pays = await all(c.env, "SELECT id,amount_minor,refunded_minor,method,received_at FROM payments WHERE order_id=? ORDER BY received_at", o.id), pay = i.payment_id ? pays.find((p) => p.id === i.payment_id) : pays.at(-1);
@@ -116,7 +116,15 @@ export async function issueInvoice(c: Ctx, i: { order_id: string; kind: "invoice
   const pdf = await invoicePdf(snapshot, c.env), id = uid("inv"), media = uid("med"), key = `invoices/${year}/${id}.pdf`;
   await c.env.MEDIA.put(key, pdf, { httpMetadata: { contentType: "application/pdf" } });
   await batch(c.env, [insert(c.env, "media_assets", { id: media, r2_key: key, mime: "application/pdf", size: pdf.byteLength, kind: "invoice", order_id: o.id, uploaded_by: c.actor.id }),
-    insert(c.env, "invoices", { id, created_at: c.now, number, kind: i.kind, order_id: o.id, payment_id: i.kind === "receipt" ? pay!.id : null, customer_id: o.customer_id, language: i.language, snapshot: JSON.stringify(snapshot), total_minor: o.total_minor, media_id: media, issued_by: c.actor.id }),
+    insert(c.env, "invoices", { id, created_at: c.now, number, kind: i.kind, order_id: o.id, payment_id: i.kind === "receipt" ? pay!.id : null, customer_id: o.customer_id, language: i.language, snapshot: JSON.stringify(snapshot), total_minor: o.total_minor, media_id: media, issued_by: c.actor.id, auto_key: i.auto_key }),
     ...items.map((x) => insert(c.env, "invoice_items", { id: uid("ini"), invoice_id: id, name_en: x.name_en, name_ar: x.name_ar, qty: x.qty, unit_minor: x.unit_minor, total_minor: x.total_minor })), audit(c, "invoice.issue", "order", o.id, { number })]);
   return { id, number, media_id: media };
+}
+/** A receipt for each payment, and one invoice when the service is done and settled. The invoice names a tax number only when the owner has entered it. */
+export async function issueDocuments(c: Ctx, order: string, payment?: string) {
+  const o = await one(c.env, "SELECT o.status,o.total_minor,o.paid_minor,c.language FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?", order); if (!o) return { issued: 0 };
+  const language = o.language === "en" ? "en" as const : "ar" as const, once = async (auto_key: string, i: { kind: "invoice" | "receipt"; payment_id?: string }) => { if (await one(c.env, "SELECT 1 x FROM invoices WHERE auto_key=?", auto_key)) return 0; await issueInvoice(c, { order_id: order, language, ...i, auto_key }); return 1; };
+  let issued = 0; if (payment) return { issued: await once(`receipt:${payment}`, { kind: "receipt", payment_id: payment }) }; // one job, one document, so two jobs never race for a number
+  if (o.status === "completed" && o.total_minor > 0 && o.paid_minor >= o.total_minor) issued += await once(`invoice:${order}`, { kind: "invoice" });
+  return { issued };
 }

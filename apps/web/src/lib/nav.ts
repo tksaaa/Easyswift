@@ -5,8 +5,8 @@ export interface NavItem { to: string; k: Key; icon: LucideIcon; perm: Permissio
 export interface NavGroup { k: Key; icon: LucideIcon; items: NavItem[] }
 const n = (to: string, k: Key, icon: LucideIcon, perm: Permission | null, flag?: FeatureFlag): NavItem => ({ to, k, icon, perm, flag });
 export const NAV: NavGroup[] = [
-  { k: "nav.overview", icon: LayoutDashboard, items: [n("/overview", "nav.dashboard", LayoutDashboard, "dashboard.read"), n("/live", "nav.live", Radio, "orders.read"), n("/daily", "nav.daily", ClipboardCheck, "dashboard.read"), n("/notifications", "nav.notifications", Bell, null)] },
-  { k: "nav.operations", icon: ClipboardList, items: [n("/orders", "nav.orders", ClipboardList, "orders.read"), n("/orders/calendar", "nav.calendar", Calendar, "orders.read"), n("/dispatch", "nav.dispatch", Target, "dispatch.write"), n("/routes", "nav.routes", Route, "dispatch.write")] },
+  { k: "nav.overview", icon: LayoutDashboard, items: [n("/operations", "nav.ops", Radio, "orders.read"), n("/overview", "nav.dashboard", LayoutDashboard, "dashboard.read"), n("/daily", "nav.daily", ClipboardCheck, "dashboard.read"), n("/notifications", "nav.notifications", Bell, null)] },
+  { k: "nav.operations", icon: ClipboardList, items: [n("/orders", "nav.order_list", ClipboardList, "orders.read"), n("/orders/calendar", "nav.calendar", Calendar, "orders.read"), n("/dispatch", "nav.dispatch", Target, "dispatch.write"), n("/routes", "nav.routes", Route, "dispatch.write")] },
   { k: "nav.comms", icon: MessageCircle, items: [n("/whatsapp", "nav.inbox", MessageCircle, "whatsapp.read"), n("/conversations", "nav.conversations", MessagesSquare, "whatsapp.read"), n("/quick-replies", "nav.quick_replies", MessageSquareText, "whatsapp.read"), n("/templates", "nav.templates", FileText, "whatsapp.read"), n("/communications", "nav.comm_analytics", BarChart3, "whatsapp.read")] },
   { k: "nav.customers", icon: Users, items: [n("/customers", "nav.directory", Users, "customers.read"), n("/customers/vehicles", "nav.vehicles", Car, "customers.read"), n("/customers/locations", "nav.locations", MapPin, "customers.read"), n("/customers/segments", "nav.segments", Layers, "customers.read"), n("/customers/retention", "nav.retention", Repeat, "analytics.read"), n("/customers/loyalty", "nav.loyalty", Star, "growth.read", "loyalty"), n("/customers/subscriptions", "nav.subscriptions", Ticket, "growth.read", "subscriptions")] },
   { k: "nav.geography", icon: Map, items: [n("/map", "nav.map", Map, "orders.read"), n("/geo/heatmap", "nav.heatmap", Flame, "geo.read"), n("/geo/districts", "nav.districts", MapPinned, "geo.read"), n("/geo/coverage", "nav.coverage", ShieldCheck, "geo.read"), n("/geo/zones", "nav.zone_perf", Layers, "geo.read"), n("/geo/profitability", "nav.geo_profit", Coins, "finance.read"), n("/geo/expansion", "nav.expansion", TrendingUp, "geo.read")] },
@@ -20,9 +20,9 @@ export const NAV: NavGroup[] = [
 /** The short menu. Each entry opens its first page the person may see; the others show as tabs above it. Everything else is on the "All sections" page and in search. */
 export interface MainItem { k: Key; icon: LucideIcon; tabs: string[]; staff?: boolean }
 export const MAIN: MainItem[] = [
+  { k: "nav.ops", icon: Radio, tabs: ["/operations"] },
   { k: "nav.home", icon: LayoutDashboard, tabs: ["/overview"] },
-  { k: "nav.orders", icon: ClipboardList, tabs: ["/orders"] },
-  { k: "office.schedule", icon: CalendarDays, tabs: ["/orders/calendar"] },
+  { k: "office.schedule", icon: CalendarDays, tabs: ["/orders/calendar", "/orders"] },
   { k: "nav.dispatch", icon: Target, tabs: ["/dispatch", "/routes"], staff: true },
   { k: "nav.comms", icon: MessageCircle, tabs: ["/whatsapp"], staff: true },
   { k: "nav.customers", icon: Users, tabs: ["/customers", "/customers/vehicles", "/customers/subscriptions"] },

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Feature, FeatureCollection, LineString, Position } from "geojson";
 import { CORRIDOR_VIEW, type Geometry } from "@easyswift/shared/geo";
 import { STATUS_COLOR, type OrderStatus } from "@easyswift/shared/orders";
+import { STAGE_COLOR, type Stage } from "@easyswift/shared/stages";
 import type { Row } from "../lib/api";
 import { useLatest } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
@@ -21,6 +22,7 @@ export interface MapProps {
   /** A single pin the person can place or drag. */ pin?: { lat: number; lng: number } | null; onPin?: (p: { lat: number; lng: number }) => void;
   /** An editable ring of [lng, lat] corners without the repeated closing point. */ ring?: Position[] | null; onRing?: (r: Position[]) => void; closed?: boolean;
   onZone?: (id: string) => void; focus?: { lat: number; lng: number; z?: number } | null; children?: ReactNode; layers?: { zones?: boolean; points?: boolean; heatmap?: boolean };
+  /** Short lines shown while the pointer rests on a marker. */ pointTip?: (id: string) => string[] | null;
 }
 const SYMBOL: Record<OrderStatus, string> = { draft: "…", pending_confirmation: "?", confirmed: "✓", scheduled: "◷", assigned: "●", on_the_way: "➤", arrived: "⚑", washing: "≈", quality_check: "★", completed: "✔", cancelled: "✕" };
 export const statusSymbol = (s: string) => SYMBOL[s as OrderStatus] ?? "•";
@@ -29,6 +31,10 @@ function draw(size: number, paint: (c: CanvasRenderingContext2D) => void) { cons
 function image(id: string): ImageData | null {
   const [kind, a, b, cars] = id.split("|"), many = Number(cars) > 1;
   if (kind === "st") return draw(many ? 42 : 30, (c) => { if (many) c.translate(4, 8); c.beginPath(); c.arc(15, 15, 13, 0, 7); c.fillStyle = "#fff"; c.fill(); c.beginPath(); c.arc(15, 15, 11, 0, 7); c.fillStyle = b === "1" ? "#cf3a3a" : (STATUS_COLOR[a as OrderStatus] ?? "#7b8494"); c.fill(); c.fillStyle = "#fff"; c.font = "700 13px system-ui"; c.fillText(b === "1" ? "!" : statusSymbol(a!), 15, 15.5); if (many) { c.beginPath(); c.arc(28, 2, 8.5, 0, 7); c.fillStyle = "#edbf69"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#fff"; c.stroke(); c.fillStyle = "#172f59"; c.font = "700 11px system-ui"; c.fillText(cars!, 28, 2.5); } });
+  if (kind === "sg") return draw(many ? 44 : 34, (c) => { // colour, shape and symbol all say the stage, so colour alone is never needed
+    if (many) c.translate(4, 8); c.beginPath(); if (a === "washing") c.roundRect(3, 3, 28, 28, 8); else c.arc(17, 17, 14, 0, 7); c.fillStyle = "#fff"; c.fill(); c.beginPath(); if (a === "washing") c.roundRect(5, 5, 24, 24, 6); else c.arc(17, 17, 12, 0, 7); c.fillStyle = STAGE_COLOR[a as Stage] ?? "#7b8494"; c.fill(); c.fillStyle = "#fff"; c.font = "700 14px system-ui"; c.fillText(a === "washing" ? "≈" : a === "completed" ? "✔" : a === "cancelled" ? "✕" : "●", 17, 17.5);
+    if (b === "1") { c.beginPath(); c.arc(27, 27, 6, 0, 7); c.fillStyle = "#cf3a3a"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#fff"; c.stroke(); c.fillStyle = "#fff"; c.font = "700 9px system-ui"; c.fillText("!", 27, 27.5); }
+    if (many) { c.beginPath(); c.arc(30, 2, 8.5, 0, 7); c.fillStyle = "#edbf69"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#fff"; c.stroke(); c.fillStyle = "#172f59"; c.font = "700 11px system-ui"; c.fillText(cars!, 30, 2.5); } });
   if (kind === "cl") { const n = Number(a), r = n > 99 ? 22 : n > 9 ? 19 : 16, s = r * 2 + 4; return draw(s, (c) => { c.beginPath(); c.arc(s / 2, s / 2, r + 1, 0, 7); c.fillStyle = "#edbf69"; c.fill(); c.beginPath(); c.arc(s / 2, s / 2, r - 2, 0, 7); c.fillStyle = "#172f59"; c.fill(); c.fillStyle = "#fff"; c.font = "700 13px system-ui"; c.fillText(n > 999 ? "999+" : String(n), s / 2, s / 2 + 0.5); }); }
   return null;
 }
@@ -50,13 +56,13 @@ export default function MapView(p: MapProps) {
       add({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": ["get", "color"], "fill-opacity": ["case", ["==", ["get", "active"], 1], 0.14, 0.05] } });
       add({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": ["get", "color"], "line-width": 2, "line-dasharray": [3, 1.5] } });
       add({ id: "heat-fill", type: "fill", source: "heat", paint: { "fill-color": ["interpolate", ["linear"], ["get", "t"], 0, "#c9d8f8", 0.5, "#5b82d8", 1, "#172f59"], "fill-opacity": 0.72, "fill-outline-color": "#ffffff" } });
-      add({ id: "dens", type: "heatmap", source: "dens", paint: { "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 14, 14, 38], "heatmap-opacity": 0.75, "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(58,98,189,0)", 0.3, "#a9c1f5", 0.7, "#35559e", 1, "#172f59"] } });
+      add({ id: "dens", type: "heatmap", source: "dens", paint: { "heatmap-weight": ["get", "w"], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 14, 14, 38], "heatmap-opacity": 0.75, "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(58,98,189,0)", 0.3, "#a9c1f5", 0.7, "#35559e", 1, "#172f59"] } });
       add({ id: "lines", type: "line", source: "lines", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.85 } });
       add({ id: "ring-fill", type: "fill", source: "ring", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#edbf69", "fill-opacity": 0.25 } });
       add({ id: "ring-line", type: "line", source: "ring", paint: { "line-color": "#b97a10", "line-width": 2.5 } });
       add({ id: "clusters", type: "symbol", source: "points", filter: ["has", "point_count"], layout: { "icon-image": ["concat", "cl|", ["to-string", ["get", "point_count"]]], "icon-allow-overlap": true } });
       add({ id: "sel", type: "circle", source: "points", filter: ["==", ["get", "id"], ""], paint: { "circle-radius": 19, "circle-color": "rgba(237,191,105,.35)", "circle-stroke-color": "#edbf69", "circle-stroke-width": 3 } });
-      add({ id: "points", type: "symbol", source: "points", filter: ["!", ["has", "point_count"]], layout: { "icon-image": ["concat", "st|", ["get", "status"], "|", ["get", "issue"], "|", ["to-string", ["get", "cars"]]], "icon-allow-overlap": true } });
+      add({ id: "points", type: "symbol", source: "points", filter: ["!", ["has", "point_count"]], layout: { "icon-image": ["concat", ["get", "kind"], "|", ["get", "status"], "|", ["get", "issue"], "|", ["to-string", ["get", "cars"]]], "icon-allow-overlap": true } });
       setReady((n) => n + 1);
     };
     m.on("style.load", setup);
@@ -73,14 +79,16 @@ export default function MapView(p: MapProps) {
       q.onSelect?.([]);
     })());
     const tip = new ML.Popup({ closeButton: false, closeOnClick: false, className: "text-[#182230]" });
-    m.on("mousemove", (e) => { const h = m.getLayer("heat-fill") ? m.queryRenderedFeatures(e.point, { layers: ["heat-fill", "points", "clusters"] }) : []; m.getCanvas().style.cursor = live.current.onRing && !live.current.closed ? "crosshair" : h.length ? "pointer" : ""; const x = h.find((f) => f.layer.id === "heat-fill"); if (x && live.current.heatLabel) tip.setLngLat(e.lngLat).setText(live.current.heatLabel(Number(x.properties.value))).addTo(m); else tip.remove(); });
+    m.on("mousemove", (e) => { const h = m.getLayer("heat-fill") ? m.queryRenderedFeatures(e.point, { layers: ["heat-fill", "points", "clusters"] }) : []; m.getCanvas().style.cursor = live.current.onRing && !live.current.closed ? "crosshair" : h.length ? "pointer" : ""; const x = h.find((f) => f.layer.id === "heat-fill"); if (x && live.current.heatLabel) tip.setLngLat(e.lngLat).setText(live.current.heatLabel(Number(x.properties.value))).addTo(m); else { const o = h.find((f) => f.layer.id === "points"), lines = o && live.current.pointTip?.(o.properties.id as string);
+      if (!lines?.length) tip.remove(); else { const box = document.createElement("div"); lines.forEach((l, k) => { const d = document.createElement("div"); d.textContent = l; d.dir = "auto"; if (!k) d.style.fontWeight = "700"; box.appendChild(d); }); tip.setLngLat((o!.geometry as GeoJSON.Point).coordinates as [number, number]).setOffset(18).setDOMContent(box).addTo(m); } } });
+    m.on("mouseout", () => tip.remove());
     const ro = new ResizeObserver(() => m.resize()); ro.observe(box.current!);
     return () => { clearTimeout(timer); ro.disconnect(); m.remove(); ref.current = null; };
   }, [s.settings.map_style_url, s.settings.map_attribution, i.lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const put = (id: string, d: FeatureCollection) => ref.current?.getSource<ML.GeoJSONSource>(id)?.setData(d);
   useEffect(() => { if (ready) put("zones", fc((p.layers?.zones === false ? [] : (p.zones ?? [])).filter((z) => z.geometry).map((z) => ({ type: "Feature", geometry: z.geometry!, properties: { id: z.id, color: z.color, active: z.active } })))); }, [ready, p.zones, p.layers?.zones]);
-  useEffect(() => { if (!ready) return; const f = (p.points ?? []).filter((o) => o.lat != null).map((o): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [o.lng, o.lat] }, properties: { id: o.id, status: o.status, issue: o.late ? "1" : "0", cars: o.vehicle_count ?? 1 } })); put("points", fc(p.layers?.points === false ? [] : f)); put("dens", fc(p.layers?.heatmap ? f : [])); }, [ready, p.points, p.layers?.points, p.layers?.heatmap]);
+  useEffect(() => { if (!ready) return; const f = (p.points ?? []).filter((o) => o.lat != null).map((o): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [o.lng, o.lat] }, properties: { id: o.id, kind: o.stage ? "sg" : "st", status: o.stage ?? o.status, issue: o.late || o.flag ? "1" : "0", cars: o.vehicle_count ?? 1, w: o.weight ?? 1 } })); put("points", fc(p.layers?.points === false ? [] : f)); put("dens", fc(p.layers?.heatmap ? f : [])); }, [ready, p.points, p.layers?.points, p.layers?.heatmap]);
   useEffect(() => { if (ready) put("heat", p.heat ? fc(p.heat.features.map((f) => ({ ...f, properties: { ...f.properties, t: Math.max(0, Number(f.properties?.value)) / (p.heatMax || 1) } }))) : fc([])); }, [ready, p.heat, p.heatMax]);
   useEffect(() => { if (ready) put("lines", fc((p.lines ?? []).map((l) => ({ type: "Feature", geometry: l.geometry, properties: { color: l.color } })))); }, [ready, p.lines]);
   useEffect(() => { if (ready) ref.current?.setFilter("sel", ["==", ["get", "id"], p.selected ?? ""]); }, [ready, p.selected]);

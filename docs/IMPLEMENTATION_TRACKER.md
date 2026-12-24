@@ -19,6 +19,9 @@ Audit baseline is 81909f0 plus the previous uncommitted AI implementation. The t
 | Crew portal | Done | Integration, browser at phone size | A real phone |
 | Dispatch, routes | Done | Integration, browser | Road-routing provider |
 | WhatsApp | Done | Signed test events, stand-in | Meta account, path decision |
+| WhatsApp engine: booking, arrival time, progress and payment from the chat | Done | Unit, integration, browser; invented events | Same |
+| Operations screen, live updates | Done | Integration, browser | — |
+| Website basket and request number | Done | Unit, integration, browser | Release |
 | Map, zones, heatmap | Done | Unit, integration, browser | Boundaries |
 | Money, invoices, reconciliation | Done | Unit, integration, browser | Accountant's review |
 | Analytics, forecast, reports | Done | Unit, integration | — |
@@ -42,7 +45,7 @@ Audit baseline is 81909f0 plus the previous uncommitted AI implementation. The t
 - Steps sent late from a crew phone carry the time they arrived.
 - The browser video needs the tab to stay open.
 - Email delivery of reports and alerts is not built.
-- History import for WhatsApp coexistence is not built.
+- History import and contact names for WhatsApp coexistence are built but were never tried with Meta.
 - Equipment is not part of crew scoring.
 - Photos have no second copy.
 - District figures use the nearest point, not real boundaries.

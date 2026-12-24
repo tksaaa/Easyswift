@@ -54,7 +54,7 @@ export async function fleetPerformance(c: Ctx, r: Range): Promise<Row[]> {
 export async function businessKpis(c: Ctx, r: Range): Promise<Row> {
   const { start: a, end: b } = rangeMs(r), money = can(c, "finance.read"), length = Math.round((dayStart(r.to) - dayStart(r.from)) / DAY) + 1;
   const [d, o, subs, vat, today, facts] = await Promise.all([
-    one(c.env, `SELECT COALESCE(SUM(o.vehicle_count),0) cars,COALESCE(SUM(o.vehicle_count>1),0) multi,COALESCE(SUM(o.travel_fee_minor),0) travel,COALESCE(SUM(o.tax_minor),0) tax,COUNT(*) visits FROM orders o WHERE +o.status='completed' AND o.completed_at>=?1 AND o.completed_at<?2`, a, b),
+    one(c.env, `SELECT COALESCE(SUM(o.vehicle_count),0) cars,COALESCE(SUM(o.vehicle_count>1),0) multi,COALESCE(SUM(o.travel_fee_minor),0) travel,COALESCE(SUM(o.tax_minor),0) tax,COALESCE(SUM(o.total_minor),0) gross,COALESCE(SUM(${REV}),0) revenue,COUNT(*) visits FROM orders o WHERE +o.status='completed' AND o.completed_at>=?1 AND o.completed_at<?2`, a, b),
     one(c.env, "SELECT COALESCE(SUM(area_status='inside'),0) inside,COALESCE(SUM(area_status='outside'),0) outside,COALESCE(SUM(area_status='review'),0) review,COALESCE(SUM(area_status='out_of_coverage'),0) beyond,COALESCE(SUM(rule_exception),0) exceptions,COALESCE(SUM(vehicle_count),0) booked FROM orders WHERE COALESCE(scheduled_start,created_at)>=?1 AND COALESCE(scheduled_start,created_at)<?2 AND status<>'cancelled'", a, b),
     one(c.env, "SELECT COALESCE(SUM(status='pending'),0) pending,COALESCE(SUM(status='active'),0) active,COALESCE(SUM(status='redeemed'),0) redeemed,COALESCE(SUM(status='expired'),0) expired,COALESCE(SUM(CASE WHEN status IN ('active','pending') THEN credits_reserved END),0) reserved FROM subscriptions"),
     money ? one(c.env, "SELECT COALESCE(SUM(price_minor-CAST(ROUND(price_minor*10000.0/(10000+vat_bp)) AS INT)),0) v FROM subscriptions WHERE status<>'cancelled' AND created_at>=? AND created_at<?", a, b) : null,
@@ -62,5 +62,5 @@ export async function businessKpis(c: Ctx, r: Range): Promise<Row> {
   const teams = (await one<{ n: number; cap: number }>(c.env, "SELECT COUNT(*) n,COALESCE(SUM(daily_capacity),0) cap FROM teams WHERE active=1 AND available=1"))!; const { net, workdays } = await openDays(c, r, length);
   const realistic = workdays * Math.min(teams.cap, carsThatFit(net, facts) * teams.n);
   return { cars_washed: d!.cars, multi_vehicle_visits: d!.multi, visits_completed: d!.visits, cars_booked: o!.booked, inside_visits: o!.inside, outside_visits: o!.outside, review_visits: o!.review, beyond_visits: o!.beyond, rule_exceptions: o!.exceptions, subs_pending: subs!.pending, subs_active: subs!.active, subs_redeemed: subs!.redeemed, subs_expired: subs!.expired, washes_reserved: subs!.reserved, capacity_realistic: realistic, capacity_used: realistic ? d!.cars / realistic : null, capacity_today: today.realistic, capacity_left_today: today.remaining,
-    ...(money ? { travel_fee_minor: d!.travel, vat_minor: d!.tax + (vat?.v ?? 0) } : {}) };
+    ...(money ? { sales_minor: d!.gross, per_car_minor: d!.cars ? d!.revenue / d!.cars : null, travel_fee_minor: d!.travel, vat_minor: d!.tax + (vat?.v ?? 0) } : {}) };
 }

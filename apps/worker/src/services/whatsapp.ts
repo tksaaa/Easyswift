@@ -1,14 +1,11 @@
-import { extractedStart, type Extraction } from "@easyswift/shared/extract";
-import { parseMapLink, validCoords } from "@easyswift/shared/geo";
+import { validCoords } from "@easyswift/shared/geo";
 import { normalizePhone } from "@easyswift/shared/phone";
-import { parseWebhook, whatsapp, type WaEvent, type WaMessage } from "../adapters/whatsapp";
+import { parseWebhook, whatsapp, type WaEvent, type WaHistory, type WaMessage } from "../adapters/whatsapp";
 import { ApiError, audit, bad, batch, conflict, insert, log, notFound, one, run, st, systemCtx, uid, update, type Ctx, type Row } from "../lib";
 import type { Env } from "../env";
-import { extract } from "./ai";
+import { onCustomer, onStaff, onWithdrawn } from "./automation";
 import { storeMedia } from "./media";
 import { notice, notify } from "./notify";
-import { createOrder, updateOrder } from "./orders";
-import { getSettings } from "./settings";
 import { health } from "./health";
 
 export const WINDOW_MS = 24 * 3600_000;
@@ -21,7 +18,7 @@ export async function acceptWebhook(c: Ctx, payload: unknown): Promise<number> {
   const rows = events.map((e) => ({ id: uid("evt"), key: e.key, e }));
   const res = await batch(c.env, rows.map((r) => insert(c.env, "webhook_events", { id: r.id, received_at: c.now, provider: "whatsapp", event_key: r.key, payload: JSON.stringify(r.e), correlation_id: c.cid }, "ON CONFLICT DO NOTHING")));
   const fresh = rows.filter((_, i) => res[i]!.meta.changes > 0);
-  try { if (fresh.length) await c.env.JOBS.sendBatch(fresh.map((r) => ({ body: { kind: "webhook" as const, id: r.id } }))); } catch { log("warn", "queue_unavailable", { cid: c.cid }); }
+  try { for (let i = 0; i < fresh.length; i += 100) await c.env.JOBS.sendBatch(fresh.slice(i, i + 100).map((r) => ({ body: { kind: "webhook" as const, id: r.id } }))); } catch { log("warn", "queue_unavailable", { cid: c.cid }); }
   return fresh.length;
 }
 export async function processWebhook(env: Env, id: string) {
@@ -29,7 +26,7 @@ export async function processWebhook(env: Env, id: string) {
   const c = systemCtx(env, w.correlation_id ?? undefined);
   try {
     const e = JSON.parse(w.payload) as WaEvent;
-    if (e.kind === "status") await applyStatus(c, e.status); else if (e.kind === "echo") await applyEcho(c, e.message); else await applyMessage(c, e.message, e.name);
+    if (e.kind === "status") await applyStatus(c, e.status); else if (e.kind === "echo") await applyEcho(c, e.message); else if (e.kind === "history") await applyHistory(c, e.history); else if (e.kind === "contact") await applyContact(c, e.contact); else await applyMessage(c, e.message, e.name);
     await run(env, "UPDATE webhook_events SET status='done', processed_at=?, attempts=attempts+1, error=NULL WHERE id=?", c.now, id);
     await health(env, "whatsapp", env.WHATSAPP_ADAPTER ?? "none", true, "webhook processed");
   } catch (err) {
@@ -64,39 +61,8 @@ async function applyMessage(c: Ctx, m: WaMessage, name?: string) {
     const got = await whatsapp(c.env)?.media(media.id);
     if (got) { const id = await storeMedia(c, got.bytes, "whatsapp", { message_id: row.id }).catch((e) => { if (e instanceof ApiError) return null; throw e; }); if (id) await run(c.env, "UPDATE messages SET media_id=? WHERE id=?", id, row.id); }
   }
-  await advanceBooking(c, { cust, conv, text, loc, message: m, messageId: row.id });
+  if ((await onCustomer(c, { cust, conv, text, loc, message: m, message_id: row.id, message_at: provider_at, conversation_id: conv.id })) === "opt_out") await setConsent(c, cust.id, { opted_out: true, marketing: false }, "whatsapp_keyword");
 }
-const OPEN_DRAFT = "SELECT * FROM orders WHERE conversation_id=? AND status IN ('draft','pending_confirmation') ORDER BY created_at DESC LIMIT 1";
-
-/** Turns a message into draft details. It fills empty fields only and never confirms anything. */
-async function advanceBooking(c: Ctx, i: { cust: Row; conv: Row; text: string | null; loc: { lat: number; lng: number } | null; message: WaMessage; messageId: string }) {
-  if (i.cust.status !== "active") return;
-  const link = i.text ? parseMapLink(i.text) : null, point = i.loc ?? link, source = i.loc ? "whatsapp" : "map_link";
-  let draft = await one(c.env, OPEN_DRAFT, i.conv.id);
-  const x: Extraction | null = i.text && !i.loc ? await extract(c, i.text, { hasLocation: !!point || !!draft?.lat }) : null;
-  if (x) await run(c.env, "UPDATE conversations SET intent=? WHERE id=?", x.intent, i.conv.id);
-  if (x?.intent === "opt_out") return setConsent(c, i.cust.id, { opted_out: true, marketing: false }, "whatsapp_keyword");
-  if (point) {
-    if (!(await one(c.env, "SELECT 1 x FROM customer_locations WHERE customer_id=? AND abs(lat-?)<0.0003 AND abs(lng-?)<0.0003", i.cust.id, point.lat, point.lng)))
-      await insert(c.env, "customer_locations", { id: uid("loc"), customer_id: i.cust.id, label: i.message.location?.name ?? "WhatsApp", address: i.message.location?.address, ...point, source, verified: 0, original: JSON.stringify({ ...point, message: i.message.id }) }).run();
-    // Attach to whichever open order is waiting for a place; an order that already has one is left for staff to change.
-    const target = draft?.lat == null ? draft : null, waiting = target ?? (draft ? null : await one(c.env, "SELECT * FROM orders WHERE customer_id=? AND lat IS NULL AND status IN ('confirmed','scheduled','assigned') ORDER BY created_at DESC LIMIT 1", i.cust.id));
-    if (waiting) { await updateOrder(c, waiting.id, waiting.version, { ...point, location_source: source, location_verified: source === "whatsapp", address: waiting.address ?? i.message.location?.address ?? undefined }); draft = draft ? await one(c.env, OPEN_DRAFT, i.conv.id) : draft; if (!draft) return; }
-  }
-  if (!draft && !point && x?.intent !== "booking") return;
-  if (!draft && point && (await one(c.env, "SELECT 1 x FROM orders WHERE customer_id=? AND status NOT IN ('completed','cancelled')", i.cust.id))) return;
-  const start = x ? extractedStart(x, c.now) : null, items = x?.service_ids.length ? x.service_ids.map((service_id) => ({ service_id, qty: 1 })) : undefined;
-  if (!draft) {
-    const base = { customer_id: i.cust.id, conversation_id: i.conv.id, source: "whatsapp", ai_generated: true, scheduled_start: start, vehicle_category_id: x?.vehicle.category_id, ...(point ? { ...point, location_source: source, location_verified: source === "whatsapp", address: i.message.location?.address } : {}), internal_notes: x?.vehicle.make ? `${x.vehicle.make} ${x.vehicle.color ?? ""}`.trim() : null };
-    // the message id is the idempotency key, so a retried event returns the same draft
-    try { await createOrder(c, { ...base, items }, `wa:${i.messageId}`); } catch (e) { if (e instanceof ApiError && e.code === "price_missing") await createOrder(c, base, `wa:${i.messageId}`); else if (!(e instanceof ApiError && e.code === "duplicate_order")) throw e; }
-    return;
-  }
-  const n = await one(c.env, "SELECT COUNT(*) n FROM order_items WHERE order_id=?", draft.id);
-  if (start && !draft.scheduled_start) await run(c.env, "UPDATE orders SET scheduled_start=?, scheduled_end=?, version=version+1, updated_at=? WHERE id=? AND scheduled_start IS NULL", start, start + (await getSettings(c.env)).standard_wash_min * 60_000, c.now, draft.id);
-  if (items && !n!.n) { const v = (await one(c.env, "SELECT version FROM orders WHERE id=?", draft.id))!.version; try { await updateOrder(c, draft.id, v, { items, ...(x?.vehicle.category_id && !draft.vehicle_category_id ? { vehicle_category_id: x.vehicle.category_id } : {}) }); } catch (e) { if (!(e instanceof ApiError)) throw e; } }
-}
-
 const RANK: Record<string, number> = { queued: 0, sending: 1, sent: 2, delivered: 3, read: 4 };
 async function applyStatus(c: Ctx, s: { id: string; status: string; timestamp: string; errors?: { code: number }[] }) {
   const m = await one(c.env, "SELECT id,status FROM messages WHERE provider_id=?", s.id);
@@ -105,10 +71,26 @@ async function applyStatus(c: Ctx, s: { id: string; status: string; timestamp: s
   await batch(c.env, [insert(c.env, "message_events", { id: uid("mev"), at: c.now, message_id: m.id, status: s.status, provider_at: Number(s.timestamp) * 1000 || null, detail: s.errors?.[0]?.code ? `meta_${s.errors[0].code}` : null }, "ON CONFLICT DO NOTHING"),
     ahead && update(c.env, "messages", m.id, { status: s.status, error: s.status === "failed" ? `meta_${s.errors?.[0]?.code ?? "unknown"}` : null })]);
 }
+/** A message the business sent from its own phone, reported by Meta while the app and the API are used together. */
 async function applyEcho(c: Ctx, m: WaMessage) {
+  const withdrawn = m.type === "revoke" ? m.revoke?.original_message_id : m.type === "edit" ? m.edit?.original_message_id : null;
+  if (withdrawn) return onWithdrawn(c, withdrawn);
   const phone = normalizePhone("+" + (m.to ?? "").replace(/\D/g, "")); if (!phone) return;
-  const { conv } = await conversation(c, phone);
-  await batch(c.env, [insert(c.env, "messages", { id: uid("msg"), created_at: c.now, conversation_id: conv.id, direction: "out", type: m.type, body: textOf(m), provider_id: m.id, provider_at: Number(m.timestamp) * 1000 || null, status: "sent" }, "ON CONFLICT DO NOTHING"), st(c.env, "UPDATE conversations SET last_message_at=?, last_preview=? WHERE id=?", c.now, (textOf(m) ?? `[${m.type}]`).slice(0, 120), conv.id)]);
+  const { cust, conv } = await conversation(c, phone), text = textOf(m)?.slice(0, 4096) ?? null, provider_at = Number(m.timestamp) * 1000 || c.now;
+  await batch(c.env, [insert(c.env, "messages", { id: uid("msg"), created_at: c.now, conversation_id: conv.id, direction: "out", type: m.type, body: text, provider_id: m.id, provider_at, status: "sent" }, "ON CONFLICT DO NOTHING"), st(c.env, "UPDATE conversations SET last_message_at=?, last_preview=? WHERE id=?", c.now, (text ?? `[${m.type}]`).slice(0, 120), conv.id)]);
+  const row = (await one(c.env, "SELECT id,idempotency_key FROM messages WHERE provider_id=?", m.id))!;
+  if (!row.idempotency_key) await onStaff(c, { cust, conv, text, message_id: row.id, message_at: provider_at, conversation_id: conv.id }); // a message written in the office was already read when it was sent
+}
+/** Older chats shared when the phone app was connected. They are kept for reading only: an old message never creates or changes a booking. */
+async function applyHistory(c: Ctx, h: WaHistory) {
+  const phone = normalizePhone("+" + h.with.replace(/\D/g, "")); if (!phone || !h.messages.length) return;
+  const { conv } = await conversation(c, phone), last = Math.max(...h.messages.map((m) => Number(m.timestamp) * 1000 || 0));
+  await batch(c.env, [...h.messages.map((m) => { const at = Number(m.timestamp) * 1000 || c.now, out = normalizePhone("+" + (m.from ?? "").replace(/\D/g, "")) !== phone; return insert(c.env, "messages", { id: uid("msg"), created_at: at, conversation_id: conv.id, direction: out ? "out" : "in", type: m.type, body: textOf(m)?.slice(0, 4096), payload: m.location ? JSON.stringify(m.location) : null, provider_id: m.id, provider_at: at, status: out ? "sent" : "received" }, "ON CONFLICT DO NOTHING"); }),
+    st(c.env, "UPDATE conversations SET last_message_at=max(COALESCE(last_message_at,0),?) WHERE id=?", last, conv.id)]);
+}
+/** The phone's address book names people we already know. It never adds anyone, because it also holds private contacts. */
+async function applyContact(c: Ctx, x: { phone: string; name: string }) {
+  const phone = normalizePhone("+" + x.phone.replace(/\D/g, "")); if (phone) await run(c.env, "UPDATE customers SET name=?, updated_at=? WHERE phone=? AND name=phone", x.name.slice(0, 200), c.now, phone);
 }
 
 /* ── Sending ── */

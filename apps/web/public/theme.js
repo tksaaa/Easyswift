@@ -28,32 +28,8 @@
   document.addEventListener("keydown", function (e) { var open = document.querySelector(".themes[open]"); if (e.key === "Escape" && open) { open.open = false; open.querySelector("summary").focus(); } });
 })();
 
-// All offers and booking links are rendered by the Worker, including without JS.
+// All offers and booking links are rendered by the Worker, including without JS. order.js adds the basket.
 document.addEventListener("DOMContentLoaded", function () {
-  const cards = document.querySelectorAll(".service");
-  const filters = document.querySelectorAll("[data-filter]");
-  filters.forEach((button) => button.addEventListener("click", () => {
-    filters.forEach((item) => item.setAttribute("aria-pressed", String(button === item)));
-    cards.forEach((card) => { card.hidden = !!button.dataset.filter && card.dataset.group !== button.dataset.filter; card.classList.remove("entered"); });
-    void document.body.offsetWidth; // lets the entrance play again for the cards that stay
-    cards.forEach((card) => { if (!card.hidden) card.classList.add("entered"); });
-  }));
-  cards.forEach((card) => {
-    const link = card.querySelector(".reserve"), choices = card.querySelectorAll("[data-choice]");
-    if (!link || choices.length < 2) return;
-    const buttons = Array.from(choices, (option) => {
-      const control = document.createElement("button");
-      control.type = "button";
-      control.setAttribute("aria-label", [option.querySelector("dt").textContent, option.querySelector("dd").textContent].join(" ").trim());
-      option.querySelector("dd").append(control);
-      control.addEventListener("click", () => {
-        buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === control)));
-        link.href = option.dataset.choice;
-      });
-      return control;
-    });
-    buttons[0].click();
-  });
   const gallery = document.querySelector(".gallery");
   if (gallery) {
     const controls = document.querySelector(".slider"), images = gallery.querySelectorAll("img");
@@ -91,7 +67,7 @@ document.addEventListener("DOMContentLoaded", function () {
     bubbles(hero, 22, 50, 92, 96);
     hero.querySelectorAll(".btn.gold,.slider button").forEach((b) => b.addEventListener("click", () => bubbles(hero, 12, 50, 92, 90)));
   }
-  if (!still && matchMedia("(hover: hover) and (min-width: 1081px)").matches) document.querySelectorAll(".service:not(.extra)").forEach((card) => {
+  if (!still && matchMedia("(hover: hover) and (min-width: 1081px)").matches) document.querySelectorAll(".service").forEach((card) => {
     card.addEventListener("pointermove", (ev) => {
       const r = card.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
       card.style.setProperty("--ry", (x - .5) * 7 + "deg"); card.style.setProperty("--rx", (.5 - y) * 5 + "deg"); card.style.setProperty("--gx", x * 100 + "%"); card.style.setProperty("--gy", y * 100 + "%");

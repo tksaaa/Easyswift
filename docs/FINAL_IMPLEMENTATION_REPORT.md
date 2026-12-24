@@ -4,7 +4,29 @@
 
 Historical local inventory from before the public release. All business test data was synthetic. The original test counts below refer to the earlier revision.
 
-## Verdict
+## WhatsApp-first round, 24 December 2026
+
+**Built and tested locally. Not deployed, and not connected to Meta.** Migrations `0009` and `0010` have not been applied online.
+
+- The chat drives the work: bookings, arrival times, progress and payments are read from it, with evidence for each step and a question for a person when anything is unclear ([WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md)).
+- Operations replaces the old live page: map, board, one-tap steps, live updates ([ARCHITECTURE.md](ARCHITECTURE.md)).
+- The public site has a basket with extras per car and a request number.
+- Reports count extras, average per car, sales with VAT. The agent has three more tools: today's bookings, extras, bookings outside the area.
+
+| Check | Result |
+|---|---|
+| Browser journeys | 44 of 44 passed |
+| Message to two open screens, local | 1.4 s and 1.9 s in the last run; up to 2.4 s in earlier ones |
+
+What the owner needs before it works with real customers: a Meta-verified business; onboarding through a Solution Partner or Tech Provider if the phone app must keep working; the four WhatsApp secrets; the api host deployed; the webhook subscribed to `messages`, `smb_message_echoes`, `history`, `smb_app_state_sync`.
+
+![Operations: board](screenshots/ops-board.jpg)
+![Operations: map](screenshots/ops-map.jpg)
+![Ordering on a phone](screenshots/order-phone.jpg)
+
+All names and numbers in the pictures are invented.
+
+## Verdict (earlier round)
 
 | Classification | |
 |---|---|
@@ -115,7 +137,6 @@ The owner asked for "the city of Al Ain" in the wording, and a later document na
 ## Known gaps
 
 - Reports and alerts are not sent by email. They are downloaded or shown in the app.
-- Older WhatsApp chats are not imported if the coexistence path is chosen.
 - A crew step sent late carries the time it arrived, not the time it was tapped.
 - The free video has text, logo and movement, no filmed scenes or voice. It needs an open browser tab.
 - Equipment does not affect crew suggestions.

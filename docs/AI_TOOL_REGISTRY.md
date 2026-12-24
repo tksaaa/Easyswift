@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:generate`. Do not edit by hand. Source:
 
 Every tool has a strict input schema, needs `ai.use` plus the permissions shown, and runs as the person who asked. A tool the person may not use is not offered to the model, and is refused if the model asks for it anyway. There is no tool for SQL, shell commands, files on a server, arbitrary addresses or Cloudflare.
 
-## Tools (63)
+## Tools (66)
 
 | Kind | Meaning |
 |---|---|
@@ -17,6 +17,9 @@ Every tool has a strict input schema, needs `ai.use` plus the permissions shown,
 | Tool | Does | Kind | Also needs | Approval | Outside cost |
 |---|---|---|---|---|---|
 | `get_business_summary` | Bookings, cars, revenue, profit, capacity and customers for a period next to the period before. | read | analytics.read |  | — |
+| `get_today_bookings` | Bookings on today's operations board: open, washing, completed, cars, areas and what waits for payment or review. | read | orders.read |  | — |
+| `get_addon_performance` | Which extras are requested most. | read | analytics.read |  | — |
+| `get_outside_area_bookings` | Bookings outside Al Amrah by district, with exceptions and those waiting for an area check. | read | analytics.read, geo.read |  | — |
 | `get_order_statistics` | Booking counts, cancellations, visits with several cars and on-time rate. | read | orders.read |  | — |
 | `get_customer_statistics` | Customer groups, repeat rate and customers at risk. Counts only. | read | customers.read, analytics.read |  | — |
 | `get_revenue_report` | Revenue over time, without VAT. | read | finance.read |  | — |

@@ -6,10 +6,11 @@ import { completeCredits, completionRewards, creditsFit, releaseCredits } from "
 import { syncStatus } from "./finance";
 import { locate } from "./geo";
 import { notice } from "./notify";
+import { priceItems, type ItemInput } from "./pricing";
 import { getSettings } from "./settings";
 import { activeCars, assertRule, buildCars, carsOf, insertCars, replaceCars, ruleFields, visitTime, type CarInput } from "./visits";
 
-export interface ItemInput { service_id: string; qty: number }
+export { priceItems, type ItemInput };
 export interface OrderInput {
   customer_id?: string; customer?: { name: string; phone: string; language?: string };
   /** The cars of the visit. The three fields after it describe a visit with one car. */
@@ -19,18 +20,6 @@ export interface OrderInput {
   source?: string; tracking_code?: string | null; conversation_id?: string | null; ai_generated?: boolean; priority?: number; recurring_id?: string | null; allow_duplicate?: boolean;
 }
 
-/** Price valid on the service day; a price for the vehicle category beats the base price. */
-export async function priceItems(c: Ctx, items: ItemInput[], categoryId: string | null, onDay: string) {
-  const out: Row[] = [], standard = (await getSettings(c.env)).standard_wash_min as number;
-  for (const i of items) {
-    const s = await one(c.env, `SELECT s.*, (SELECT price_minor FROM service_prices p WHERE p.service_id=s.id AND (p.vehicle_category_id=?2 OR p.vehicle_category_id IS NULL) AND p.effective_from<=?3 AND (p.effective_to IS NULL OR p.effective_to>=?3)
-      ORDER BY (p.vehicle_category_id IS NOT NULL) DESC, p.effective_from DESC, p.created_at DESC LIMIT 1) price FROM services s WHERE s.id=?1 AND s.active=1`, i.service_id, categoryId, onDay);
-    if (!s) throw bad("service_not_found", { service_id: i.service_id });
-    if (s.price == null) throw bad("price_missing", { service_id: s.id, name_en: s.name_en, name_ar: s.name_ar });
-    out.push({ service_id: s.id, kind: s.kind, name_en: s.name_en, name_ar: s.name_ar, qty: i.qty, unit_minor: s.price, total_minor: s.price * i.qty, duration_min: s.duration_min || (s.kind === "addon" ? 0 : standard), taxable: s.taxable, material_cost_minor: s.material_cost_minor * i.qty });
-  }
-  return out;
-}
 type Promo = { kind: "percent" | "fixed"; value: number; min_order_minor: number };
 const promoRow = (c: Ctx, id: string | null) => (id ? one<Promo>(c.env, "SELECT kind,value,min_order_minor FROM promotions WHERE id=?", id) : null);
 /** Recalculates the money of an order after one thing changed. Everything else stays as it was sold. */
@@ -106,7 +95,7 @@ export async function updateOrder(c: Ctx, id: string, version: number, p: Partia
     const cars = list ? await buildCars(c, o.customer_id, list, dayOf(o.scheduled_start ?? c.now), s, old) : undefined;
     Object.assign(set, await orderMoney(c, o, { cars, manual_minor: p.discount_minor }));
     if (cars) {
-      stmts = replaceCars(c, id, before, cars); Object.assign(set, { vehicle_id: cars[0]!.row.vehicle_id, vehicle_category_id: cars[0]!.row.vehicle_category_id, vehicle_count: cars.length });
+      stmts = replaceCars(c, id, before, cars); Object.assign(set, { vehicle_id: cars[0]!.row.vehicle_id, vehicle_category_id: cars[0]!.row.vehicle_category_id, vehicle_count: cars.length }); if (c.actor.id) Object.assign(set, { requested: null, count_unclear: 0 }); // a person decided: messages no longer change the cars
       if (o.scheduled_start) { set.scheduled_end = o.scheduled_start + visitTime(cars.map((x) => x.row as { duration_min: number }), s) * 60_000; if (o.status === "assigned" && set.scheduled_end !== o.scheduled_end) stmts.push(...(await slotStatements(c, id, o.scheduled_start, set.scheduled_end, o.employee_id, o.team_id))); }
     }
     stmts.push(syncStatus(c, id));
@@ -117,7 +106,7 @@ export async function updateOrder(c: Ctx, id: string, version: number, p: Partia
   if (!Object.keys(set).length) return;
   await guarded(c.env, [guard(c.env, "SELECT 1 FROM orders WHERE id=? AND version=?", id, version)], [update(c.env, "orders", id, { ...set, version: version + 1, updated_at: c.now }), ...stmts, audit(c, "order.update", "order", id, set)]);
 }
-export async function transition(c: Ctx, id: string, to: OrderStatus, o: { reason?: string; override?: boolean; version?: number; field?: boolean } = {}) {
+export async function transition(c: Ctx, id: string, to: OrderStatus, o: { reason?: string; override?: boolean; version?: number; field?: boolean; /** every car counts as washed */ all?: boolean } = {}) {
   const cur = await getOrder(c, id), from = cur.status as OrderStatus;
   if (from === to) return cur; // a repeated tap from a weak connection is not an error
   const forced = !canTransition(from, to);
@@ -151,7 +140,7 @@ export async function transition(c: Ctx, id: string, to: OrderStatus, o: { reaso
   }
   if (to === "washing") extra.push(st(c.env, "UPDATE order_vehicles SET status='washing',started_at=? WHERE order_id=? AND status='pending' AND NOT EXISTS (SELECT 1 FROM order_vehicles x WHERE x.order_id=?2 AND x.status='washing') AND id=(SELECT id FROM order_vehicles WHERE order_id=?2 AND status='pending' ORDER BY position LIMIT 1)", c.now, id));
   if (to === "quality_check") {
-    const open = (await carsOf(c, id)).filter((x) => x.status !== "done" && x.status !== "skipped"); if (open.length && cur.vehicle_count > 1) throw conflict("vehicles_unfinished", { left: open.length });
+    const open = (await carsOf(c, id)).filter((x) => x.status !== "done" && x.status !== "skipped"); if (open.length && cur.vehicle_count > 1 && !o.all) throw conflict("vehicles_unfinished", { left: open.length });
     extra.push(st(c.env, "UPDATE order_vehicles SET status='done',finished_at=?1,started_at=COALESCE(started_at,?1),done_by=?2 WHERE order_id=?3 AND status IN ('pending','washing')", c.now, c.actor.id, id));
   }
   if (to === "completed") { extra.push(st(c.env, "DELETE FROM resource_slots WHERE order_id=?", id), ...(await completeCredits(c, cur)), ...(await completionRewards(c, cur))); if (cur.paid_minor - cur.refunded_minor < cur.total_minor) extra.push(notice(c, { category: "outstanding", permission: "finance.read", params: { ref: cur.ref }, link: `/orders/${id}`, dedupe: `due:${id}` })); }

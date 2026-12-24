@@ -96,7 +96,7 @@ export async function byService(c: Ctx, r: Range): Promise<Row[]> {
       ROW_NUMBER() OVER (PARTITION BY i.order_id ORDER BY i.id) pos
     FROM orders o JOIN order_items i ON i.order_id=o.id WHERE ${DONE}
   )
-  SELECT service_id id,MAX(name_en) name_en,MAX(name_ar) name_ar,SUM(qty) orders,
+  SELECT service_id id,MAX(kind) kind,MAX(name_en) name_en,MAX(name_ar) name_ar,SUM(qty) orders,
     SUM(CASE WHEN weight=0 THEN CASE WHEN pos=1 THEN revenue ELSE 0 END
       ELSE (upto*revenue)/weight - ((upto-total_minor)*revenue)/weight END) revenue_minor,
     AVG(minutes) avg_service_min,COUNT(DISTINCT customer_id) customers
@@ -108,7 +108,7 @@ export async function breakdowns(c: Ctx, r: Range) {
     byService(c, r), all(c.env, `SELECT COALESCE(NULLIF(trim(o.cancel_reason),''),'—') name,COUNT(*) orders FROM orders o WHERE o.status='cancelled' AND ${IN} GROUP BY name ORDER BY orders DESC LIMIT 8`, a, b), all(c.env, `SELECT o.source name,COUNT(*) orders FROM orders o WHERE ${IN} GROUP BY o.source ORDER BY orders DESC`, a, b),
     money ? all(c.env, "SELECT method name,COUNT(*) payments,SUM(amount_minor) amount_minor FROM payments WHERE received_at>=? AND received_at<? GROUP BY method ORDER BY amount_minor DESC", a, b) : [], money ? all(c.env, "SELECT k.name_en,k.name_ar,k.kind,SUM(e.amount_minor) amount_minor FROM expenses e JOIN expense_categories k ON k.id=e.category_id WHERE e.voided_at IS NULL AND e.spent_on>=? AND e.spent_on<=? GROUP BY k.id ORDER BY amount_minor DESC", r.from, r.to) : [],
   ]);
-  return { services: strip(services), cancel_reasons: cancel, sources, payment_methods: methods, expenses: exp };
+  return { services: strip(services), addons: strip(services.filter((x) => x.kind === "addon")), cancel_reasons: cancel, sources, payment_methods: methods, expenses: exp };
 }
 export const peak = (c: Ctx, r: Range, zone?: string) => { const { start: a, end: b } = rangeMs(r); return all<{ weekday: number; hour: number; orders: number }>(c.env, `SELECT CAST(strftime('%w',${SVC}/1000+14400,'unixepoch') AS INT) weekday,CAST(strftime('%H',${SVC}/1000+14400,'unixepoch') AS INT) hour,COUNT(*) orders FROM orders o WHERE ${IN} AND o.status<>'cancelled' AND (?3 IS NULL OR o.zone_id=?3) GROUP BY 1,2`, a, b, zone ?? null); };
 

@@ -42,6 +42,10 @@ The script still ends with a failure code, because the dashboard and customer se
 
 Also tested: no budget, two tasks racing for the last money, a provider that fails or never answers, an approval that is changed, expired, used twice or given by the wrong person, a post whose result is unknown, a hostile web page and file, private addresses in links, and a person without permission.
 
+## WhatsApp-first work
+
+`tests/integration/automation.test.ts` runs the owner's scenarios: one conversation to one booking, an agreed arrival time, two bookings that both fit, a payment claimed by a customer, a payment stated by staff, a repeated message, an edited website message, a used request number, and old chats that must not create work. `tests/e2e/operations.spec.ts` repeats the main journey in a browser with two people signed in. Every WhatsApp event is invented and signed by the test.
+
 ## Failure cases covered
 
 Repeated messages, orders, payments and credits. Bad coordinates. Missing locations. WhatsApp down. Failed jobs and retries. Forbidden access. A crew phone that loses its connection. Wrong files. Two bookings for one time. Map, routing and AI failures. Bad import files. A stolen or altered token. Hostile text in a message.

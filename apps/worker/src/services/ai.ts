@@ -38,8 +38,8 @@ async function ask<T>(c: Ctx, purpose: string, system: string, user: string, sch
 const modelOut = z.object({ intent: z.enum(INTENTS), service: z.string().nullable(), date: z.string().nullable(), time: z.string().nullable(), vehicle_make: z.string().max(40).nullable() });
 /** Rules first. The model may only fill gaps, and only with values that pass the same checks. */
 export async function extract(c: Ctx, text: string, o: { hasLocation?: boolean } = {}): Promise<Extraction> {
-  const [services, cats] = await Promise.all([all<CatalogRef>(c.env, "SELECT id,name_en,name_ar FROM services WHERE active=1 AND kind<>'addon'"), all<CatalogRef>(c.env, "SELECT id,name_en,name_ar FROM vehicle_categories WHERE active=1")]);
-  const x = extractBooking(text, c.now, services, cats, o.hasLocation);
+  const [offered, cats] = await Promise.all([all<CatalogRef>(c.env, "SELECT id,name_en,name_ar,kind FROM services WHERE active=1"), all<CatalogRef>(c.env, "SELECT id,name_en,name_ar FROM vehicle_categories WHERE active=1")]);
+  const services = offered.filter((s) => s.kind !== "addon"), x = extractBooking(text, c.now, services, cats, o.hasLocation, offered.filter((s) => s.kind === "addon"));
   if (!x.missing.some((m) => m !== "location") || x.intent === "opt_out" || !(await flagOn(c.env, "ai_whatsapp"))) return x;
   const today = new Date(c.now + 4 * 3600_000).toISOString().slice(0, 10);
   const m = await ask(c, "booking_extraction", `Extract booking details from an Arabic or English car wash message. Today is ${today}. Services: ${services.map((s) => `${s.name_en}|${s.name_ar}`).join("; ")}. Return the date as YYYY-MM-DD, the time as HH:MM (24h), and the service exactly as listed.`, text, modelOut);
@@ -47,6 +47,7 @@ export async function extract(c: Ctx, text: string, o: { hasLocation?: boolean }
   const s = m.service ? services.find((v) => [v.name_en, v.name_ar].some((n) => foldText(m.service!).includes(foldText(n)))) : undefined;
   const y: Extraction = { ...x, intent: x.intent === "other" && m.intent !== "opt_out" ? m.intent : x.intent, service_ids: x.service_ids.length ? x.service_ids : s ? [s.id] : [], day: x.day ?? (m.date && isDay(m.date) && m.date >= today ? m.date : null), time: x.time ?? (m.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(m.time) ? m.time : null), vehicle: { ...x.vehicle, make: x.vehicle.make ?? m.vehicle_make } };
   y.missing = x.missing.filter((k) => !(k === "service" ? y.service_ids.length : k === "date" ? y.day : k === "time" ? y.time : k === "vehicle" ? y.vehicle.make : false));
+  if (y.intent !== x.intent || y.service_ids.length !== x.service_ids.length || y.day !== x.day || y.time !== x.time) y.basis = "ai"; // kept with the evidence, so nobody takes a guess for the customer's words
   return y;
 }
 

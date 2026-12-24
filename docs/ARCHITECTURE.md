@@ -37,6 +37,14 @@
 6. Check the route's permission, flag and input, then run the service.
 7. Add security headers and count the request.
 
+## Live screens
+
+Database triggers raise one number (`live_state`) whenever a booking, a car, a payment, an invoice or a question changes. `GET /api/live` is a server-sent stream that reads that number every 1.2 seconds and sends it when it changes. The screen then reads its data through the normal, permission-checked endpoints. The stream carries no business data, ends after about 46 seconds and is reopened by the browser.
+
+A Durable Object with WebSockets was considered. It is faster, but every place that writes would have to remember to notify it. The triggers cannot be forgotten.
+
+Measured on one laptop with an invented WhatsApp message: 1.4 to 2.4 seconds from the webhook to two open screens. Not measured on Cloudflare.
+
 ## Code
 
 | Folder | Holds |
