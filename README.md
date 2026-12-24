@@ -1,6 +1,6 @@
 # EasySwift | إيزي سويفت
 
-A bilingual (Arabic and English) operating system for a mobile car wash that serves Al Khaznah to Al Ain, UAE. One Cloudflare Worker serves four things:
+A bilingual (Arabic and English) operating system for a mobile car wash in the city of Al Ain, UAE. One Cloudflare Worker serves four things:
 
 | Part | Path in development | Who uses it |
 |---|---|---|

@@ -10,7 +10,7 @@ All phases that can be done without the owner's accounts are built and committed
 |---|---|---|---|
 | Sign-in, roles, audit | Done | Integration, browser | Access application |
 | Customers, vehicles, duplicates, erasure | Done | Integration, browser | — |
-| Services, prices | Done | Unit, integration | Owner's list |
+| Services, prices | Done, published prices loaded | Unit, integration | Durations |
 | Orders, calendar, conflicts | Done | Unit, integration, browser | — |
 | Crew portal | Done | Integration, browser at phone size | A real phone |
 | Dispatch, routes | Done | Integration, browser | Road-routing provider |
@@ -18,7 +18,8 @@ All phases that can be done without the owner's accounts are built and committed
 | Map, zones, heatmap | Done | Unit, integration, browser | Boundaries |
 | Money, invoices, reconciliation | Done | Unit, integration, browser | Accountant's review |
 | Analytics, forecast, reports | Done | Unit, integration | — |
-| Subscriptions, loyalty, referrals, marketing | Done, off | Integration | Terms and consent |
+| Subscriptions | Done, on | Integration | Terms |
+| Loyalty, referrals, marketing | Done, off | Integration | Terms and consent |
 | Stock, equipment | Done | Integration | — |
 | Assistant | Done, off | Stand-in model | Decision on Workers AI |
 | Import | Done | Integration | Owner's files |

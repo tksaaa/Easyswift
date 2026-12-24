@@ -45,7 +45,7 @@ let n = 0;
 /** Minimal synthetic business: one priced service, one customer, one crew and one square zone. */
 export async function world(): Promise<World> {
   const owner = await signIn("owner"), k = ++n;
-  const sedan = ok(await owner.post("/records/vehicle_categories", { name_en: "Sedan", name_ar: "سيدان" })).id, suv = ok(await owner.post("/records/vehicle_categories", { name_en: "SUV", name_ar: "دفع رباعي" })).id;
+  const sedan = "vcat_sedan", suv = "vcat_suv"; // from migration 0004
   const service = ok(await owner.post("/records/services", { name_en: `Wash ${k}`, name_ar: `غسيل ${k}`, duration_min: 45, material_cost_minor: 300 })).id;
   ok(await owner.post("/records/service_prices", { service_id: service, price_minor: 5000, effective_from: "2020-01-01" })); ok(await owner.post("/records/service_prices", { service_id: service, vehicle_category_id: suv, price_minor: 7000, effective_from: "2020-01-01" }));
   const customer = ok(await owner.post("/customers", { name: `Customer ${k}`, phone: `+97150${String(1000000 + Math.floor(Math.random() * 8999999))}` })).id, vehicle = ok(await owner.post("/records/vehicles", { customer_id: customer, make: "Toyota", category_id: suv })).id;

@@ -3,7 +3,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Feature, FeatureCollection, LineString, Position } from "geojson";
-import { CORRIDOR_VIEW, type Geometry } from "@easyswift/shared/geo";
+import { CITY_VIEW, type Geometry } from "@easyswift/shared/geo";
 import { STATUS_COLOR, type OrderStatus } from "@easyswift/shared/orders";
 import type { Row } from "../lib/api";
 import { useLatest } from "../lib/hooks";
@@ -39,7 +39,7 @@ export default function MapView(p: MapProps) {
   const box = useRef<HTMLDivElement>(null), ref = useRef<ML.Map | null>(null), [ready, setReady] = useState(0), [broken, setBroken] = useState(false), s = useSession(), i = useI18n(), live = useLatest(p);
   useEffect(() => {
     const style = s.settings.map_style_url || BLANK; let fell = false, loaded = false;
-    const m = new ML.Map({ container: box.current!, style, bounds: live.current.bounds ?? CORRIDOR_VIEW, fitBoundsOptions: { padding: 24 }, attributionControl: { compact: true, customAttribution: typeof style === "string" && style.includes("openfreemap") ? undefined : s.settings.map_attribution || undefined }, maxPitch: 0, dragRotate: false, locale: { "NavigationControl.ZoomIn": i.t("m.zoom_in"), "NavigationControl.ZoomOut": i.t("m.zoom_out"), "AttributionControl.ToggleAttribution": i.t("m.credits"), "Map.Title": i.t("m.map") } });
+    const m = new ML.Map({ container: box.current!, style, bounds: live.current.bounds ?? CITY_VIEW, fitBoundsOptions: { padding: 24 }, attributionControl: { compact: true, customAttribution: typeof style === "string" && style.includes("openfreemap") ? undefined : s.settings.map_attribution || undefined }, maxPitch: 0, dragRotate: false, locale: { "NavigationControl.ZoomIn": i.t("m.zoom_in"), "NavigationControl.ZoomOut": i.t("m.zoom_out"), "AttributionControl.ToggleAttribution": i.t("m.credits"), "Map.Title": i.t("m.map") } });
     ref.current = m; m.touchZoomRotate.disableRotation(); m.addControl(new ML.NavigationControl({ showCompass: false }), i.rtl ? "top-left" : "top-right"); m.addControl(new ML.ScaleControl({ unit: "metric" }), i.rtl ? "bottom-right" : "bottom-left");
     m.setMissingStyleImageResolver((id) => { const d = image(id); if (d) m.addImage(id, d, { pixelRatio: 2 }); });
     const fall = () => { if (loaded || fell) return; fell = true; setBroken(true); m.setStyle(BLANK); };

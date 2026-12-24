@@ -81,6 +81,8 @@ describe("deployment safety", () => {
   it("serves the site as unpublished until the owner turns it on, and never leaks private pages", async () => {
     const page = async (p: string) => (await raw(p)).text(), a = await raw("/"); expect(a.headers.get("content-security-policy")).toContain("script-src 'self'"); expect(await a.text()).toContain("noindex"); expect(await page("/robots.txt")).toContain("Disallow: /\n");
     ok(await w.owner.put("/settings", { site_published: true, whatsapp_phone: "0500000000", site_privacy_ar: "نص <script>alert(1)</script>" })); const h = await page("/"); expect(h).toContain('dir="rtl"'); expect(h).toContain("https://wa.me/971500000000?text="); expect(h).not.toMatch(/ES-\d{6}|55\.75/);
+    const s = (await page("/services")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " "); for (const x of ["غسيل خارجي صالون 30 درهم فورويل 35 درهم", "غسيل خارجي وداخلي صالون 45 درهم فورويل 50 درهم", "صالون 80 درهم فورويل 100 درهم", "صالون 110 درهم فورويل 140 درهم", "صالون 200 درهم فورويل 230 درهم", "غسيل أسفل السيارة 20 درهم", "تنظيف المحرك 15 درهم", "4 غسلات خلال الشهر غسيل خارجي وداخلي صالون 150 درهم فورويل 180 درهم"]) expect(s).toContain(x);
+    expect(s).not.toMatch(/\d دقيقة/); for (const p of ["/", "/en", "/coverage", "/en/coverage", "/about"]) expect(await page(p)).not.toMatch(/الخزنة|Khaznah/);
     expect(await page("/en/coverage")).not.toContain("Test zone"); expect(await page("/privacy")).not.toContain("<script>alert"); expect(await page("/sitemap.xml")).toContain(`${ORIGIN}/en/services`); const nf = await raw("/nope"); expect(nf.status).toBe(404); await nf.text();
   });
 });

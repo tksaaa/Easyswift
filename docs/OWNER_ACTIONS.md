@@ -4,8 +4,8 @@
 
 | # | Item | Where it goes | Why |
 |---|---|---|---|
-| 1 | Services and prices, by car type. The Instagram highlights could not be read | Administration › Services | Orders and the site need them |
-| 2 | Packages and the monthly plan | Customers › Subscriptions | Off until entered |
+| 1 | How long each service takes. Prices are entered | Administration › Services | The calendar assumes one hour |
+| 2 | Monthly package: one car only? 30 days from the first day? | Customers › Subscriptions | Both are assumed |
 | 3 | Working hours | Settings › Operations | 08:00 to 22:00 is only a placeholder |
 | 4 | Boundaries of the five zones, with fees | Administration › Zones | Coverage and travel fees |
 | 5 | Location of Al Yahar and Al Kuwaitat | Geography › Districts | No reliable source found |
@@ -16,7 +16,6 @@
 | 10 | Privacy policy and terms, checked by a lawyer | Settings › Website | The site hides them until written |
 | 11 | How long to keep messages and photos | Settings › Privacy | Kept without limit now |
 | 12 | The domain name | Deployment | Addresses |
-| 13 | Does "Al Khaznah to Al Ain" appear on the site, or only Al Ain | Settings › Website | Instagram says Al Ain |
 
 Bank account details for transfers are not stored or shown anywhere. Send them to the customer yourself, or say if they should appear on invoices.
 

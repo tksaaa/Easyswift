@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CORRIDOR_VIEW, parseMapLink, type Geometry } from "@easyswift/shared/geo";
+import { CITY_VIEW, parseMapLink, type Geometry } from "@easyswift/shared/geo";
 import { PRESETS } from "@easyswift/shared/time";
 import { geocode } from "../adapters/maps";
 import { day, id, router } from "../http";
@@ -13,7 +13,7 @@ const zone = z.object({ code: z.string().trim().min(1).max(20), name_en: z.strin
 r.get("/geo/view", { perm: "session", summary: "Map viewport and zones" }, async (c) => {
   if (!["geo.read", "orders.read", "team.portal"].some((p) => c.actor.permissions.has(p))) throw bad("forbidden");
   const zones = await all(c.env, "SELECT * FROM zones WHERE deleted_at IS NULL ORDER BY code"), box = zones.filter((z) => z.active && z.geometry), region = await one(c.env, "SELECT west,south,east,north FROM operating_regions WHERE active=1 ORDER BY created_at LIMIT 1");
-  const base = region ? [region.west, region.south, region.east, region.north] : CORRIDOR_VIEW; // always show at least the whole corridor
+  const base = region ? [region.west, region.south, region.east, region.north] : CITY_VIEW; // always show at least the whole city
   return { bounds: [Math.min(base[0]!, ...box.map((z) => z.west)), Math.min(base[1]!, ...box.map((z) => z.south)), Math.max(base[2]!, ...box.map((z) => z.east)), Math.max(base[3]!, ...box.map((z) => z.north))], approved: box.length > 0 && box.every((z) => z.approved), zones: zones.map((z) => ({ ...z, geometry: z.geometry ? JSON.parse(z.geometry) : null })), districts: await all(c.env, "SELECT id,name_en,name_ar,lat,lng,zone_id,verified,source FROM districts WHERE active=1 ORDER BY name_en") };
 });
 r.get("/geo/search", { perm: "orders.read", summary: "Find a place", query: z.object({ q: z.string().trim().min(2).max(100) }) }, async (c, { query }) => { await rateLimit(c.env, "geo:" + c.actor.id, 60, 60_000, c.now); return { rows: await geocode(c.env, query.q) }; });

@@ -9,7 +9,8 @@
 | Staging | Not created |
 | Cloudflare Access, custom domains | Not configured |
 | WhatsApp with Meta | Not connected |
-| Real services, prices, hours, zones | Missing |
+| Real services and prices | Loaded from the published list |
+| Durations, hours, zones | Missing |
 | Privacy policy and terms | Missing |
 | VAT and invoice format | Not reviewed by an accountant |
 | Data protection | Not reviewed by a lawyer |

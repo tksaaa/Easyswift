@@ -2,8 +2,8 @@ import type { MultiPolygon, Polygon, Position } from "geojson";
 export type Geometry = Polygon | MultiPolygon;
 export interface LatLng { lat: number; lng: number }
 
-/** Opening viewport of the operations map: Al Khaznah to the eastern edge of Al Ain. A view, not a service boundary. */
-export const CORRIDOR_VIEW: [number, number, number, number] = [55.08, 24.0, 55.98, 24.38];
+/** Opening viewport of the operations map: the city of Al Ain. A view, not a service boundary. */
+export const CITY_VIEW: [number, number, number, number] = [55.5, 24.02, 55.95, 24.38];
 /** Loose UAE envelope used only to flag suspicious pins for review. */
 const UAE: [number, number, number, number] = [51.0, 22.6, 56.5, 26.2];
 

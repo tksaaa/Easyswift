@@ -9,6 +9,8 @@ export const foldText = (s: string) => s.toLowerCase().normalize("NFKC").replace
 const has = (t: string, ...w: string[]) => w.some((x) => t.includes(x));
 const MAKES: [string, ...string[]][] = [["Toyota", "تويوتا"], ["Nissan", "نيسان"], ["Lexus", "لكزس"], ["Mercedes", "مرسيدس"], ["BMW", "بي ام"], ["Land Rover", "رنج", "range rover"], ["Ford", "فورد"], ["GMC", "جمس"], ["Chevrolet", "شفر"], ["Honda", "هوندا"], ["Hyundai", "هيونداي"], ["Kia", "كيا"], ["Audi", "اودي"], ["Porsche", "بورش"], ["Mitsubishi", "متسوبيشي"], ["Tesla", "تسلا"], ["Jeep", "جيب"], ["Mazda", "مازدا"], ["Infiniti", "انفينيتي"]];
 const COLORS: [string, ...string[]][] = [["white", "ابيض", "بيضا"], ["black", "اسود", "سودا"], ["silver", "فضي"], ["grey", "رمادي", "gray"], ["red", "احمر", "حمرا"], ["blue", "ازرق", "زرقا"]];
+/** Words people use for the same kind of car, already folded. */
+const TYPES = [["صالون", "سيدان", "sedan", "saloon"], ["فورويل", "فور ويل", "دفع رباعي", "suv", "4x4", "four wheel"]];
 const DAYS = [["sunday", "الاحد"], ["monday", "الاثنين"], ["tuesday", "الثلاثاء"], ["wednesday", "الاربعاء"], ["thursday", "الخميس"], ["friday", "الجمعه"], ["saturday", "السبت"]];
 
 function readDay(t: string, today: string): string | null {
@@ -44,8 +46,10 @@ export function extractBooking(text: string, now: number, services: CatalogRef[]
   const match = (c: CatalogRef[]) => c.filter((s) => t.includes(foldText(s.name_en)) || t.includes(foldText(s.name_ar))).sort((a, b) => b.name_ar.length - a.name_ar.length);
   const today = dayOf(now), day = readDay(t, today), time = readTime(t);
   const pick = (l: [string, ...string[]][]) => l.find(([k, ...w]) => has(t, foldText(k), ...w))?.[0] ?? null;
-  const vehicle = { make: pick(MAKES), category_id: match(categories)[0]?.id ?? null, color: pick(COLORS) };
-  const service_ids = match(services).slice(0, 1).map((s) => s.id);
+  const found = match(services).slice(0, 1), service_ids = found.map((s) => s.id);
+  const t2 = found.reduce((x, s) => x.replaceAll(foldText(s.name_ar), " ").replaceAll(foldText(s.name_en), " "), t); // "الباقة الفضية" names a package, not a silver car
+  const words = TYPES.filter((g) => has(t2, ...g)).flat(), type = match(categories)[0] ?? categories.find((c) => words.includes(foldText(c.name_ar)) || words.includes(foldText(c.name_en)));
+  const vehicle = { make: pick(MAKES), category_id: type?.id ?? null, color: COLORS.find(([k, ...w]) => has(t2, foldText(k), ...w))?.[0] ?? null };
   const missing: Extraction["missing"] = [];
   if (!service_ids.length) missing.push("service");
   if (!day) missing.push("date"); if (!time) missing.push("time");

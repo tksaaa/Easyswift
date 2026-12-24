@@ -14,7 +14,24 @@
 
 The profiles also have highlights for prices, packages, a monthly plan and services. Their contents could not be read without signing in, so **no price, package or opening hour was taken from them**.
 
-The brief describes the area as Al Khaznah to Al Ain; the profiles say Al Ain. The dashboard covers the whole corridor. The public site says Al Ain, and shows the wider coverage only after the owner approves it.
+The owner decided on 24 December 2026 that the business is described as serving **the city of Al Ain**. The earlier wording, "Al Khaznah to Al Ain", is not used on the site. The zone and district of Al Khaznah stay in the reference data, so an address there is still recognised; the zone is off.
+
+## Published prices
+
+From the business's Instagram highlights of 31 August 2026, sent by the owner. In AED. They are loaded by migration `0004` and can be changed under Administration › Services.
+
+| Service | Sedan | SUV |
+|---|---|---|
+| Exterior wash | 30 | 35 |
+| Exterior and interior wash | 45 | 50 |
+| Bronze package | 80 | 100 |
+| Silver package | 110 | 140 |
+| Gold package | 200 | 230 |
+| Monthly package: 4 exterior and interior washes | 150 | 180 |
+
+Extras, for any car: underbody wash 20, engine cleaning 15, seat and dashboard covers 10, incense 10, tyre and rim polish 10.
+
+Not published, so not decided: how long each service takes (the calendar assumes one hour), and whether the monthly package covers more than one car (one is assumed) or 30 days from the start (assumed).
 
 ## Not confirmed
 

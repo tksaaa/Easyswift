@@ -29,6 +29,13 @@
       "when": 1798072147892,
       "tag": "0003_wise_harpoon",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798077772112,
+      "tag": "0004_al_ain_catalogue",
+      "breakpoints": true
     }
   ]
 }

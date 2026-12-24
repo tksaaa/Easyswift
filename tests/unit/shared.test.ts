@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FEATURE_FLAGS, FLAG_DEFAULTS, PERMISSIONS, ROLE_PERMISSIONS, ROLES } from "@easyswift/shared/access";
 import { extractBooking, extractedStart } from "@easyswift/shared/extract";
-import { approxTravel, areaKm2, bbox, CORRIDOR_VIEW, fuelCostMinor, geometryError, haversine, inUae, nearestDistrict, parseMapLink, pointInGeometry, resolveZone, validCoords, type Geometry } from "@easyswift/shared/geo";
+import { approxTravel, areaKm2, bbox, CITY_VIEW, fuelCostMinor, geometryError, haversine, inUae, nearestDistrict, parseMapLink, pointInGeometry, resolveZone, validCoords, type Geometry } from "@easyswift/shared/geo";
 import { DICTIONARY, t } from "@easyswift/shared/i18n";
 import { batchOrders, csvCell, fillDays, forecastDaily, parseAed, parseCsv, segmentsOf, toCsv } from "@easyswift/shared/insight";
 import { canTransition, computeTotals, FIELD_NEXT, nextStatuses, ORDER_STATUSES, overrideStatuses, paymentStatus, slotsFor, STATUS_COLOR } from "@easyswift/shared/orders";
@@ -60,7 +60,7 @@ describe("time in Dubai", () => {
 const sq = (w: number, s: number, e: number, n: number): Geometry => ({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] });
 describe("geography", () => {
   it("validates coordinates", () => { expect([validCoords(24.2, 55.7), validCoords(0, 0), validCoords(91, 0), validCoords("24", 55), validCoords(NaN, 1)]).toEqual([true, false, false, false, false]); expect(inUae({ lat: 24.2, lng: 55.7 })).toBe(true); expect(inUae({ lat: 51, lng: 0 })).toBe(false); });
-  it("covers Al Khaznah and Al Ain in the opening view", () => { const [w, s, e, n] = CORRIDOR_VIEW; for (const [lat, lng] of [[24.17, 55.1], [24.207, 55.745], [24.05, 55.85]] as const) expect(lng > w && lng < e && lat > s && lat < n).toBe(true); });
+  it("covers the city of Al Ain in the opening view", () => { const [w, s, e, n] = CITY_VIEW; for (const [lat, lng] of [[24.343, 55.808], [24.207, 55.745], [24.05, 55.85]] as const) expect(lng > w && lng < e && lat > s && lat < n).toBe(true); });
   it("tests points against polygons with holes and shared edges", () => {
     const hole: Geometry = { type: "Polygon", coordinates: [...(sq(0, 0, 10, 10) as { coordinates: number[][][] }).coordinates, [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]] };
     expect([pointInGeometry({ lng: 1, lat: 1 }, hole), pointInGeometry({ lng: 5, lat: 5 }, hole), pointInGeometry({ lng: 0, lat: 5 }, hole), pointInGeometry({ lng: 11, lat: 5 }, hole)]).toEqual([true, false, true, false]);
@@ -100,6 +100,10 @@ describe("insight", () => {
 });
 describe("reading customer messages", () => {
   const now = at("2026-06-01", "09:00"), svc = [{ id: "s1", name_en: "Full wash", name_ar: "غسيل كامل" }], cats = [{ id: "c1", name_en: "SUV", name_ar: "دفع رباعي" }], x = (t: string) => extractBooking(t, now, svc, cats);
+  it("knows the published packages and what people call each kind of car", () => {
+    const s = [{ id: "ext", name_en: "Exterior wash", name_ar: "غسيل خارجي" }, { id: "full", name_en: "Exterior and interior wash", name_ar: "غسيل خارجي وداخلي" }, { id: "silver", name_en: "Silver package", name_ar: "الباقة الفضية" }], k = [{ id: "sedan", name_en: "Sedan", name_ar: "صالون" }, { id: "suv", name_en: "SUV", name_ar: "فورويل" }], r = (t: string) => extractBooking(t, now, s, k);
+    expect(r("أبغي أحجز الباقة الفضية لسيارة سيدان")).toMatchObject({ service_ids: ["silver"], vehicle: { category_id: "sedan", color: null } }); expect(r("احجز غسيل خارجي وداخلي دفع رباعي فضي")).toMatchObject({ service_ids: ["full"], vehicle: { category_id: "suv", color: "silver" } }); expect(r("book exterior wash, 4x4").vehicle.category_id).toBe("suv");
+  });
   it("reads Arabic and English bookings", () => { const a = x("أبغي أحجز غسيل كامل باجر الساعة ٥ العصر لسيارة لكزس بيضاء"); expect(a).toMatchObject({ intent: "booking", service_ids: ["s1"], day: "2026-06-02", time: "17:00", vehicle: { make: "Lexus", color: "white" }, missing: ["location"] }); expect(extractedStart(a, now)).toBe(at("2026-06-02", "17:00")); expect(x("Book a full wash for my SUV today at 4 pm")).toMatchObject({ intent: "booking", day: "2026-06-01", time: "16:00", vehicle: { category_id: "c1" } }); });
   it("asks instead of guessing", () => { expect(x("book at 5").time).toBeNull(); expect(x("شكراً").intent).toBe("other"); expect(x("بكم الغسيل؟").intent).toBe("price_question"); expect(x("STOP").intent).toBe("opt_out"); expect(x("please stop by tomorrow").intent).not.toBe("opt_out"); for (const c of ["الغي الموعد", "أبي ألغي الحجز", "إلغاء", "please cancel"]) expect(x(c).intent).toBe("cancel"); expect(x("أريد الغسيل الكامل").intent).toBe("booking"); expect(extractedStart({ day: "2026-06-01", time: "08:00" }, now)).toBeNull(); });
 });

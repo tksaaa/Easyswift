@@ -16,7 +16,7 @@
 
 One Cloudflare Worker serves the public site, the back office, the crew portal, the API and the WhatsApp webhook. Data is in D1, photos and backups in R2, slow work in Queues, and timed work in Cron. See [ARCHITECTURE.md](ARCHITECTURE.md). The state of each module is in [IMPLEMENTATION_TRACKER.md](IMPLEMENTATION_TRACKER.md).
 
-- 93 tables, 89 indexes, 20 triggers, 4 migrations ([DATABASE_SCHEMA.md](DATABASE_SCHEMA.md))
+- 93 tables, 89 indexes, 20 triggers, 5 migrations ([DATABASE_SCHEMA.md](DATABASE_SCHEMA.md))
 - 191 paths and 267 endpoints, each with a permission ([API_SPECIFICATION.md](API_SPECIFICATION.md))
 - 8 roles, 36 permissions
 - Arabic and English, and four themes: blue, sand, pearl, night
@@ -37,13 +37,13 @@ Main decisions:
 |---|---|
 | Types (`tsc`) | Passed, 0 errors |
 | Lint (`eslint`) | Passed, 0 findings |
-| Unit and integration | 116 of 116 passed |
+| Unit and integration | 118 of 118 passed |
 | Browser journeys | 26 of 26 passed, on the final code |
 | Production build and Worker dry run | Passed |
 | Secret scan | 0 findings |
 | `npm audit` | 0 high or critical. 4 moderate, in development tools only (`drizzle-kit`) |
 | Generated documents match the code | Passed |
-| Restore drill | Passed: 87 tables, 3,733 rows, 73 seconds |
+| Restore drill | Passed: 87 tables, 3,735 rows, 75 seconds |
 | Visual check with axe (WCAG 2.1 A and AA rules) | 0 issues in blue, sand, pearl and night, at desktop, tablet and phone size |
 | Security review | By hand: sign-in, permissions, uploads, webhook, administration. One fault found and fixed |
 | GitHub Actions | The first run failed on the document check only, because the script needed a newer Node than CI has. Fixed; later runs are in the Actions tab |
@@ -66,6 +66,7 @@ The zone boxes on the map are invented too.
 
 ![Four themes](screenshots/themes.jpg)
 ![Heatmap, dispatch, orders and revenue in the sand theme](screenshots/work.jpg)
+![Published prices on the site](screenshots/prices.jpg)
 ![Public site and crew portal](screenshots/site.jpg)
 
 ## Integrations
@@ -91,7 +92,7 @@ None is STAGING_VERIFIED or PRODUCTION_VERIFIED. Cash, card and bank transfer ar
 | Domain name | Addresses | Host names are settings | Say which name | Same, 3 | Each host opens |
 | Access application | Staff sign-in | Refuses everyone until set | Create it | Same, 2 | A stranger is refused |
 | Meta account and WhatsApp path | Messages | Stand-in only | Decide, then create the app | [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md) | Test number, both directions |
-| Services, prices, hours | Orders, site | Screens ready, empty | Send the list | Administration › Services | A quote matches the list |
+| Durations, working hours | Calendar | One hour and 08:00 to 22:00 assumed | Send them | Administration › Services, Settings › Operations | A booking blocks the right time |
 | Zone boundaries | Coverage, fees | Drawing tool ready | Draw or approve | Administration › Zones | Known addresses fall in the right zone |
 | Privacy text, terms | Site | Pages hidden | Lawyer's text | Settings › Website | Pages appear |
 | VAT status, invoice review | Invoices | VAT off | Ask the accountant | Settings › Finance | Sample invoice approved |
@@ -120,4 +121,4 @@ The full list is in [OWNER_ACTIONS.md](OWNER_ACTIONS.md).
 
 ## Repository
 
-It was empty at the start, so every file is new. Migrations are `0000` to `0003`. The commits are on `main`; `git log --stat` lists the files in each. The repository is public.
+It was empty at the start, so every file is new. Migrations are `0000` to `0004`. The commits are on `main`; `git log --stat` lists the files in each. The repository is public.

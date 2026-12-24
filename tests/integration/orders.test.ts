@@ -39,6 +39,10 @@ describe("order lifecycle", () => {
     expect(new Set([a, z, c].filter((r) => r.status === 200).map((r) => r.body.id)).size).toBe(1); expect(await count("SELECT COUNT(*) n FROM orders WHERE idempotency_key=?", key)).toBe(1);
     expect((await w.owner.post("/orders", b)).body.error).toBe("duplicate_order");
   });
+  it("charges the published prices by car type", async () => {
+    const quote = async (cat: string | null, ...ids: string[]) => w.owner.post("/orders/quote", { vehicle_category_id: cat, items: ids.map((service_id) => ({ service_id, qty: 1 })) }), total = async (cat: string, ...ids: string[]) => JSON.stringify(ok(await quote(cat, ...ids)));
+    expect(await total("vcat_sedan", "svc_full", "svc_engine", "svc_tyres")).toContain("7000"); expect(await total("vcat_suv", "svc_gold", "svc_underbody")).toContain("25000"); const r = await quote(null, "svc_exterior"); expect(r.status).toBeGreaterThanOrEqual(400); expect(r.text).toContain("price_missing");
+  });
   it("keeps the price an order was sold at when the catalogue changes", async () => {
     const id = await order(w); ok(await w.owner.post("/records/service_prices", { service_id: w.service, vehicle_category_id: w.suv, price_minor: 9900, effective_from: "2021-01-01" }));
     const o = ok(await w.owner.get(`/orders/${id}`)); expect(o.items[0].unit_minor).toBe(7000); ok(await w.owner.patch(`/orders/${id}`, { version: o.version, discount_minor: 500 }));

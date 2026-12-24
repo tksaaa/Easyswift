@@ -27,7 +27,7 @@ Closed rings, at least four points per ring, valid coordinates, no self-crossing
 
 ## Map
 
-- MapLibre with OpenFreeMap tiles and OpenStreetMap data. Opens on the full corridor from Al Khaznah to Al Ain.
+- MapLibre with OpenFreeMap tiles and OpenStreetMap data. Opens on the city of Al Ain.
 - Clusters for many orders. Orders at the same point open as a list, so each one stays reachable.
 - The map and the list share filters and selection.
 - If tiles fail, the list keeps working and the screen says so.
