@@ -7,8 +7,9 @@ import { getSettings } from "./settings";
 
 /* Definitions live in docs/METRICS.md. An order belongs to the day it is scheduled for (or was created, if unscheduled);
    revenue belongs to the day the service was completed and excludes VAT. */
-/* A "+" keeps a condition but stops SQLite choosing its index: "completed" matches most orders, so the date index is the better start. */
-const SVC = "COALESCE(o.scheduled_start,o.created_at)", IN = `${SVC}>=?1 AND ${SVC}<?2`, DONE = "+o.status='completed' AND o.completed_at>=?1 AND o.completed_at<?2";
+/* A "+" keeps a condition but stops SQLite choosing its index: "completed" matches most orders, so the date index is the better start.
+   YEAR does the same to the date index, because a year covers most orders and reading the table straight through is faster. */
+const SVC = "COALESCE(o.scheduled_start,o.created_at)", IN = `${SVC}>=?1 AND ${SVC}<?2`, YEAR = `+${SVC}>=?1 AND +${SVC}<?2`, DONE = "+o.status='completed' AND o.completed_at>=?1 AND o.completed_at<?2";
 export const REV = "(o.total_minor-o.tax_minor+o.subscription_value_minor)";
 const localDay = (x: string) => `date(${x}/1000+14400,'unixepoch')`;
 const ratio = (a: number, b: number) => (b ? a / b : null);
@@ -174,7 +175,7 @@ export async function marketing(c: Ctx, r: Range) {
 export async function forecast(c: Ctx, o: { zone?: string; district?: string; horizon: number }) {
   const to = addDays(dayOf(c.now), -1), first = await one(c.env, "SELECT MIN(COALESCE(scheduled_start,created_at)) v FROM orders WHERE status<>'cancelled' AND (?1 IS NULL OR zone_id=?1) AND (?2 IS NULL OR district_id=?2)", o.zone ?? null, o.district ?? null);
   const from = first?.v ? [dayOf(first.v), addDays(to, -364)].sort()[1]! : to;
-  const rows = first?.v ? await all<{ day: string; value: number }>(c.env, `SELECT ${localDay(SVC)} day,COUNT(*) value FROM orders o WHERE ${IN} AND o.status<>'cancelled' AND (?3 IS NULL OR o.zone_id=?3) AND (?4 IS NULL OR o.district_id=?4) GROUP BY 1`, dayStart(from), dayStart(to) + DAY, o.zone ?? null, o.district ?? null) : [];
+  const rows = first?.v ? await all<{ day: string; value: number }>(c.env, `SELECT ${localDay(SVC)} day,COUNT(*) value FROM orders o WHERE ${YEAR} AND o.status<>'cancelled' AND (?3 IS NULL OR o.zone_id=?3) AND (?4 IS NULL OR o.district_id=?4) GROUP BY 1`, dayStart(from), dayStart(to) + DAY, o.zone ?? null, o.district ?? null) : [];
   const series = first?.v && from <= to ? fillDays(rows, from, to) : [], f = forecastDaily(series, o.horizon), cap = await one(c.env, "SELECT AVG(daily_capacity) v FROM teams WHERE active=1");
   const months = new Map<string, number>(); for (const x of series) months.set(x.day.slice(0, 7), (months.get(x.day.slice(0, 7)) ?? 0) + x.value);
   // Seasonality needs the same month in two different years; below that it is reported as unknown.

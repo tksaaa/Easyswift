@@ -1,0 +1,534 @@
+# API specification
+
+Generated from the route table by `npm run docs:generate`. Do not edit by hand. The full schemas are in [openapi.json](openapi.json); a running server also answers `GET /api/openapi.json` for people with `system.read`.
+
+## Rules that apply to every call
+
+- Base path `/api`. JSON in and out, except uploads, CSV, PDF and images.
+- Sign-in is a session cookie. In staging and production Cloudflare Access is checked first, and its email must match the session.
+- Any call that changes something needs the header `x-requested-with: easyswift` and the same origin.
+- Calls that create money, orders, messages or stock need an `idempotency-key` header (8 to 100 letters, digits, `-`, `_`). Repeating a key never repeats the effect.
+- Money is whole fils (1 AED = 100). Times are Unix milliseconds. Days are `YYYY-MM-DD` in Asia/Dubai.
+- Errors look like `{ "error": "code", "detail": …, "correlation_id": "…" }`. 401 not signed in, 403 not allowed, 404 not found, 409 conflict, 422 invalid fields, 429 slow down.
+
+## Endpoints (267)
+
+"session" means any signed-in person. "public" means no session; those endpoints protect themselves in other ways (signature, one-time token, rate limit).
+
+### analytics
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/analytics/overview` | dashboard.read | KPIs with the previous equal period |
+| GET | `/api/analytics/trends` | dashboard.read | Orders, customers and money over time |
+| GET | `/api/analytics/breakdowns` | dashboard.read | Services, cancellations, payment methods, expenses |
+| GET | `/api/analytics/peak` | dashboard.read | Orders by weekday and hour |
+| GET | `/api/analytics/areas` | geo.read | Zone or district performance |
+| GET | `/api/analytics/heatmap` | geo.read | Aggregated hexagons. Small cells are withheld |
+| GET | `/api/analytics/gaps` | geo.read | Requests outside coverage |
+| GET | `/api/analytics/recommendations` | geo.read | Rule-based suggestions with evidence |
+| GET | `/api/analytics/workforce` | workforce.read | People and team performance |
+| GET | `/api/analytics/customers` | analytics.read | Segments, retention and frequency |
+| GET | `/api/analytics/communications` | whatsapp.read | Message volume, delivery and response time |
+| GET | `/api/analytics/marketing` | growth.read | Campaign results from tracked bookings only |
+| GET | `/api/analytics/forecast` | analytics.read + flag `forecasting` | Demand forecast with an uncertainty band |
+
+### assistant
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| POST | `/api/assistant/ask` | ai.use + flag `ai_assistant` | Ask a business question. Answers come from fixed read-only tools |
+| GET | `/api/assistant/tools/:tool` | ai.use + flag `ai_assistant` | Run one assistant tool directly |
+
+### attendance
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/attendance` | workforce.read | Attendance for a period |
+| PUT | `/api/attendance` | workforce.write | Correct attendance with a reason |
+
+### audit
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/audit` | audit.read | Audit log |
+
+### auth
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/auth/status` | public | Whether first-owner setup is still open |
+| POST | `/api/auth/setup` | public | Create the first owner, or give a restored owner a new password. Needs the deployment's setup token |
+| POST | `/api/auth/login` | public | Sign in |
+| POST | `/api/auth/logout` | session | Sign out |
+| GET | `/api/auth/me` | session | Current user, permissions, flags and display settings |
+| PATCH | `/api/auth/me` | session | Change own name or language |
+| POST | `/api/auth/password` | session | Change own password and sign out other devices |
+| GET | `/api/auth/sessions` | session | Own signed-in devices |
+| DELETE | `/api/auth/sessions/:id` | session | Sign out one device |
+
+### campaigns
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| POST | `/api/campaigns/:id/send` | growth.write + flag `marketing_automation` | Send a campaign to customers who consented |
+
+### conversations
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/conversations` | whatsapp.read | Inbox |
+| GET | `/api/conversations/:id` | whatsapp.read | Messages, customer and orders |
+| POST | `/api/conversations` | whatsapp.write | Open a conversation for a customer |
+| POST | `/api/conversations/:id/read` | whatsapp.read | Mark as read |
+| PATCH | `/api/conversations/:id` | whatsapp.write | Change status or assignee |
+| POST | `/api/conversations/:id/messages` | whatsapp.write | Send a message or approved template |
+| POST | `/api/conversations/:id/notes` | whatsapp.write | Internal note, never sent |
+| POST | `/api/conversations/:id/assist` | whatsapp.read | Booking details found so far and a suggested reply |
+
+### customers
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/customers` | customers.read | Customer directory |
+| GET | `/api/customers/segments` | customers.read | How many customers fall in each segment |
+| GET | `/api/customers/duplicates` | customers.merge | Possible duplicate customers for review |
+| POST | `/api/customers/merge` | customers.merge | Merge one customer into another |
+| POST | `/api/customers` | customers.write | Add a customer |
+| GET | `/api/customers/:id` | customers.read | Full customer profile |
+| PATCH | `/api/customers/:id` | customers.write | Edit a customer |
+| POST | `/api/customers/:id/notes` | customers.write | Add a note |
+| PUT | `/api/customers/:id/consent` | customers.write | Record a consent or opt-out decision |
+| GET | `/api/customers/:id/export` | data.export | Everything held about a customer, as JSON |
+| POST | `/api/customers/:id/erase` | data.erase | Erase personal data and keep anonymous financial records |
+
+### dev
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| POST | `/api/dev/whatsapp/inbound` | whatsapp.write | Simulate a customer message (development only) |
+
+### dispatch
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/dispatch` | dispatch.write | Unassigned orders with ranked suggestions and nearby groups |
+| POST | `/api/dispatch/assign` | dispatch.write | Apply chosen suggestions after dispatcher confirmation |
+| GET | `/api/dispatch/board` | orders.read | A day's work by team and person |
+
+### expenses
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/expenses` | finance.read | Expenses |
+| POST | `/api/expenses` | finance.write | Record an expense |
+| POST | `/api/expenses/:id/void` | finance.write | Void an expense entered by mistake |
+
+### files
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/files/:id` | session | Download a private file |
+
+### finance
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/finance/integrity` | finance.read | Cross-check stored totals against the ledger |
+
+### flags
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/flags` | settings.read | Feature flags |
+| PUT | `/api/flags/:key` | settings.write | Turn a feature on or off |
+
+### geo
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/geo/view` | session | Map viewport and zones |
+| GET | `/api/geo/search` | orders.read | Find a place |
+| POST | `/api/geo/parse-link` | orders.read | Read coordinates written in a map link. The link is never opened |
+| POST | `/api/geo/locate` | orders.read | Zone, coverage and nearest district of a point |
+| POST | `/api/geo/zones` | geo.write | Create a zone |
+| POST | `/api/geo/zones/merge` | geo.write | Merge zones into a new one |
+| POST | `/api/geo/zones/:id/split` | geo.write | Split a zone along a line |
+| PATCH | `/api/geo/zones/:id` | geo.write | Edit a zone or its boundary |
+| DELETE | `/api/geo/zones/:id` | geo.write | Delete an unused zone |
+| GET | `/api/geo/zones/:id/links` | geo.read | Districts, teams, people and services tied to a zone |
+| PUT | `/api/geo/zones/:id/links` | geo.write | Set what belongs to a zone |
+
+### imports
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/imports` | data.import | Import history |
+| GET | `/api/imports/template/:kind` | data.import | CSV template |
+| POST | `/api/imports/preview` | data.import | Validate a file without writing |
+| POST | `/api/imports` | data.import | Import a validated file |
+| POST | `/api/imports/:id/rollback` | data.import | Undo an import where it is safe |
+
+### integrations
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/integrations` | settings.read | Integration status |
+
+### invoices
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/invoices` | finance.read | Issued invoices and receipts |
+| POST | `/api/invoices` | finance.write | Issue an invoice or receipt PDF |
+| POST | `/api/invoices/:id/send` | whatsapp.write | Send an invoice PDF on WhatsApp |
+
+### ledger
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/ledger` | finance.read | Append-only ledger |
+
+### lookup
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/lookup/:name` | session | Choices for a reference field |
+
+### loyalty
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/loyalty` | growth.read + flag `loyalty` | Loyalty balances |
+| GET | `/api/loyalty/:customer` | growth.read + flag `loyalty` | One loyalty account and its history |
+| POST | `/api/loyalty/:customer/redeem` | growth.write + flag `loyalty` | Redeem a reward |
+| POST | `/api/loyalty/:customer/adjust` | growth.write + flag `loyalty` | Correct a balance with a reason |
+
+### messages
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| POST | `/api/messages/:id/retry` | whatsapp.write | Send a failed message again after a person checked it |
+
+### notifications
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/notifications` | session | Notifications visible to this user |
+| POST | `/api/notifications/read` | session | Mark one or all as read |
+| GET | `/api/notifications/prefs` | session | Muted categories |
+| PUT | `/api/notifications/prefs` | session | Mute or unmute a category |
+
+### orders
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/orders` | orders.read | Orders with filters, search, sorting and paging |
+| GET | `/api/orders/export.csv` | data.export | Filtered orders as CSV |
+| GET | `/api/orders/counts` | orders.read | Order count per status |
+| GET | `/api/orders/map` | orders.read | Every located order in range as map points |
+| GET | `/api/orders/calendar` | orders.read | Scheduled orders and closures between two days |
+| POST | `/api/orders/quote` | orders.read | Price a selection without saving |
+| POST | `/api/orders` | orders.write | Create an order draft |
+| GET | `/api/orders/:id` | orders.read | One order with items, history, notes and files |
+| PATCH | `/api/orders/:id` | orders.write | Edit details, services, discount or location |
+| POST | `/api/orders/:id/status` | orders.write | Move to another status |
+| POST | `/api/orders/:id/schedule` | orders.write | Set or change the appointment |
+| POST | `/api/orders/:id/assign` | dispatch.write | Assign to a person or team |
+| POST | `/api/orders/:id/notes` | orders.write | Add an internal note |
+| POST | `/api/orders/:id/credit` | orders.write + flag `subscriptions` | Use a subscription credit for this order |
+| POST | `/api/orders/:id/media` | orders.write | Upload a before or after photo (raw image body) |
+
+### outstanding
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/outstanding` | finance.read | Orders with money still due |
+
+### payments
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/payments` | finance.read | Payments received |
+| POST | `/api/payments` | finance.write | Record money received |
+| POST | `/api/payments/:id/refund` | finance.refund | Refund part or all of a payment |
+
+### reconciliation
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/reconciliation/:day` | finance.read | Expected takings for a day by method |
+| POST | `/api/reconciliation/:day` | finance.write | Close a day for one method |
+
+### records
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/records/vehicle_categories` | catalog.read | List vehicle_categories |
+| POST | `/api/records/vehicle_categories` | catalog.write | Create vehicle_categories |
+| PATCH | `/api/records/vehicle_categories/:id` | catalog.write | Edit vehicle_categories |
+| DELETE | `/api/records/vehicle_categories/:id` | catalog.write | Deactivate vehicle_categories |
+| GET | `/api/records/service_categories` | catalog.read | List service_categories |
+| POST | `/api/records/service_categories` | catalog.write | Create service_categories |
+| PATCH | `/api/records/service_categories/:id` | catalog.write | Edit service_categories |
+| DELETE | `/api/records/service_categories/:id` | catalog.write | Deactivate service_categories |
+| GET | `/api/records/services` | catalog.read | List services |
+| POST | `/api/records/services` | catalog.write | Create services |
+| PATCH | `/api/records/services/:id` | catalog.write | Edit services |
+| DELETE | `/api/records/services/:id` | catalog.write | Deactivate services |
+| GET | `/api/records/package_items` | catalog.read | List package_items |
+| POST | `/api/records/package_items` | catalog.write | Create package_items |
+| PATCH | `/api/records/package_items/:id` | catalog.write | Edit package_items |
+| DELETE | `/api/records/package_items/:id` | catalog.write | Delete package_items |
+| GET | `/api/records/service_prices` | catalog.read | List service_prices |
+| POST | `/api/records/service_prices` | catalog.write | Create service_prices |
+| PATCH | `/api/records/service_prices/:id` | catalog.write | Edit service_prices |
+| DELETE | `/api/records/service_prices/:id` | catalog.write | Delete service_prices |
+| GET | `/api/records/promotions` | growth.read | List promotions |
+| POST | `/api/records/promotions` | growth.write | Create promotions |
+| PATCH | `/api/records/promotions/:id` | growth.write | Edit promotions |
+| DELETE | `/api/records/promotions/:id` | growth.write | Deactivate promotions |
+| GET | `/api/records/vehicles` | customers.read | List vehicles |
+| POST | `/api/records/vehicles` | customers.write | Create vehicles |
+| PATCH | `/api/records/vehicles/:id` | customers.write | Edit vehicles |
+| DELETE | `/api/records/vehicles/:id` | customers.write | Deactivate vehicles |
+| GET | `/api/records/customer_locations` | customers.read | List customer_locations |
+| POST | `/api/records/customer_locations` | customers.write | Create customer_locations |
+| PATCH | `/api/records/customer_locations/:id` | customers.write | Edit customer_locations |
+| DELETE | `/api/records/customer_locations/:id` | customers.write | Delete customer_locations |
+| GET | `/api/records/employees` | workforce.read | List employees |
+| POST | `/api/records/employees` | workforce.write | Create employees |
+| PATCH | `/api/records/employees/:id` | workforce.write | Edit employees |
+| GET | `/api/records/teams` | workforce.read | List teams |
+| POST | `/api/records/teams` | workforce.write | Create teams |
+| PATCH | `/api/records/teams/:id` | workforce.write | Edit teams |
+| DELETE | `/api/records/teams/:id` | workforce.write | Deactivate teams |
+| GET | `/api/records/team_members` | workforce.read | List team_members |
+| POST | `/api/records/team_members` | workforce.write | Create team_members |
+| PATCH | `/api/records/team_members/:id` | workforce.write | Edit team_members |
+| DELETE | `/api/records/team_members/:id` | workforce.write | Delete team_members |
+| GET | `/api/records/employee_schedules` | workforce.read | List employee_schedules |
+| POST | `/api/records/employee_schedules` | workforce.write | Create employee_schedules |
+| PATCH | `/api/records/employee_schedules/:id` | workforce.write | Edit employee_schedules |
+| DELETE | `/api/records/employee_schedules/:id` | workforce.write | Delete employee_schedules |
+| GET | `/api/records/employee_availability` | workforce.read | List employee_availability |
+| POST | `/api/records/employee_availability` | workforce.write | Create employee_availability |
+| PATCH | `/api/records/employee_availability/:id` | workforce.write | Edit employee_availability |
+| DELETE | `/api/records/employee_availability/:id` | workforce.write | Delete employee_availability |
+| GET | `/api/records/districts` | geo.read | List districts |
+| POST | `/api/records/districts` | geo.write | Create districts |
+| PATCH | `/api/records/districts/:id` | geo.write | Edit districts |
+| DELETE | `/api/records/districts/:id` | geo.write | Deactivate districts |
+| GET | `/api/records/operating_regions` | geo.read | List operating_regions |
+| POST | `/api/records/operating_regions` | geo.write | Create operating_regions |
+| PATCH | `/api/records/operating_regions/:id` | geo.write | Edit operating_regions |
+| GET | `/api/records/closures` | orders.read | List closures |
+| POST | `/api/records/closures` | settings.write | Create closures |
+| PATCH | `/api/records/closures/:id` | settings.write | Edit closures |
+| DELETE | `/api/records/closures/:id` | settings.write | Delete closures |
+| GET | `/api/records/recurring_bookings` | orders.read + flag `recurring_bookings` | List recurring_bookings |
+| POST | `/api/records/recurring_bookings` | orders.write + flag `recurring_bookings` | Create recurring_bookings |
+| PATCH | `/api/records/recurring_bookings/:id` | orders.write + flag `recurring_bookings` | Edit recurring_bookings |
+| DELETE | `/api/records/recurring_bookings/:id` | orders.write + flag `recurring_bookings` | Deactivate recurring_bookings |
+| GET | `/api/records/incidents` | orders.read | List incidents |
+| POST | `/api/records/incidents` | orders.write | Create incidents |
+| PATCH | `/api/records/incidents/:id` | orders.write | Edit incidents |
+| GET | `/api/records/quick_replies` | whatsapp.read | List quick_replies |
+| POST | `/api/records/quick_replies` | whatsapp.write | Create quick_replies |
+| PATCH | `/api/records/quick_replies/:id` | whatsapp.write | Edit quick_replies |
+| DELETE | `/api/records/quick_replies/:id` | whatsapp.write | Deactivate quick_replies |
+| GET | `/api/records/message_templates` | whatsapp.read | List message_templates |
+| POST | `/api/records/message_templates` | settings.write | Create message_templates |
+| PATCH | `/api/records/message_templates/:id` | settings.write | Edit message_templates |
+| DELETE | `/api/records/message_templates/:id` | settings.write | Deactivate message_templates |
+| GET | `/api/records/expense_categories` | finance.read | List expense_categories |
+| POST | `/api/records/expense_categories` | finance.write | Create expense_categories |
+| PATCH | `/api/records/expense_categories/:id` | finance.write | Edit expense_categories |
+| DELETE | `/api/records/expense_categories/:id` | finance.write | Deactivate expense_categories |
+| GET | `/api/records/suppliers` | inventory.read + flag `inventory` | List suppliers |
+| POST | `/api/records/suppliers` | inventory.write + flag `inventory` | Create suppliers |
+| PATCH | `/api/records/suppliers/:id` | inventory.write + flag `inventory` | Edit suppliers |
+| DELETE | `/api/records/suppliers/:id` | inventory.write + flag `inventory` | Deactivate suppliers |
+| GET | `/api/records/inventory_items` | inventory.read + flag `inventory` | List inventory_items |
+| POST | `/api/records/inventory_items` | inventory.write + flag `inventory` | Create inventory_items |
+| PATCH | `/api/records/inventory_items/:id` | inventory.write + flag `inventory` | Edit inventory_items |
+| DELETE | `/api/records/inventory_items/:id` | inventory.write + flag `inventory` | Deactivate inventory_items |
+| GET | `/api/records/equipment` | inventory.read + flag `inventory` | List equipment |
+| POST | `/api/records/equipment` | inventory.write + flag `inventory` | Create equipment |
+| PATCH | `/api/records/equipment/:id` | inventory.write + flag `inventory` | Edit equipment |
+| GET | `/api/records/maintenance_records` | inventory.read + flag `inventory` | List maintenance_records |
+| POST | `/api/records/maintenance_records` | inventory.write + flag `inventory` | Create maintenance_records |
+| PATCH | `/api/records/maintenance_records/:id` | inventory.write + flag `inventory` | Edit maintenance_records |
+| GET | `/api/records/subscription_plans` | growth.read + flag `subscriptions` | List subscription_plans |
+| POST | `/api/records/subscription_plans` | growth.write + flag `subscriptions` | Create subscription_plans |
+| PATCH | `/api/records/subscription_plans/:id` | growth.write + flag `subscriptions` | Edit subscription_plans |
+| DELETE | `/api/records/subscription_plans/:id` | growth.write + flag `subscriptions` | Deactivate subscription_plans |
+| GET | `/api/records/rewards` | growth.read + flag `loyalty` | List rewards |
+| POST | `/api/records/rewards` | growth.write + flag `loyalty` | Create rewards |
+| PATCH | `/api/records/rewards/:id` | growth.write + flag `loyalty` | Edit rewards |
+| DELETE | `/api/records/rewards/:id` | growth.write + flag `loyalty` | Deactivate rewards |
+| GET | `/api/records/campaigns` | growth.read | List campaigns |
+| POST | `/api/records/campaigns` | growth.write | Create campaigns |
+| PATCH | `/api/records/campaigns/:id` | growth.write | Edit campaigns |
+| GET | `/api/records/report_definitions` | reports.read + flag `scheduled_reports` | List report_definitions |
+| POST | `/api/records/report_definitions` | reports.write + flag `scheduled_reports` | Create report_definitions |
+| PATCH | `/api/records/report_definitions/:id` | reports.write + flag `scheduled_reports` | Edit report_definitions |
+| DELETE | `/api/records/report_definitions/:id` | reports.write + flag `scheduled_reports` | Delete report_definitions |
+
+### referrals
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/referrals` | growth.read + flag `referrals` | Referrals |
+| POST | `/api/referrals` | growth.write + flag `referrals` | Record that a customer was referred |
+
+### refunds
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/refunds` | finance.read | Refunds |
+
+### reports
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/reports` | reports.read | Generated reports |
+| POST | `/api/reports` | reports.write | Generate a report now |
+| GET | `/api/reports/:id` | reports.read | One report |
+| GET | `/api/reports/:id/csv` | reports.read | Report as CSV |
+
+### roles
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/roles` | users.manage | Roles and their permissions |
+| POST | `/api/roles` | users.manage | Create a custom role |
+| PUT | `/api/roles/:id` | users.manage | Change a role's permissions |
+
+### routes
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/routes/compare` | dispatch.write | Compare stop orders for a day or a chosen list |
+| GET | `/api/routes` | orders.read | Saved route plans for a day |
+| POST | `/api/routes` | dispatch.write | Save a route plan |
+| DELETE | `/api/routes/:id` | dispatch.write | Delete a route plan |
+
+### search
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/search` | session | Search orders, customers and invoices |
+
+### security
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/security/overview` | audit.read | Sign-ins, failures and active sessions |
+| POST | `/api/security/sign-out/:user` | users.manage | End every session of a user |
+
+### settings
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/settings` | settings.read | Business settings and which ones the owner confirmed |
+| PUT | `/api/settings` | settings.write | Save settings |
+
+### stock
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/stock/movements` | inventory.read + flag `inventory` | Stock history |
+| POST | `/api/stock/movements` | inventory.write + flag `inventory` | Use, allocate, return, write off or correct stock |
+| POST | `/api/stock/purchases` | inventory.write + flag `inventory` | Receive goods and optionally book the expense |
+| GET | `/api/stock/alerts` | inventory.read + flag `inventory` | Low stock, due maintenance and team stock |
+
+### subscriptions
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/subscriptions` | growth.read + flag `subscriptions` | Subscriptions |
+| GET | `/api/subscriptions/:id` | growth.read + flag `subscriptions` | One subscription with its credit history |
+| POST | `/api/subscriptions` | growth.write + flag `subscriptions` | Sell a plan |
+| POST | `/api/subscriptions/:id/renew` | growth.write + flag `subscriptions` | Renew for another term |
+| POST | `/api/subscriptions/:id/cancel` | growth.write + flag `subscriptions` | Cancel |
+
+### system
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/system/health` | system.read | System health |
+| POST | `/api/system/retry` | system.read | Retry a failed background item |
+| POST | `/api/system/backup` | settings.write | Start a backup now |
+| GET | `/api/system/backups` | system.read | Backups on file |
+
+### team
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/team/day` | team.portal | My work for a day |
+| GET | `/api/team/upcoming` | team.portal | My next two weeks and recent completed work |
+| GET | `/api/team/orders/:id` | team.portal | One of my orders |
+| POST | `/api/team/orders/:id/accept` | team.portal | Accept an assignment |
+| POST | `/api/team/orders/:id/advance` | team.portal | Move my order one step forward. Repeating a step is safe |
+| POST | `/api/team/orders/:id/media` | team.portal | Upload a photo for my order |
+| POST | `/api/team/orders/:id/notes` | team.portal | Add a note |
+| POST | `/api/team/orders/:id/incident` | team.portal | Report a problem |
+| POST | `/api/team/orders/:id/payment` | team.portal | Record money collected on site, up to the amount due |
+| POST | `/api/team/attendance` | team.portal | Check in or out |
+
+### users
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/users` | users.manage | Users |
+| POST | `/api/users` | users.manage | Add a user. The temporary password is shown once |
+| PATCH | `/api/users/:id` | users.manage | Change roles, employee link or access |
+| POST | `/api/users/:id/reset` | users.manage | Issue a new temporary password |
+
+### whatsapp
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/whatsapp/agents` | whatsapp.read | People who can take conversations |
+
+## Default roles
+
+| Permission | owner | administrator | operations_manager | dispatcher | customer_support | finance_manager | employee | analyst |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| dashboard.read | ● | ● | ● | ● |  | ● |  | ● |
+| orders.read | ● | ● | ● | ● | ● | ● |  |  |
+| orders.write | ● | ● | ● | ● | ● |  |  |  |
+| orders.override | ● | ● | ● |  |  |  |  |  |
+| dispatch.write | ● | ● | ● | ● |  |  |  |  |
+| customers.read | ● | ● | ● | ● | ● | ● |  |  |
+| customers.write | ● | ● | ● |  | ● |  |  |  |
+| customers.merge | ● | ● | ● |  |  |  |  |  |
+| data.export | ● | ● |  |  |  |  |  |  |
+| data.erase | ● |  |  |  |  |  |  |  |
+| data.import | ● | ● |  |  |  |  |  |  |
+| whatsapp.read | ● | ● | ● | ● | ● |  |  |  |
+| whatsapp.write | ● | ● | ● | ● | ● |  |  |  |
+| geo.read | ● | ● | ● | ● |  | ● |  | ● |
+| geo.write | ● | ● | ● |  |  |  |  |  |
+| workforce.read | ● | ● | ● | ● |  | ● |  |  |
+| workforce.write | ● | ● | ● |  |  |  |  |  |
+| finance.read | ● | ● |  |  |  | ● |  |  |
+| finance.write | ● | ● |  |  |  | ● |  |  |
+| finance.refund | ● | ● |  |  |  | ● |  |  |
+| catalog.read | ● | ● | ● | ● | ● | ● |  |  |
+| catalog.write | ● | ● |  |  |  |  |  |  |
+| analytics.read | ● | ● | ● |  |  | ● |  | ● |
+| inventory.read | ● | ● | ● |  |  | ● |  |  |
+| inventory.write | ● | ● | ● |  |  |  |  |  |
+| growth.read | ● | ● | ● |  |  |  |  |  |
+| growth.write | ● | ● |  |  |  |  |  |  |
+| ai.use | ● | ● | ● |  |  |  |  |  |
+| reports.read | ● | ● | ● |  |  | ● |  | ● |
+| reports.write | ● | ● |  |  |  | ● |  |  |
+| settings.read | ● | ● |  |  |  |  |  |  |
+| settings.write | ● | ● |  |  |  |  |  |  |
+| users.manage | ● | ● |  |  |  |  |  |  |
+| audit.read | ● | ● |  |  |  |  |  |  |
+| system.read | ● | ● |  |  |  |  |  |  |
+| team.portal | ● | ● |  |  |  |  | ● |  |

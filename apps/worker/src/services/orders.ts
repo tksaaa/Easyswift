@@ -231,7 +231,8 @@ export const ORDER_COLS = `o.id,o.ref,o.status,o.payment_status,o.customer_id,c.
 export const ORDER_FROM = "FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN zones z ON z.id=o.zone_id LEFT JOIN districts d ON d.id=o.district_id LEFT JOIN employees e ON e.id=o.employee_id LEFT JOIN teams t ON t.id=o.team_id LEFT JOIN vehicles v ON v.id=o.vehicle_id";
 export async function listOrders(c: Ctx, f: OrderFilter & { limit: number; offset: number; sort?: string; dir?: string }) {
   const { where, args } = orderWhere(f), sorts: Record<string, string> = { ref: "o.ref", created_at: "o.created_at", scheduled_start: "o.scheduled_start", total_minor: "o.total_minor", customer_name: "c.name", status: "o.status" };
-  const order = `${sorts[f.sort ?? ""] ?? "COALESCE(o.scheduled_start,o.created_at)"} ${f.dir === "asc" ? "ASC" : "DESC"}, o.id`;
+  // A text search reads every order anyway; "+" keeps it from doing so through the date index, which is slower.
+  const order = `${sorts[f.sort ?? ""] ?? `${f.q ? "+" : ""}COALESCE(o.scheduled_start,o.created_at)`} ${f.dir === "asc" ? "ASC" : "DESC"}, o.id`;
   const [rows, n] = await Promise.all([all(c.env, `SELECT ${ORDER_COLS} ${ORDER_FROM} WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`, ...args, f.limit, f.offset), one<{ n: number }>(c.env, `SELECT COUNT(*) n FROM orders o JOIN customers c ON c.id=o.customer_id WHERE ${where}`, ...args)]);
   return { rows, total: n?.n ?? 0 };
 }
