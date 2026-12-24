@@ -71,3 +71,22 @@ test("the wash film loops automatically without a toolbar and respects motion pr
   await expect(film).toHaveJSProperty("paused", false);
   await ctx.close();
 });
+
+test("a fresh visit, reload and history return start at the top while section links still work", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?preview=1#wash");
+  const atTop = async () => {
+    await expect.poll(() => page.evaluate(() => [location.hash, scrollY])).toEqual(["", 0]);
+    expect(new URL(page.url()).searchParams.get("preview")).toBe("1");
+  };
+  await atTop();
+  await page.locator(".slider .watch").click();
+  await expect(page.locator("#wash video")).toBeInViewport();
+  await page.reload();
+  await atTop();
+  await page.locator(".actions .ghost").click();
+  await expect(page.locator("#services")).toBeInViewport();
+  await page.goto("/en?preview=1");
+  await page.goBack();
+  await atTop();
+});

@@ -1,3 +1,17 @@
+// A new storefront visit always starts at the masthead. Keep in-page links
+// working once the document has opened, including keyboard skip links.
+(function () {
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  function startAtTop() {
+    if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }
+  startAtTop();
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) startAtTop();
+  });
+})();
+
 // Applies the visitor's colour theme before the page is drawn. Stores the choice on this device only.
 (function () {
   var root = document.documentElement, names = ["light", "sand", "pearl", "dark"];

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { CalendarDays, ClipboardCheck, Clock3, Tags, UserRoundCog } from "lucide-react";
+import { Link, useNavigate } from "react-router";
 import { NOTIFICATION_CATEGORIES } from "@easyswift/shared/notifications";
 import { useAction, useApi, api, type Row } from "../lib/api";
 import { today, useParams2 } from "../lib/hooks";
 import { useI18n, type I18n, type Key } from "../lib/i18n";
-import { useCan } from "../lib/session";
+import { useCan, useSession } from "../lib/session";
 import { Board, DayNav } from "../components/board";
 import { Bars, Figures, HourGrid, Trend, type Fig } from "../components/charts";
 import { isLate, OrderLine } from "../components/order-bits";
@@ -24,11 +25,37 @@ export function BucketPick({ v, set }: { v: Bucket; set: (b: Bucket) => void }) 
 export const useTrends = (r: RangeState, bucket: Bucket) => useApi<{ rows: Row[] }>("/analytics/trends", { ...r.q, bucket });
 export const axisDay = (i: I18n, b: Bucket) => (r: Row) => (b === "month" ? i.date(r.day, "month") : i.date(r.day));
 
+function OwnerDesk({ empty }: { empty: boolean }) {
+  const i = useI18n(), can = useCan(), { user } = useSession();
+  if (!user.roles.includes("owner")) return null;
+  return <>
+    <section className="owner-desk" aria-label={i.t("office.quick")}>
+      <div className="relative">
+        <p className="text-sm font-semibold">{i.date(today(), "long")}</p>
+        <h2>{i.t("office.hello", { name: user.name })}</h2>
+        <div className="flex flex-wrap gap-2">
+          {can("orders.read") && <Link to="/orders/calendar"><CalendarDays size={17} />{i.t("office.schedule")}</Link>}
+          <Link to="/daily"><ClipboardCheck size={17} />{i.t("nav.daily")}</Link>
+        </div>
+      </div>
+    </section>
+    {empty && <section className="panel owner-start">
+      <h2>{i.t("office.setup")}</h2>
+      <p className="mt-1 text-sm text-mute">{i.t("office.empty")}</p>
+      <div>
+        {can("catalog.read") && <Link to="/admin/services"><Tags />{i.t("office.prices")}</Link>}
+        {can("settings.read") && <Link to="/admin/settings"><Clock3 />{i.t("office.hours")}</Link>}
+        {can("users.manage") && <Link to="/admin/users"><UserRoundCog />{i.t("office.people")}</Link>}
+      </div>
+    </section>}
+  </>;
+}
+
 export function Dashboard() {
-  const i = useI18n(), can = useCan(), go = useNavigate(), r = useRange("last30"), [b, setB] = useState<Bucket>("day"), o = useApi<{ current: Row; previous: Row; range: Row; previous_range: Row }>("/analytics/overview", r.q, { refetchInterval: 60_000 }), tr = useTrends(r, b), br = useApi<Row>("/analytics/breakdowns", r.q), pk = useApi<{ rows: { weekday: number; hour: number; orders: number }[] }>("/analytics/peak", r.q), money = can("finance.read"), geo = can("geo.read");
+  const i = useI18n(), can = useCan(), owner = useSession().user.roles.includes("owner"), r = useRange("last30"), [b, setB] = useState<Bucket>("day"), o = useApi<{ current: Row; previous: Row; range: Row; previous_range: Row }>("/analytics/overview", r.q, { refetchInterval: 60_000 }), tr = useTrends(r, b), br = useApi<Row>("/analytics/breakdowns", r.q), pk = useApi<{ rows: { weekday: number; hour: number; orders: number }[] }>("/analytics/peak", r.q), money = can("finance.read"), geo = can("geo.read");
   const zones = useApi<{ rows: Row[] }>(geo ? "/analytics/areas" : null, { ...r.q, by: "zone" }), dist = useApi<{ rows: Row[] }>(geo ? "/analytics/areas" : null, { ...r.q, by: "district" }), wf = useApi<Row>(can("workforce.read") ? "/analytics/workforce" : null, r.q), note = usePeriodNote(o.data), nm = (x: Row) => i.pick(x, "name");
-  return <Page title={i.t("nav.dashboard")} crumbs={[[i.t("nav.overview")]]} intro={note} actions={<RangePicker r={r} />}><Load q={o}>{(d) => <div className="grid gap-5"><Figures big items={figs(i, d, money ? ["revenue_minor", "net_profit_minor", "cars_washed", "completed"] : ["orders", "completed", "cars_washed", "on_time_rate"])} />
-    {d.current.orders === 0 && d.current.completed === 0 && <Panel><Empty title={i.t("dash.empty")}>{can("orders.write") && <Btn kind="primary" onClick={() => go("/orders")}>{i.t("nav.orders")}</Btn>}</Empty></Panel>}
+  return <Page title={i.t("nav.dashboard")} crumbs={[[i.t("nav.overview")]]} intro={note} actions={<RangePicker r={r} />}><Load q={o}>{(d) => <div className="grid gap-5"><OwnerDesk empty={d.current.orders === 0 && d.current.completed === 0} /><Figures big className="desk-figures" items={figs(i, d, money ? ["revenue_minor", "net_profit_minor", "cars_washed", "completed"] : ["orders", "completed", "cars_washed", "on_time_rate"])} />
+    {!owner && d.current.orders === 0 && d.current.completed === 0 && <Panel><Empty title={i.t("dash.empty")}>{can("orders.write") && <Link className="lnk" to="/orders">{i.t("nav.orders")}</Link>}</Empty></Panel>}
     <DispatchSummary current={d.current} />
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg">{i.t("nav.intelligence")}</h2><BucketPick v={b} set={setB} /></div>
     <div className="grid gap-5 xl:grid-cols-2">{money && <Load q={tr}>{(t) => <Trend title={i.t("dash.money")} rows={t.rows} x={axisDay(i, b)} axis={(n) => i.compact(n / 100)} series={[{ key: "revenue_minor", label: i.t("k.revenue_minor"), kind: "bar", fmt: i.money }, { key: "expenses_minor", label: i.t("k.expenses_minor"), kind: "bar", fmt: i.money }, { key: "profit_minor", label: i.t("k.profit_minor"), fmt: i.money, color: 4 }]} />}</Load>}<Load q={tr}>{(t) => <Trend title={i.t("dash.orders")} rows={t.rows} x={axisDay(i, b)} series={[{ key: "orders", label: i.t("k.orders") }, { key: "completed", label: i.t("k.completed"), color: 4 }, { key: "cancelled", label: i.t("k.cancelled"), color: 6 }]} />}</Load></div>
