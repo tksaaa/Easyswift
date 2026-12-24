@@ -47,3 +47,12 @@ test("the public site stays closed until published and shows nothing private", a
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /\n"); expect((await request.get("/api/orders")).status()).toBe(401);
   const ctx = await browser.newContext(), page = await ctx.newPage(); for (const p of ["/?preview=1", "/en/services?preview=1", "/coverage?preview=1"]) { await page.goto(p); await expect(page.locator("h1")).toBeVisible(); await accessible(page); expect(await page.content()).not.toMatch(/T 100\d\d|\b(24|55)\.\d{3,}|97150(?!0000000)\d{7}/); } await ctx.close();
 });
+test("sign-in survives one dropped connection, and an ended Access session reloads the page", async ({ page }) => {
+  let posts = 0, loads = 0; page.on("load", () => loads++);
+  await page.route("**/api/auth/login", (r) => (++posts === 1 ? r.abort("connectionreset") : r.fulfill({ status: 401, json: { error: "invalid_credentials" } })));
+  const attempt = async () => { await page.locator("input[type=email]").fill("owner@example.test"); await page.locator("input[type=password]").fill("wrong-password-1"); await page.locator("button[type=submit]").click(); };
+  await page.goto("/app"); await attempt();
+  await expect(page.getByRole("alert")).toHaveText(t("e.invalid_credentials")); expect(posts).toBe(2); expect(loads).toBe(1);
+  await page.unroute("**/api/auth/login"); await page.route("**/api/auth/login", (r) => r.fulfill({ status: 302, headers: { location: "https://access.example.test/login" } }));
+  await attempt(); await expect.poll(() => loads).toBe(2);
+});
