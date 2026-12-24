@@ -4,7 +4,9 @@ import { union } from "@turf/union";
 import { feature, featureCollection } from "@turf/helpers";
 import { approxTravel, areaKm2, bbox, geometryError, nearestDistrict, resolveZone, validCoords, type Geometry, type LatLng, type ZoneLike } from "@easyswift/shared/geo";
 import { all, audit, bad, batch, conflict, insert, notFound, one, st, uid, update, type Ctx, type Row } from "../lib";
+import { dayOf } from "@easyswift/shared/time";
 import { routing } from "../adapters/maps";
+import { ruleFields } from "./visits";
 
 export const H3_RES = 8; // about 0.7 km² per cell
 export interface Located { lat: number | null; lng: number | null; h3: string | null; zone_id: string | null; coverage: "unknown" | "inside" | "outside"; district_id: string | null; district_estimated: number }
@@ -39,15 +41,22 @@ export async function saveZone(c: Ctx, id: string | null, i: ZoneInput) {
   if ((i.active ?? current?.active) && !finalGeometry) throw bad("zone_needs_geometry");
   const zid = id ?? uid("zone"), row: Row = { ...rest, ...s, updated_at: c.now, ...(geometry !== undefined ? { synthetic: 0 } : {}) };
   await batch(c.env, [id ? update(c.env, "zones", id, row) : insert(c.env, "zones", { id: zid, region_id: "reg_corridor", ...row }), audit(c, id ? "zone.update" : "zone.create", "zone", zid, { ...rest, geometry_changed: geometry !== undefined })]);
+  if (id && (geometry !== undefined || i.approved !== undefined)) await reclassify(c, id);
   return zid;
+}
+/** A new boundary decides open, unreviewed bookings again. Confirmed visits keep what they were confirmed under. */
+async function reclassify(c: Ctx, zoneId: string) {
+  if (!(await one(c.env, "SELECT 1 x FROM geo_rules WHERE zone_id=? AND active=1", zoneId))) return;
+  for (const o of await all(c.env, "SELECT id,lat,lng,scheduled_start,created_at FROM orders WHERE status IN ('draft','pending_confirmation') AND area_reviewed=0 AND lat IS NOT NULL ORDER BY created_at DESC LIMIT 200")) { const l = await locate(c, { lat: o.lat, lng: o.lng }), { fields } = await ruleFields(c, dayOf(o.scheduled_start ?? c.now), l); await update(c.env, "orders", o.id, { ...fields, zone_id: l.zone_id, coverage: l.coverage }).run(); }
 }
 export async function deleteZone(c: Ctx, id: string) {
   await zone(c, id);
-  const used = await one(c.env, "SELECT (SELECT COUNT(*) FROM orders WHERE zone_id=?1) + (SELECT COUNT(*) FROM employees WHERE zone_id=?1) + (SELECT COUNT(*) FROM teams WHERE zone_id=?1) + (SELECT COUNT(*) FROM expenses WHERE zone_id=?1) n", id);
+  const used = await one(c.env, "SELECT (SELECT COUNT(*) FROM orders WHERE zone_id=?1) + (SELECT COUNT(*) FROM employees WHERE zone_id=?1) + (SELECT COUNT(*) FROM teams WHERE zone_id=?1) + (SELECT COUNT(*) FROM expenses WHERE zone_id=?1) + (SELECT COUNT(*) FROM geo_rules WHERE zone_id=?1) n", id);
   if (used!.n > 0) throw conflict("zone_in_use", { count: used!.n });
   await batch(c.env, [...retire(c, [id], null), audit(c, "zone.delete", "zone", id)]);
 }
 /** Retired zones keep their rows, so past orders still report under the zone they belonged to. */
+const anchorFree = async (c: Ctx, ids: string[]) => { for (const i of ids) if (await one(c.env, "SELECT 1 x FROM geo_rules WHERE zone_id=?", i)) throw conflict("zone_anchors_rule"); };
 const retire = (c: Ctx, ids: string[], to: string | null) => ids.flatMap((i) => [
   st(c.env, "UPDATE zones SET deleted_at=?, active=0, code=code||'~'||id WHERE id=?", c.now, i),
   ...["districts", "employees", "teams"].map((t) => st(c.env, `UPDATE ${t} SET zone_id=? WHERE zone_id=?`, to, i)),
@@ -56,6 +65,7 @@ export async function mergeZones(c: Ctx, ids: string[], name: { code: string; na
   if (new Set(ids).size < 2) throw bad("merge_needs_two");
   const zs = await Promise.all([...new Set(ids)].map((i) => zone(c, i)));
   if (zs.some((z) => !z.geometry)) throw bad("zone_needs_geometry");
+  await anchorFree(c, ids);
   const g = union(featureCollection(zs.map((z) => feature(JSON.parse(z.geometry) as Geometry))))?.geometry as Geometry;
   const nid = uid("zone"), z0 = zs[0]!;
   await batch(c.env, [insert(c.env, "zones", { id: nid, region_id: z0.region_id, ...name, color: z0.color, priority: z0.priority, active: z0.active, travel_fee_minor: Math.max(...zs.map((z) => z.travel_fee_minor)), min_order_minor: z0.min_order_minor, open_time: z0.open_time, close_time: z0.close_time, synthetic: z0.synthetic, ...shape(g) }), ...retire(c, zs.map((z) => z.id), nid), audit(c, "zone.merge", "zone", nid, { from: ids })]);
@@ -63,7 +73,7 @@ export async function mergeZones(c: Ctx, ids: string[], name: { code: string; na
 }
 /** Cuts a zone along the infinite line through a and b by intersecting it with the half-plane on each side. */
 export async function splitZone(c: Ctx, id: string, a: LatLng, b: LatLng) {
-  const z = await zone(c, id); if (!z.geometry) throw bad("zone_needs_geometry");
+  const z = await zone(c, id); await anchorFree(c, [id]); if (!z.geometry) throw bad("zone_needs_geometry");
   const dx = b.lng - a.lng, dy = b.lat - a.lat, len = Math.hypot(dx, dy);
   if (len < 1e-6) throw bad("split_line_invalid");
   const g = JSON.parse(z.geometry) as Geometry, k = 20 / len, far = 20;

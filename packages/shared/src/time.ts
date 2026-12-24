@@ -8,6 +8,8 @@ export const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isN
 export const dayStart = (d: string) => { if (!isDay(d)) throw new RangeError("invalid day " + d); return Date.parse(d + "T00:00:00Z") - TZ_OFFSET; };
 export const at = (d: string, hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return dayStart(d) + ((h ?? 0) * 60 + (m ?? 0)) * 60_000; };
 export const addDays = (d: string, n: number) => dayOf(dayStart(d) + n * DAY);
+/** Minutes after the start of the Dubai day. As a closing time "00:00" means midnight at the end of the day. */
+export const minutesOf = (hhmm: string, closing = false) => { const [h, m] = hhmm.split(":").map(Number), v = (h ?? 0) * 60 + (m ?? 0); return closing && v === 0 ? 1440 : v; };
 /** 0 = Sunday */
 export const weekday = (d: string) => new Date(d + "T00:00:00Z").getUTCDay();
 export const daysBetween = (a: string, b: string) => Math.round((dayStart(b) - dayStart(a)) / DAY);

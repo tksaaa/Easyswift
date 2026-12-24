@@ -1,7 +1,7 @@
 import { cellToBoundary } from "h3-js";
 import { fuelCostMinor } from "@easyswift/shared/geo";
 import { fillDays, forecastDaily, segmentsOf, type CustomerFacts, type Segment } from "@easyswift/shared/insight";
-import { addDays, DAY, dayOf, dayStart, rangeMs, weekday, type Range } from "@easyswift/shared/time";
+import { addDays, DAY, dayOf, dayStart, minutesOf, rangeMs, weekday, type Range } from "@easyswift/shared/time";
 import { all, can, one, type Ctx, type Row } from "../lib";
 import { getSettings } from "./settings";
 
@@ -42,10 +42,9 @@ async function responseTime(c: Ctx, a: number, b: number): Promise<number | null
   const r = await one(c.env, `WITH m AS (SELECT conversation_id,direction,created_at,LAG(direction) OVER w prev FROM messages WHERE direction IN ('in','out') AND created_at>=?1-86400000 AND created_at<?2 WINDOW w AS (PARTITION BY conversation_id ORDER BY created_at,rowid)) SELECT AVG(reply-created_at) v FROM (SELECT m.created_at,(SELECT MIN(x.created_at) FROM messages x WHERE x.conversation_id=m.conversation_id AND x.direction='out' AND x.created_at>=m.created_at) reply FROM m WHERE m.direction='in' AND (m.prev IS NULL OR m.prev='out') AND m.created_at>=?1) WHERE reply IS NOT NULL`, a, b);
   return r?.v == null ? null : r.v / 60_000;
 }
-const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 async function shiftMinutes(c: Ctx, r: Range) {
   const m = new Map<string, number>(), days = Array.from({ length: Math.round((dayStart(r.to) - dayStart(r.from)) / DAY) + 1 }, (_, i) => weekday(addDays(r.from, i)));
-  for (const s of await all(c.env, "SELECT * FROM employee_schedules")) m.set(s.employee_id, (m.get(s.employee_id) ?? 0) + days.filter((d) => d === s.weekday).length * Math.max(0, mins(s.end_time) - mins(s.start_time)));
+  for (const s of await all(c.env, "SELECT * FROM employee_schedules")) m.set(s.employee_id, (m.get(s.employee_id) ?? 0) + days.filter((d) => d === s.weekday).length * Math.max(0, minutesOf(s.end_time, true) - minutesOf(s.start_time)));
   return m;
 }
 async function workforceTotals(c: Ctx, r: Range) {
@@ -67,7 +66,7 @@ export async function workforce(c: Ctx, r: Range) {
 }
 export async function capacityToday(c: Ctx) {
   const a = dayStart(dayOf(c.now));
-  return (await all(c.env, "SELECT t.id,t.name,t.daily_capacity,(SELECT COUNT(*) FROM orders o WHERE o.team_id=t.id AND o.status<>'cancelled' AND o.scheduled_start>=?1 AND o.scheduled_start<?2) booked FROM teams t WHERE t.active=1 AND t.available=1", a, a + DAY)).map((t) => ({ ...t, free: Math.max(0, t.daily_capacity - t.booked) })) as Row[];
+  return (await all(c.env, "SELECT t.id,t.name,t.daily_capacity,(SELECT COALESCE(SUM(o.vehicle_count),0) FROM orders o WHERE o.team_id=t.id AND o.status<>'cancelled' AND o.scheduled_start>=?1 AND o.scheduled_start<?2) booked FROM teams t WHERE t.active=1 AND t.available=1", a, a + DAY)).map((t) => ({ ...t, free: Math.max(0, t.daily_capacity - t.booked) })) as Row[];
 }
 
 export async function trends(c: Ctx, r: Range, bucket: "day" | "week" | "month") {

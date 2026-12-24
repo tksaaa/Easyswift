@@ -1,4 +1,4 @@
-import { CITY_VIEW } from "@easyswift/shared/geo";
+import { CORRIDOR_VIEW } from "@easyswift/shared/geo";
 import type { C } from "../http";
 import { all, type Row } from "../lib";
 import { dayOf } from "@easyswift/shared/time";
@@ -24,7 +24,7 @@ const T = {
 
 /** Places set out by their true longitude and latitude, so the strip is a small map rather than a pattern. */
 function corridor(ds: Row[], l: L) {
-  const [w, s, e, n] = CITY_VIEW, x = (d: Row) => 30 + ((d.lng - w) / (e - w)) * 940, y = (d: Row) => 150 - ((d.lat - s) / (n - s)) * 120, pts = ds.filter((d) => d.lng >= w && d.lng <= e && d.lat >= s && d.lat <= n).sort((a, b) => a.lng - b.lng); if (pts.length < 2) return "";
+  const [w, s, e, n] = CORRIDOR_VIEW, x = (d: Row) => 30 + ((d.lng - w) / (e - w)) * 940, y = (d: Row) => 150 - ((d.lat - s) / (n - s)) * 120, pts = ds.filter((d) => d.lng >= w && d.lng <= e && d.lat >= s && d.lat <= n).sort((a, b) => a.lng - b.lng); if (pts.length < 2) return "";
   let lastX = -999; const label = pts.map((d) => { const ok = x(d) - lastX > 105 && x(d) < 940 && x(d) > 60; if (ok) lastX = x(d); return ok; });
   return `<svg class="corridor" viewBox="0 0 1000 190" role="img" aria-label="${esc(T.corridor[l === "ar" ? 1 : 0])}"><polyline points="${pts.map((d) => `${x(d).toFixed(1)},${y(d).toFixed(1)}`).join(" ")}"/>${pts.map((d, i) => `<circle cx="${x(d).toFixed(1)}" cy="${y(d).toFixed(1)}" r="${label[i] ? 5.5 : 3.5}"/>${label[i] ? `<text x="${x(d).toFixed(1)}" y="${(y(d) + 27).toFixed(1)}">${esc(l === "ar" ? d.name_ar : d.name_en)}</text>` : ""}`).join("")}</svg>`;
 }

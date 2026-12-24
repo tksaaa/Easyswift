@@ -5,9 +5,9 @@ let w: World;
 beforeAll(async () => { w = await world(); });
 
 describe("order lifecycle", () => {
-  it("prices by vehicle type, adds the zone travel fee and starts as a draft", async () => {
+  it("prices by vehicle type, never adds a travel fee by itself and starts as a draft", async () => {
     const o = ok(await w.owner.get(`/orders/${await order(w)}`));
-    expect(o).toMatchObject({ status: "draft", payment_status: "unpaid", subtotal_minor: 7000, travel_fee_minor: 1000, total_minor: 8000, coverage: "inside", zone_id: w.zone, location_status: "unverified" });
+    expect(o).toMatchObject({ status: "draft", payment_status: "unpaid", subtotal_minor: 7000, travel_fee_minor: 0, travel_fee_set: 0, total_minor: 7000, coverage: "inside", zone_id: w.zone, location_status: "unverified" });
     expect(o.ref).toMatch(/^ES-\d{6}$/); expect(o.items).toHaveLength(1); expect(o.services_en).toBe(o.items[0].name_en); expect(o.history).toHaveLength(1);
   });
   it("runs the whole lifecycle and keeps an append-only history", async () => {
@@ -46,7 +46,7 @@ describe("order lifecycle", () => {
   it("keeps the price an order was sold at when the catalogue changes", async () => {
     const id = await order(w); ok(await w.owner.post("/records/service_prices", { service_id: w.service, vehicle_category_id: w.suv, price_minor: 9900, effective_from: "2021-01-01" }));
     const o = ok(await w.owner.get(`/orders/${id}`)); expect(o.items[0].unit_minor).toBe(7000); ok(await w.owner.patch(`/orders/${id}`, { version: o.version, discount_minor: 500 }));
-    expect(ok(await w.owner.get(`/orders/${id}`))).toMatchObject({ subtotal_minor: 7000, discount_minor: 500, total_minor: 7500 }); expect(ok(await w.owner.get(`/orders/${await order(w)}`)).subtotal_minor).toBe(9900);
+    expect(ok(await w.owner.get(`/orders/${id}`))).toMatchObject({ subtotal_minor: 7000, discount_minor: 500, total_minor: 6500 }); expect(ok(await w.owner.get(`/orders/${await order(w)}`)).subtotal_minor).toBe(9900);
   });
 });
 

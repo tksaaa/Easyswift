@@ -38,7 +38,7 @@ async function withLabels(c: Ctx, r: Resource, rows: Row[]) {
   }
   return rows;
 }
-const dup = (r: Resource, b: Row) => { for (const [a, z2] of [["date_from", "date_to"], ["starts_on", "ends_on"], ["effective_from", "effective_to"], ["start_time", "end_time"]] as const) if (b[a] && b[z2] && b[a] > b[z2]) throw bad("validation", [{ path: z2, message: "range" }]); if (r.name === "service_prices" && b.price_minor === undefined && !b.service_id) return; };
+const dup = (r: Resource, b: Row) => { for (const [a, z2] of [["date_from", "date_to"], ["starts_on", "ends_on"], ["effective_from", "effective_to"], ["start_time", "end_time"]] as const) if (b[a] && b[z2] && b[a] > b[z2] && !(z2 === "end_time" && b[z2] === "00:00")) throw bad("validation", [{ path: z2, message: "range" }]); if (r.name === "service_prices" && b.price_minor === undefined && !b.service_id) return; };
 const cleanBody = (r: Resource, b: Row): Row => { const o = { ...b }; for (const f of r.fields) if (f.type === "select" && f.key === "weekday" && o.weekday != null) o.weekday = Number(o.weekday); if (r.name === "promotions" && o.code) o.code = String(o.code).toUpperCase(); return o; };
 
 for (const r of Object.values(RESOURCES)) {
@@ -61,6 +61,7 @@ for (const r of Object.values(RESOURCES)) {
 /** The few places where a plain record also moves something else, kept in the same transaction. */
 function sideEffects(c: Ctx, r: Resource, rid: string, x: Row, before?: Row): D1PreparedStatement[] {
   if (r.name === "maintenance_records") return [st(c.env, "UPDATE equipment SET next_maintenance_on=COALESCE(?,next_maintenance_on), updated_at=? WHERE id=?", x.next_due_on, c.now, x.equipment_id)];
+  if (r.name === "fleet_maintenance") return [st(c.env, "UPDATE fleet_vehicles SET next_maintenance_on=COALESCE(?1,next_maintenance_on), odometer_km=max(COALESCE(odometer_km,0),COALESCE(?2,0)), updated_at=?3 WHERE id=?4", x.next_due_on, x.odometer_km, c.now, x.fleet_vehicle_id)];
   if (r.name === "equipment" && (before?.team_id ?? null) !== (x.team_id ?? null)) return [insert(c.env, "equipment_assignments", { id: uid("eqa"), at: c.now, equipment_id: rid, team_id: x.team_id, actor_id: c.actor.id })];
   if (r.name === "employees" && x.status === "terminated") return [st(c.env, "UPDATE users SET active=0 WHERE employee_id=?", rid), st(c.env, "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE employee_id=?)", rid), st(c.env, "DELETE FROM team_members WHERE employee_id=?", rid)];
   return [];

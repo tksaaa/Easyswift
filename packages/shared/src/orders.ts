@@ -44,25 +44,48 @@ export function paymentStatus(total: number, paid: number, refunded: number): "u
   return net > 0 ? "partial" : "unpaid";
 }
 
-/* ── Pricing ── */
+/** How VAT applies to the travel fee. The owner decides it in settings; nothing is assumed. */
+export type TravelVat = "included" | "added" | "none";
+/* ── Pricing ──
+   Rounding: each VAT amount is rounded once to the nearest fils, half up, on the taxable sum. Net is gross minus VAT, so the two always add up. */
 export interface PriceLine { unit_minor: number; qty: number; taxable: boolean }
-export interface PriceInput { lines: PriceLine[]; travel_fee_minor: number; discount_minor?: number; promo?: { kind: "percent" | "fixed"; value: number; min_order_minor: number } | null; vat_bp: number; prices_include_vat: boolean }
+export interface PriceInput { lines: PriceLine[]; travel_fee_minor: number; discount_minor?: number; promo?: { kind: "percent" | "fixed"; value: number; min_order_minor: number } | null; vat_bp: number; prices_include_vat: boolean; travel_vat?: TravelVat; covered_minor?: number }
 export interface PriceResult { subtotal_minor: number; travel_fee_minor: number; discount_minor: number; tax_minor: number; total_minor: number }
 const isMinor = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
+export const promoDiscount = (payable: number, p: NonNullable<PriceInput["promo"]>) => (payable < p.min_order_minor ? 0 : Math.min(payable, p.kind === "percent" ? Math.round((payable * p.value) / 10000) : p.value));
 export function computeTotals(i: PriceInput): PriceResult {
   for (const l of i.lines) if (!isMinor(l.unit_minor) || !Number.isInteger(l.qty) || l.qty < 1) throw new RangeError("invalid price line");
   if (!isMinor(i.travel_fee_minor) || !isMinor(i.discount_minor ?? 0) || !isMinor(i.vat_bp)) throw new RangeError("invalid amounts");
   const subtotal = i.lines.reduce((s, l) => s + l.unit_minor * l.qty, 0);
   let discount = i.discount_minor ?? 0;
-  if (i.promo && subtotal >= i.promo.min_order_minor) discount += i.promo.kind === "percent" ? Math.round((subtotal * i.promo.value) / 10000) : i.promo.value;
-  discount = Math.min(discount, subtotal); // travel is never discounted below cost
+  const payable = subtotal - Math.min(subtotal, i.covered_minor ?? 0);
+  if (i.promo) discount += promoDiscount(payable, i.promo);
+  // Washes paid for by a subscription come off first; a discount can only reduce what is left. Travel is never discounted.
+  discount = Math.min(discount + (i.covered_minor ?? 0), subtotal);
   const taxableSub = i.lines.reduce((s, l) => s + (l.taxable ? l.unit_minor * l.qty : 0), 0);
   const taxableDiscount = subtotal ? Math.round((discount * taxableSub) / subtotal) : 0;
-  const base = taxableSub - taxableDiscount + i.travel_fee_minor;
-  const net = subtotal - discount + i.travel_fee_minor;
-  const tax = i.vat_bp === 0 ? 0 : i.prices_include_vat ? Math.round((base * i.vat_bp) / (10000 + i.vat_bp)) : Math.round((base * i.vat_bp) / 10000);
-  return { subtotal_minor: subtotal, travel_fee_minor: i.travel_fee_minor, discount_minor: discount, tax_minor: tax, total_minor: i.prices_include_vat ? net : net + tax };
+  const base = taxableSub - taxableDiscount, services = subtotal - discount, travel = i.travel_fee_minor, treat = i.travel_vat ?? (i.prices_include_vat ? "included" : "added");
+  const inside = (n: number) => Math.round((n * i.vat_bp) / (10000 + i.vat_bp)), onTop = (n: number) => Math.round((n * i.vat_bp) / 10000);
+  if (i.vat_bp > 0 && i.prices_include_vat === (treat === "included") && treat !== "none") { // one treatment, one rounding
+    const tax = i.prices_include_vat ? inside(base + travel) : onTop(base + travel);
+    return { subtotal_minor: subtotal, travel_fee_minor: travel, discount_minor: discount, tax_minor: tax, total_minor: services + travel + (i.prices_include_vat ? 0 : tax) };
+  }
+  const serviceTax = i.prices_include_vat ? inside(base) : onTop(base), travelTax = treat === "none" ? 0 : treat === "included" ? inside(travel) : onTop(travel);
+  return { subtotal_minor: subtotal, travel_fee_minor: travel, discount_minor: discount, tax_minor: serviceTax + travelTax, total_minor: services + travel + (i.prices_include_vat ? 0 : serviceTax) + (treat === "added" ? travelTax : 0) };
+}
+
+/* ── Time on site ── */
+/** Washing time of one car: its services, or the standard wash when a main service has no time of its own. Extras add nothing unless they have a time. */
+export function washMinutes(items: { kind: string; qty: number; duration_min: number }[], standard: number): number {
+  const sum = items.reduce((s, i) => s + (i.duration_min || (i.kind === "addon" ? 0 : standard)) * i.qty, 0);
+  return sum || standard;
+}
+/** Cars are washed one after another unless the business says it can wash several at once. Travel is never part of this. */
+export function visitMinutes(cars: number[], o: { prep_min?: number; parallel?: number } = {}): number {
+  const lanes = Array.from({ length: Math.max(1, o.parallel ?? 1) }, () => 0);
+  for (const m of [...cars].sort((a, b) => b - a)) { const k = lanes.indexOf(Math.min(...lanes)); lanes[k]! += m; }
+  return (o.prep_min ?? 0) + Math.max(...lanes);
 }
 
 /* ── Calendar slots ── */

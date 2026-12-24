@@ -3,6 +3,7 @@ import { toCsv } from "@easyswift/shared/insight";
 import { dayOf, resolveRange, type Range } from "@easyswift/shared/time";
 import { all, audit, batch, insert, log, notFound, one, uid, type Ctx, type Row } from "../lib";
 import { breakdowns, byArea, kpis, marketing, recommendations, workforce } from "./analytics";
+import { businessKpis } from "./capacity";
 import { notice } from "./notify";
 import { aed, reportPdf } from "./pdf";
 import { flagOn } from "./settings";
@@ -13,12 +14,12 @@ interface Cell { k: Key | null; label?: [string, string]; v: number | string | n
 interface Section { title: Key; rows: Cell[] }
 
 export async function buildReport(c: Ctx, kind: ReportKind, r: { range: Range; previous: Range }): Promise<{ kind: ReportKind; range: Range; sections: Section[] }> {
-  const [now, before, zones] = await Promise.all([kpis(c, r.range), kpis(c, r.previous), byArea(c, "zone", r.range, r.previous)]);
+  const full = async (x: Range) => ({ ...(await kpis(c, x)), ...(await businessKpis(c, x)) }) as Row, [now, before, zones] = await Promise.all([full(r.range), full(r.previous), byArea(c, "zone", r.range, r.previous)]);
   const row = (k: string, f: Cell["f"]): Cell => ({ k: `k.${k}` as Key, v: now[k] ?? null, f, prev: before[k] ?? null }), label = (x: Row): [string, string] => [x.name_en ?? x.name, x.name_ar ?? x.name];
   const areas: Section = { title: "report.areas", rows: zones.filter((z) => z.orders).slice(0, 8).map((z) => ({ k: null, label: label(z), v: z.revenue_minor ?? z.orders, f: z.revenue_minor === undefined ? "n" : "aed", prev: null })) };
   const s: Section[] = [
-    { title: "report.operations", rows: [row("orders", "n"), row("completed", "n"), row("cancelled", "n"), row("active_teams", "n"), row("on_time_rate", "pct")] },
-    { title: "report.money", rows: [row("revenue_minor", "aed"), row("collected_minor", "aed"), row("expenses_minor", "aed"), row("net_profit_minor", "aed"), row("outstanding_minor", "aed")] },
+    { title: "report.operations", rows: [row("orders", "n"), row("completed", "n"), row("cars_washed", "n"), row("multi_vehicle_visits", "n"), row("rule_exceptions", "n"), row("cancelled", "n"), row("active_teams", "n"), row("on_time_rate", "pct")] },
+    { title: "report.money", rows: [row("revenue_minor", "aed"), row("vat_minor", "aed"), row("travel_fee_minor", "aed"), row("collected_minor", "aed"), row("expenses_minor", "aed"), row("net_profit_minor", "aed"), row("outstanding_minor", "aed")] },
     areas, { title: "report.issues", rows: [row("delayed", "n"), row("unassigned", "n"), { k: "k.missing_location", v: (await one(c.env, "SELECT COUNT(*) n FROM orders WHERE lat IS NULL AND status IN ('confirmed','scheduled','assigned')"))!.n, f: "n" }, { k: "k.failed_messages", v: (await one(c.env, "SELECT COUNT(*) n FROM messages WHERE status='failed' AND created_at>=?", c.now - 86400_000))!.n, f: "n" }] }];
   if (kind !== "daily") {
     const [w, b, rec, m] = await Promise.all([workforce(c, r.range), breakdowns(c, r.range), recommendations(c, r.range, r.previous), marketing(c, r.range)]);

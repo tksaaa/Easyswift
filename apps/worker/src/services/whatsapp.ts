@@ -8,6 +8,7 @@ import { extract } from "./ai";
 import { storeMedia } from "./media";
 import { notice, notify } from "./notify";
 import { createOrder, updateOrder } from "./orders";
+import { getSettings } from "./settings";
 import { health } from "./health";
 
 export const WINDOW_MS = 24 * 3600_000;
@@ -92,7 +93,7 @@ async function advanceBooking(c: Ctx, i: { cust: Row; conv: Row; text: string | 
     return;
   }
   const n = await one(c.env, "SELECT COUNT(*) n FROM order_items WHERE order_id=?", draft.id);
-  if (start && !draft.scheduled_start) await run(c.env, "UPDATE orders SET scheduled_start=?, scheduled_end=?, version=version+1, updated_at=? WHERE id=? AND scheduled_start IS NULL", start, start + 3600_000, c.now, draft.id);
+  if (start && !draft.scheduled_start) await run(c.env, "UPDATE orders SET scheduled_start=?, scheduled_end=?, version=version+1, updated_at=? WHERE id=? AND scheduled_start IS NULL", start, start + (await getSettings(c.env)).standard_wash_min * 60_000, c.now, draft.id);
   if (items && !n!.n) { const v = (await one(c.env, "SELECT version FROM orders WHERE id=?", draft.id))!.version; try { await updateOrder(c, draft.id, v, { items, ...(x?.vehicle.category_id && !draft.vehicle_category_id ? { vehicle_category_id: x.vehicle.category_id } : {}) }); } catch (e) { if (!(e instanceof ApiError)) throw e; } }
 }
 

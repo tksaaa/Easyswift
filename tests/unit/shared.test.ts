@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FEATURE_FLAGS, FLAG_DEFAULTS, PERMISSIONS, ROLE_PERMISSIONS, ROLES } from "@easyswift/shared/access";
 import { extractBooking, extractedStart } from "@easyswift/shared/extract";
-import { approxTravel, areaKm2, bbox, CITY_VIEW, fuelCostMinor, geometryError, haversine, inUae, nearestDistrict, parseMapLink, pointInGeometry, resolveZone, validCoords, type Geometry } from "@easyswift/shared/geo";
+import { approxTravel, areaKm2, bbox, CORRIDOR_VIEW, fuelCostMinor, geometryError, haversine, inUae, nearestDistrict, parseMapLink, pointInGeometry, resolveZone, validCoords, type Geometry } from "@easyswift/shared/geo";
 import { DICTIONARY, t } from "@easyswift/shared/i18n";
 import { batchOrders, csvCell, fillDays, forecastDaily, parseAed, parseCsv, segmentsOf, toCsv } from "@easyswift/shared/insight";
 import { canTransition, computeTotals, FIELD_NEXT, nextStatuses, ORDER_STATUSES, overrideStatuses, paymentStatus, slotsFor, STATUS_COLOR } from "@easyswift/shared/orders";
@@ -60,7 +60,7 @@ describe("time in Dubai", () => {
 const sq = (w: number, s: number, e: number, n: number): Geometry => ({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] });
 describe("geography", () => {
   it("validates coordinates", () => { expect([validCoords(24.2, 55.7), validCoords(0, 0), validCoords(91, 0), validCoords("24", 55), validCoords(NaN, 1)]).toEqual([true, false, false, false, false]); expect(inUae({ lat: 24.2, lng: 55.7 })).toBe(true); expect(inUae({ lat: 51, lng: 0 })).toBe(false); });
-  it("covers the city of Al Ain in the opening view", () => { const [w, s, e, n] = CITY_VIEW; for (const [lat, lng] of [[24.343, 55.808], [24.207, 55.745], [24.05, 55.85]] as const) expect(lng > w && lng < e && lat > s && lat < n).toBe(true); });
+  it("covers the city of Al Ain in the opening view", () => { const [w, s, e, n] = CORRIDOR_VIEW; for (const [lat, lng] of [[24.343, 55.808], [24.207, 55.745], [24.05, 55.85]] as const) expect(lng > w && lng < e && lat > s && lat < n).toBe(true); });
   it("tests points against polygons with holes and shared edges", () => {
     const hole: Geometry = { type: "Polygon", coordinates: [...(sq(0, 0, 10, 10) as { coordinates: number[][][] }).coordinates, [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]] };
     expect([pointInGeometry({ lng: 1, lat: 1 }, hole), pointInGeometry({ lng: 5, lat: 5 }, hole), pointInGeometry({ lng: 0, lat: 5 }, hole), pointInGeometry({ lng: 11, lat: 5 }, hole)]).toEqual([true, false, true, false]);

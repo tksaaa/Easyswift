@@ -10,14 +10,17 @@ const url = z.string().max(500).refine((v) => v === "" || /^https:\/\/[^\s]+$/.t
 export const THEMES = ["light", "sand", "pearl", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
 type Group = "business" | "operations" | "finance" | "geography" | "growth" | "website" | "privacy";
-export interface SettingDef { group: Group; schema: z.ZodType; def: unknown; pub?: boolean; input: "text" | "textarea" | "int" | "real" | "bool" | "time" | "json" | "methods" | "theme" }
+export interface SettingDef { group: Group; schema: z.ZodType; def: unknown; pub?: boolean; input: "text" | "textarea" | "int" | "real" | "bool" | "time" | "json" | "methods" | "theme" | "choice" | "money" }
 const s = (group: Group, input: SettingDef["input"], schema: z.ZodType, def: unknown, pub = false): SettingDef => ({ group, input, schema, def, pub });
 
 /** Name, WhatsApp number, Instagram accounts and payment methods are the ones the business publishes or the owner stated (24 Dec 2026).
- *  Every other default is a development placeholder. The API reports whether the owner has confirmed each value. */
+ *  Domain, TikTok, hours, the 40-minute wash and VAT-inclusive prices come from the owner's directive of the same day.
+ *  "00:00" as a closing time means midnight. Every other default is a development placeholder. The API reports whether the owner has confirmed each value. */
+const TRAVEL_VAT = ["unset", "included", "added", "none"] as const;
+export const CHOICES: Partial<Record<string, readonly string[]>> = { travel_fee_vat: TRAVEL_VAT, instagram_primary: ["instagram_url", "instagram_url_2"] };
 export const SETTINGS = {
   business_name_ar: s("business", "text", txt(120), "إيزي سويفت", true),
-  business_name_en: s("business", "text", txt(120), "Easy Swift", true),
+  business_name_en: s("business", "text", txt(120), "EasySwift", true),
   legal_name: s("business", "text", txt(200), ""),
   trade_license: s("business", "text", txt(80), ""),
   business_address: s("business", "text", txt(300), ""),
@@ -25,18 +28,26 @@ export const SETTINGS = {
   contact_email: s("business", "text", z.union([z.literal(""), z.email()]), "", true),
   instagram_url: s("business", "text", url, "https://www.instagram.com/easyswift.ae", true),
   instagram_url_2: s("business", "text", url, "https://www.instagram.com/easy.swiftae", true),
-  open_time: s("operations", "time", hhmm, "08:00"),
-  close_time: s("operations", "time", hhmm, "22:00"),
+  instagram_primary: s("business", "choice", z.enum(["instagram_url", "instagram_url_2"]), "instagram_url", true),
+  tiktok_url: s("business", "text", url, "https://www.tiktok.com/@easyswift.ae", true),
+  site_domain: s("business", "text", z.string().max(120).regex(/^[a-z0-9.-]*$/), "easyswift.online", true),
+  open_time: s("operations", "time", hhmm, "12:00", true),
+  close_time: s("operations", "time", hhmm, "00:00", true),
+  standard_wash_min: s("operations", "int", z.number().int().min(5).max(480), 40, true),
+  prep_min: s("operations", "int", z.number().int().min(0).max(240), 0),
+  parallel_vehicles: s("operations", "int", z.number().int().min(1).max(10), 1),
   travel_buffer_min: s("operations", "int", z.number().int().min(0).max(240), 20),
   delay_threshold_min: s("operations", "int", z.number().int().min(1).max(240), 15),
   upcoming_alert_min: s("operations", "int", z.number().int().min(5).max(720), 60),
   payment_methods: s("finance", "methods", z.array(z.enum(["cash", "card", "bank_transfer"])).min(1), ["cash", "card", "bank_transfer"]),
-  vat_enabled: s("finance", "bool", z.boolean(), false),
+  vat_enabled: s("finance", "bool", z.boolean(), true),
   vat_bp: s("finance", "int", z.number().int().min(0).max(5000), 500),
-  prices_include_vat: s("finance", "bool", z.boolean(), false),
+  prices_include_vat: s("finance", "bool", z.boolean(), true, true),
+  travel_fee_vat: s("finance", "choice", z.enum(TRAVEL_VAT), "unset"),
   trn: s("finance", "text", z.string().regex(/^(\d{15})?$/), ""),
   fuel_l_per_100km: s("finance", "real", z.number().min(0).max(100), 0),
   fuel_price_fils: s("finance", "int", z.number().int().min(0).max(5000), 0),
+  labour_cost_hour_minor: s("finance", "money", z.number().int().min(0).max(100_000), 0),
   map_style_url: s("geography", "text", url, "https://tiles.openfreemap.org/styles/liberty"),
   map_attribution: s("geography", "text", txt(200), "OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors"),
   batch_max_leg_m: s("geography", "int", z.number().int().min(500).max(60000), 9000),
@@ -64,4 +75,4 @@ export const SETTINGS = {
 export type SettingKey = keyof typeof SETTINGS;
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
 /** Facts only the owner can supply; the readiness screen lists the ones still open. */
-export const OWNER_FACTS: SettingKey[] = ["legal_name", "business_address", "open_time", "close_time", "vat_enabled", "fuel_l_per_100km", "fuel_price_fils", "map_style_url", "site_privacy_ar", "site_terms_ar", "retain_message_days"];
+export const OWNER_FACTS: SettingKey[] = ["legal_name", "business_address", "trn", "travel_fee_vat", "fuel_l_per_100km", "fuel_price_fils", "map_style_url", "site_privacy_ar", "site_terms_ar", "retain_message_days"];

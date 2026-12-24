@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { FEATURE_FLAGS, PERMISSIONS, type Permission } from "@easyswift/shared/access";
 import { toCsv } from "@easyswift/shared/insight";
-import { IMPORT_KINDS, IMPORTS } from "@easyswift/shared/imports";
+import { guessMapping, headerRow, IMPORT_KINDS, IMPORTS, type ImportKind } from "@easyswift/shared/imports";
+import { readXlsx, XLSX_LIMITS, XlsxError } from "@easyswift/shared/xlsx";
 import { OWNER_FACTS } from "@easyswift/shared/settings";
 import { createUser, hashPassword, randomToken } from "../auth";
 import { id, pageQ, router } from "../http";
-import { all, ApiError, audit, bad, batch, conflict, insert, like, notFound, one, st, uid, update, type Ctx, type Row } from "../lib";
+import { all, ApiError, audit, bad, batch, conflict, insert, like, notFound, one, rateLimit, st, uid, update, type Ctx, type Row } from "../lib";
 import { normalizePhone } from "@easyswift/shared/phone";
 import { integrations, systemHealth } from "../services/health";
 import { check, rollbackImport, runImport } from "../services/imports";
@@ -54,6 +55,12 @@ r.get("/system/backups", { perm: "system.read", summary: "Backups on file" }, as
 const imp = z.object({ kind: z.enum(IMPORT_KINDS as [string, ...string[]]), csv: z.string().min(1).max(3_000_000), mapping: z.record(z.string(), z.string().max(200)).default({}), filename: z.string().max(200).nullable().optional() });
 r.get("/imports", { perm: "data.import", summary: "Import history" }, async (c) => ({ rows: await all(c.env, "SELECT i.id,i.created_at,i.kind,i.filename,i.status,i.total,i.inserted,i.skipped,i.failed,i.errors,i.rolled_back_at,u.name actor FROM imports i LEFT JOIN users u ON u.id=i.actor_id ORDER BY i.created_at DESC LIMIT 100") }));
 r.get("/imports/template/:kind", { perm: "data.import", summary: "CSV template" }, (_c, { param }) => { const d = IMPORTS[param("kind") as keyof typeof IMPORTS]; if (!d) throw notFound(); return new Response(toCsv(d.map((f) => f.key), [Object.fromEntries(d.map((f) => [f.key, f.sample]))]), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${param("kind")}-template.csv"` } }); });
+/** Turns a workbook into the same text the importer already checks. Formulas are not run: only saved values are read. */
+r.post("/imports/read", { perm: "data.import", summary: "Read an Excel workbook (raw body) and suggest which column is which" }, async (c, { http }) => {
+  await rateLimit(c.env, "import:" + c.actor.id, 30, 600_000, c.now); if (Number(http.req.header("content-length") ?? 0) > XLSX_LIMITS.bytes) throw bad("file_too_large");
+  const quote = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  try { return { sheets: readXlsx(new Uint8Array(await http.req.arrayBuffer())).filter((x) => x.rows.length > 1).map((x) => { const at = headerRow(x.rows), head = x.rows[at]!.map((h) => h.trim()), body = x.rows.slice(at + 1).filter((y) => y.some((v) => v.trim())); return { name: x.name, total: body.length, head: head.filter(Boolean), csv: [head, ...body.slice(0, 2000)].map((y) => head.map((_, k) => quote(y[k] ?? "")).join(",")).join("\n"), mapping: Object.fromEntries(IMPORT_KINDS.map((k: ImportKind) => [k, guessMapping(k, head.filter(Boolean))])) }; }) }; } catch (e) { if (e instanceof XlsxError) throw bad(e.code); throw e; }
+});
 r.post("/imports/preview", { perm: "data.import", summary: "Validate a file without writing", body: imp }, async (c, { body }) => { const rows = await check(c, body.kind as "customers", body.csv, body.mapping); return { total: rows.length, valid: rows.filter((x) => !x.errors.length && !x.duplicate).length, duplicates: rows.filter((x) => x.duplicate && !x.errors.length).length, invalid: rows.filter((x) => x.errors.length).length, rows: rows.slice(0, 100).map(({ data: { _key, ...data }, ...x }) => ({ ...x, data })) }; });
 r.post("/imports", { perm: "data.import", summary: "Import a validated file", body: imp.extend({ offset: z.number().int().min(0).max(2000).optional(), import_id: id.nullable().optional() }) }, (c, { body }) => runImport(c, body.kind as "customers", body.csv, body.mapping, body.filename ?? null, body));
 r.post("/imports/:id/rollback", { perm: "data.import", summary: "Undo an import where it is safe" }, (c, { param }) => rollbackImport(c, param("id")));

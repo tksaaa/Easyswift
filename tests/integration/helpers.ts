@@ -51,6 +51,8 @@ export async function world(): Promise<World> {
   const customer = ok(await owner.post("/customers", { name: `Customer ${k}`, phone: `+97150${String(1000000 + Math.floor(Math.random() * 8999999))}` })).id, vehicle = ok(await owner.post("/records/vehicles", { customer_id: customer, make: "Toyota", category_id: suv })).id;
   const zone = ok(await owner.post("/geo/zones", { code: `T${uid("").slice(1, 8)}`, name_en: "Test zone", name_ar: "نطاق تجريبي", geometry: SQUARE(55.6, 24.1, 55.9, 24.35), active: 1, travel_fee_minor: 1000 })).id;
   const employee = ok(await owner.post("/records/employees", { name: `Worker ${k}A`, zone_id: zone })).id, employee2 = ok(await owner.post("/records/employees", { name: `Worker ${k}B` })).id;
+  // Fixture settings, so older suites keep exact numbers. The owner's real defaults are tested in business.test.ts.
+  ok(await owner.put("/settings", { open_time: "08:00", close_time: "22:00", vat_enabled: false })); ok(await owner.patch("/geo/zones/zone_al_amrah", { geometry: SQUARE(55.6, 24.1, 55.9, 24.35), approved: 1 }));
   const team = ok(await owner.post("/records/teams", { name: `Team ${k}`, zone_id: zone, daily_capacity: 8 })).id; ok(await owner.post("/records/team_members", { team_id: team, employee_id: employee }));
   return { owner, service, suv, sedan, customer, vehicle, employee, employee2, team, zone };
 }

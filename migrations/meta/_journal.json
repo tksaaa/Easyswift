@@ -36,6 +36,20 @@
       "when": 1798077772112,
       "tag": "0004_al_ain_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798083540984,
+      "tag": "0005_business_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798083547630,
+      "tag": "0006_business_seed",
+      "breakpoints": true
     }
   ]
 }

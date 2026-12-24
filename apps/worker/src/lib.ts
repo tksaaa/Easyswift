@@ -36,13 +36,13 @@ export function update(env: Env, table: string, id: string, row: Record<string, 
 
 const CONSTRAINTS: [RegExp, number, string][] = [
   [/resource_slots/, 409, "booking_conflict"], [/batch_guard_ck/, 409, "stale_record"], [/orders_paid_ck|subs_paid_ck/, 422, "overpayment"], [/orders_refund_ck|pay_ck/, 422, "refund_exceeds_payment"],
-  [/subs_credits_ck/, 409, "no_credits_left"], [/subscription_usage/, 409, "credit_already_used"], [/inv_stock_ck|team_stock_ck/, 409, "insufficient_stock"], [/loy_ck/, 409, "insufficient_points"], [/loyalty_transactions/, 409, "already_rewarded"],
+  [/subs_credits_ck|no_credits_left/, 409, "no_credits_left"], [/subscription_usage|subscription_reservations/, 409, "credit_already_used"], [/inv_stock_ck|team_stock_ck/, 409, "insufficient_stock"], [/loy_ck/, 409, "insufficient_points"], [/loyalty_transactions/, 409, "already_rewarded"],
   [/promo_uses_ck/, 409, "promo_exhausted"], [/customers\.phone/, 409, "duplicate_phone"], [/users\.email/, 409, "duplicate_email"], [/idempotency_key/, 409, "duplicate_request"], [/reconciliations/, 409, "day_closed"],
   [/append_only|completed_order_frozen/, 409, "record_locked"], [/FOREIGN KEY/, 409, "in_use_or_missing"], [/UNIQUE/, 409, "duplicate"], [/CHECK|NOT NULL/, 422, "invalid_value"],
 ];
 export function dbError(e: unknown): unknown {
   const m = e instanceof Error ? e.message + " " + String((e as { cause?: unknown }).cause ?? "") : "";
-  if (!/constraint|append_only|completed_order_frozen/i.test(m)) return e;
+  if (!/constraint|append_only|no_credits_left|completed_order_frozen/i.test(m)) return e;
   const hit = CONSTRAINTS.find(([r]) => r.test(m));
   return hit ? new ApiError(hit[1], hit[2]) : e;
 }

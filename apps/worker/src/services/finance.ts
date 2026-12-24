@@ -4,7 +4,7 @@ import { invoicePdf } from "./pdf";
 import { getSettings } from "./settings";
 
 const PAID_STATUS = "CASE WHEN refunded_minor>0 AND paid_minor-refunded_minor=0 THEN 'refunded' WHEN paid_minor-refunded_minor>=total_minor AND (total_minor>0 OR paid_minor>0) THEN 'paid' WHEN paid_minor-refunded_minor>0 THEN 'partial' ELSE 'unpaid' END";
-const syncStatus = (c: Ctx, id: string) => st(c.env, `UPDATE orders SET payment_status=${PAID_STATUS}, updated_at=? WHERE id=?`, c.now, id);
+export const syncStatus = (c: Ctx, id: string) => st(c.env, `UPDATE orders SET payment_status=${PAID_STATUS}, updated_at=? WHERE id=?`, c.now, id);
 
 /** The provider seam. "manual" records money staff already received; online capture stays off until a provider is contracted. */
 export interface PaymentProvider { name: string; capture(i: { amount_minor: number; reference: string }): Promise<{ ok: true; provider_ref: string } | { ok: false; code: string }> }
@@ -86,7 +86,7 @@ export async function integrityCheck(c: Ctx) {
   return {
     orders: await all(c.env, `SELECT o.id,o.ref,o.paid_minor,o.refunded_minor FROM orders o WHERE o.paid_minor<>(SELECT COALESCE(SUM(amount_minor),0) FROM payments p WHERE p.order_id=o.id) OR o.refunded_minor<>(SELECT COALESCE(SUM(amount_minor),0) FROM refunds r WHERE r.order_id=o.id) LIMIT 50`),
     ledger: await one(c.env, `SELECT (SELECT COALESCE(SUM(amount_minor),0) FROM financial_transactions) ledger_minor,(SELECT COALESCE(SUM(amount_minor),0) FROM payments)-(SELECT COALESCE(SUM(amount_minor),0) FROM refunds)-(SELECT COALESCE(SUM(amount_minor),0) FROM expenses WHERE voided_at IS NULL) source_minor`),
-    subscriptions: await all(c.env, `SELECT s.id FROM subscriptions s WHERE s.credits_used<>-(SELECT COALESCE(SUM(delta),0) FROM subscription_usage u WHERE u.subscription_id=s.id) LIMIT 50`),
+    subscriptions: await all(c.env, `SELECT s.id FROM subscriptions s WHERE s.credits_used<>s.opening_used-(SELECT COALESCE(SUM(delta),0) FROM subscription_usage u WHERE u.subscription_id=s.id) LIMIT 50`),
     loyalty: await all(c.env, `SELECT a.customer_id FROM loyalty_accounts a WHERE a.balance<>(SELECT COALESCE(SUM(points),0) FROM loyalty_transactions t WHERE t.customer_id=a.customer_id) LIMIT 50`),
   };
 }
@@ -99,7 +99,7 @@ export async function issueInvoice(c: Ctx, i: { order_id: string; kind: "invoice
   if (i.kind === "receipt" && !pay) throw bad("receipt_needs_payment");
   const s = await getSettings(c.env), items = await all(c.env, "SELECT name_en,name_ar,qty,unit_minor,total_minor FROM order_items WHERE order_id=?", o.id), year = dayOf(c.now).slice(0, 4);
   const number = `${i.kind === "invoice" ? "INV" : "RCT"}-${year}-${String(await nextNumber(c.env, `${i.kind}:${year}`)).padStart(5, "0")}`;
-  const snapshot = { number, kind: i.kind, language: i.language, issued_at: c.now, order_ref: o.ref, service_at: o.completed_at ?? o.scheduled_start, status: o.payment_status, items,
+  const snapshot = { number, kind: i.kind, language: i.language, issued_at: c.now, order_ref: o.ref, cars: o.vehicle_count, net_minor: o.total_minor - o.tax_minor, travel_vat: o.travel_vat, inclusive: s.prices_include_vat, service_at: o.completed_at ?? o.scheduled_start, status: o.payment_status, items,
     business: { name: i.language === "ar" ? s.business_name_ar : s.business_name_en, legal_name: s.legal_name, address: s.business_address, phone: s.whatsapp_phone, email: s.contact_email, trn: s.vat_enabled ? s.trn : "", license: s.trade_license },
     customer: { name: o.customer_name, phone: o.customer_phone, vehicle: [o.make, o.model].filter(Boolean).join(" ") }, subtotal_minor: o.subtotal_minor, travel_fee_minor: o.travel_fee_minor, discount_minor: o.discount_minor, tax_minor: o.tax_minor, vat_bp: o.vat_bp, total_minor: o.total_minor, paid_minor: o.paid_minor - o.refunded_minor, payment: i.kind === "receipt" ? pay : null };
   const pdf = await invoicePdf(snapshot), id = uid("inv"), media = uid("med"), key = `invoices/${year}/${id}.pdf`;

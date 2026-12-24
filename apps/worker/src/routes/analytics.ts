@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { resolveRange } from "@easyswift/shared/time";
-import { id, router } from "../http";
+import { day, id, router } from "../http";
 import { bad, can, type Ctx } from "../lib";
 import { answer } from "../services/ai";
 import { ASSISTANT_TOOLS, runTool } from "../services/assistant";
 import { breakdowns, byArea, capacityToday, communications, coverageGaps, customerAnalytics, forecast, HEAT, heatmap, kpis, marketing, peak, recommendations, trends, workforce } from "../services/analytics";
+import { businessKpis, dayCapacity, fleetPerformance } from "../services/capacity";
 import { rangeQ } from "./geo";
 import { insert, rateLimit, uid } from "../lib";
 
@@ -12,7 +13,9 @@ export const analyticsRoutes = router();
 const r = analyticsRoutes;
 const span = (c: Ctx, q: z.output<typeof rangeQ>) => { try { const x = resolveRange(q.preset, c.now, q.from && q.to ? { from: q.from, to: q.to } : undefined); if (Date.parse(x.range.to) - Date.parse(x.range.from) > 800 * 86400_000) throw new RangeError(); return x; } catch { throw bad("invalid_range"); } };
 
-r.get("/analytics/overview", { perm: "dashboard.read", summary: "KPIs with the previous equal period", query: rangeQ }, async (c, { query }) => { const s = span(c, query); const [current, previous] = await Promise.all([kpis(c, s.range), kpis(c, s.previous)]); return { ...s, previous_range: s.previous, current, previous }; });
+r.get("/analytics/overview", { perm: "dashboard.read", summary: "KPIs with the previous equal period", query: rangeQ }, async (c, { query }) => { const s = span(c, query); const [a, b, x, y] = await Promise.all([kpis(c, s.range), kpis(c, s.previous), businessKpis(c, s.range), businessKpis(c, s.previous)]); return { ...s, previous_range: s.previous, current: { ...a, ...x }, previous: { ...b, ...y } }; });
+r.get("/capacity", { perm: "orders.read", summary: "Cars each team can still take on a day", query: z.object({ day }) }, (c, { query }) => dayCapacity(c, query.day));
+r.get("/fleet/performance", { perm: "workforce.read", summary: "What each service vehicle did, earned and cost", query: rangeQ }, async (c, { query }) => { const s = span(c, query); return { ...s, rows: await fleetPerformance(c, s.range) }; });
 r.get("/analytics/trends", { perm: "dashboard.read", summary: "Orders, customers and money over time", query: rangeQ.extend({ bucket: z.enum(["day", "week", "month"]).default("day") }) }, async (c, { query }) => ({ rows: await trends(c, span(c, query).range, query.bucket) }));
 r.get("/analytics/breakdowns", { perm: "dashboard.read", summary: "Services, cancellations, payment methods, expenses", query: rangeQ }, (c, { query }) => breakdowns(c, span(c, query).range));
 r.get("/analytics/peak", { perm: "dashboard.read", summary: "Orders by weekday and hour", query: rangeQ.extend({ zone: id.optional() }) }, async (c, { query }) => ({ rows: await peak(c, span(c, query).range, query.zone) }));
