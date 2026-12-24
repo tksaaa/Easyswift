@@ -1,0 +1,362 @@
+method,path,summary,permission,has query/path parameters,request body,security,result schema declared
+GET,/api/settings,Business settings and which ones the owner confirmed,settings.read,False,False,True,False
+PUT,/api/settings,Save settings,settings.write,False,True,True,False
+GET,/api/flags,Feature flags,settings.read,False,False,True,False
+PUT,/api/flags/{key},Turn a feature on or off,settings.write,True,True,True,False
+GET,/api/integrations,Integration status,settings.read,False,False,True,False
+GET,/api/brand,Which official logo files exist,settings.read,False,False,True,False
+PUT,/api/brand/logo-en,Store the original English logo (raw PNG body). It is never altered,settings.write,False,False,True,False
+DELETE,/api/brand/logo-en,Remove the English logo,settings.write,False,False,True,False
+GET,/api/public/brand/logo-en.png,"The English logo, or the Arabic one while it is missing",public,False,False,False,False
+GET,/api/users,Users,users.manage,False,False,True,False
+POST,/api/users,Add a user. The temporary password is shown once,users.manage,False,True,True,False
+PATCH,/api/users/{id},"Change roles, employee link or access",users.manage,True,True,True,False
+POST,/api/users/{id}/reset,Issue a new temporary password,users.manage,True,False,True,False
+GET,/api/roles,Roles and their permissions,users.manage,False,False,True,False
+POST,/api/roles,Create a custom role,users.manage,False,True,True,False
+PUT,/api/roles/{id},Change a role's permissions,users.manage,True,True,True,False
+GET,/api/audit,Audit log,audit.read,True,False,True,False
+GET,/api/security/overview,"Sign-ins, failures and active sessions",audit.read,False,False,True,False
+POST,/api/security/sign-out/{user},End every session of a user,users.manage,True,False,True,False
+GET,/api/system/health,System health,system.read,False,False,True,False
+POST,/api/system/retry,Retry a failed background item,system.read,False,True,True,False
+POST,/api/system/backup,Start a backup now,settings.write,False,False,True,False
+GET,/api/system/backups,Backups on file,system.read,False,False,True,False
+GET,/api/imports,Import history,data.import,False,False,True,False
+POST,/api/imports,Import a validated file,data.import,False,True,True,False
+GET,/api/imports/template/{kind},CSV template,data.import,True,False,True,False
+POST,/api/imports/read,Read an Excel workbook (raw body) and suggest which column is which,data.import,False,False,True,False
+POST,/api/imports/preview,Validate a file without writing,data.import,False,True,True,False
+POST,/api/imports/{id}/rollback,Undo an import where it is safe,data.import,True,False,True,False
+GET,/api/search,"Search orders, customers and invoices",session,True,False,True,False
+GET,/api/ai/conversations,My conversations,ai.use,True,False,True,False
+GET,/api/ai/conversations/{id},One conversation with its messages and the current task,ai.use,True,False,True,False
+PATCH,/api/ai/conversations/{id},"Rename, archive, or change the model and web research",ai.use,True,True,True,False
+DELETE,/api/ai/conversations/{id},Delete a conversation and its files. Costs and approvals stay on record,ai.use,True,False,True,False
+PUT,/api/ai/conversations/{id}/assumptions,Save the owner's own cost assumptions for this conversation,ai.use,True,True,True,False
+GET,/api/ai/conversations/{id}/export,The conversation as a Markdown file,ai.use,True,False,True,False
+POST,/api/ai/attachments,Attach a file to the next message (raw body),ai.use,True,False,True,False
+POST,/api/ai/messages,Send a message. This is the only way a task starts,ai.use,False,True,True,False
+GET,/api/ai/tasks,My tasks,ai.use,True,False,True,False
+GET,/api/ai/tasks/{id},"One task: steps, tools, costs and approvals",ai.use,True,False,True,False
+GET,/api/ai/tasks/{id}/stream,Live progress as server-sent events. Ends after 50 seconds; the page connects again,ai.use,True,False,True,False
+POST,/api/ai/tasks/{id}/cancel,Stop a task,ai.use,True,False,True,False
+POST,/api/ai/tasks/{id}/retry,Run a failed or stopped request again as a new task,ai.use,True,False,True,False
+GET,/api/ai/artifacts,Files the agent made for me,ai.use,True,False,True,False
+GET,/api/ai/tools,"Every tool with its permission, risk, approval and cost rules",ai.use,False,False,True,False
+GET,/api/ai/overview,"What the workspace needs to start: models, readiness and open approvals",ai.use,False,False,True,False
+GET,/api/ai/approvals,"Requests waiting for a decision, and past ones",ai.use,True,False,True,False
+GET,/api/ai/approvals/{id},One request with its exact content and history,ai.use,True,False,True,False
+PATCH,/api/ai/approvals/{id},Change a request. This makes a new one; the old approval is void,ai.use,True,True,True,False
+POST,/api/ai/approvals/{id}/decide,Approve or reject exactly what is on the card. The hash must match it,ai.use,True,True,True,False
+POST,/api/ai/approvals/{id}/cancel,Withdraw a request,ai.use,True,False,True,False
+GET,/api/ai/memory,Project memory,ai.use,True,False,True,False
+POST,/api/ai/memory,"Add a memory. The owner's is approved at once, anyone else's waits",ai.use,False,True,True,False
+PATCH,/api/ai/memory/{id},"Edit, approve or reject a memory",ai.manage,True,True,True,False
+DELETE,/api/ai/memory/{id},Delete a memory,ai.manage,True,False,True,False
+GET,/api/ai/memory/{id}/history,Earlier versions of a memory,ai.use,True,False,True,False
+PUT,/api/ai/memory-categories/{id},Use or ignore a memory category,ai.manage,True,True,True,False
+GET,/api/ai/documents,Knowledge base documents,ai.use,False,False,True,False
+POST,/api/ai/documents,Add a document or a new version (raw body),ai.manage,True,False,True,False
+PATCH,/api/ai/documents/{id},"Rename a document, limit who can use it, or set when it is deleted",ai.manage,True,True,True,False
+DELETE,/api/ai/documents/{id},"Delete a document, its text and its file",ai.manage,True,False,True,False
+GET,/api/ai/documents/search,Search the documents,ai.use,True,False,True,False
+GET,/api/ai/projects,Creative projects,ai.use,True,False,True,False
+POST,/api/ai/projects,"Start a creative project, filled in from the price list",ai.use,False,True,True,False
+GET,/api/ai/offers,Services and plans an advert may mention,ai.use,False,False,True,False
+GET,/api/ai/projects/{id},"One project with its files, jobs, posts and checks",ai.use,True,False,True,False
+PATCH,/api/ai/projects/{id},Save changes as a new version,ai.use,True,True,True,False
+POST,/api/ai/projects/{id}/copy,Copy a project as a variant,ai.use,True,False,True,False
+POST,/api/ai/projects/{id}/archive,Archive or bring back a project,ai.use,True,True,True,False
+POST,/api/ai/projects/{id}/compose,Draw the advert again from the current text,ai.use,True,False,True,False
+POST,/api/ai/projects/{id}/subtitles,Write a subtitle file from the scenes,ai.use,True,True,True,False
+POST,/api/ai/projects/{id}/assets,Add a finished file (raw body),ai.use,True,False,True,False
+POST,/api/ai/projects/{id}/media,"Ask a connected provider for a picture, clip or voice. Costs need approval",ai.use,True,True,True,False
+POST,/api/ai/media-jobs/{id}/cancel,Cancel a job that has not started,ai.use,True,False,True,False
+POST,/api/ai/projects/{id}/publish,Ask for approval to publish. Nothing is posted by this call,ai.use,True,True,True,False
+GET,/api/ai/tiktok-options,"Who may see a TikTok post, as the account allows it now",ai.use,False,False,True,False
+GET,/api/ai/publications,Posts and their results,ai.use,False,False,True,False
+GET,/api/ai/campaigns,WhatsApp campaigns made with the agent,ai.use,False,False,True,False
+GET,/api/ai/campaigns/{id},"Campaign result: sent, delivered, read, answered and booked",ai.use,True,False,True,False
+GET,/api/ai/connections,Connected accounts. Keys are never returned,ai.use,False,False,True,False
+PUT,/api/ai/connections/{id}/key,Store or replace a provider key after testing it,ai.manage,True,True,True,False
+PUT,/api/ai/connections/{id}/app,Store the app id and secret for signing in to a social account,ai.manage,True,True,True,False
+POST,/api/ai/connections/{id}/authorize,Start signing in on the network's own page,ai.manage,True,False,True,False
+POST,/api/ai/oauth,Finish signing in,ai.manage,False,True,True,False
+POST,/api/ai/connections/{id}/test,Test a connection,ai.manage,True,False,True,False
+PUT,/api/ai/connections/{id}/enabled,Switch a connection on or off,ai.manage,True,True,True,False
+DELETE,/api/ai/connections/{id},Disconnect and delete the stored key,ai.manage,True,False,True,False
+GET,/api/ai/models,"Models, abilities and prices",ai.use,False,False,True,False
+PUT,/api/ai/models,"Allow a model, or set its tier and price",ai.manage,False,True,True,False
+GET,/api/ai/usage,"Costs by day, provider, model, person, task and kind",ai.use,True,False,True,False
+GET,/api/ai/usage/csv,Cost records as CSV,ai.manage,True,False,True,False
+PUT,/api/ai/budgets,Set a budget,ai.manage,False,True,True,False
+DELETE,/api/ai/budgets/{id},Remove a budget,ai.manage,True,False,True,False
+GET,/api/ai/events,"What the agent did, was refused, and who decided",ai.use,True,False,True,False
+GET,/api/public/media/{token},One creative file through a signed link that expires,public,True,False,False,False
+GET,/api/geo/view,Map viewport and zones,session,False,False,True,False
+GET,/api/geo/search,Find a place,orders.read,True,False,True,False
+POST,/api/geo/parse-link,Read coordinates written in a map link. The link is never opened,orders.read,False,True,True,False
+POST,/api/geo/locate,"Zone, coverage and nearest district of a point",orders.read,False,True,True,False
+POST,/api/geo/zones,Create a zone,geo.write,False,True,True,False
+POST,/api/geo/zones/merge,Merge zones into a new one,geo.write,False,True,True,False
+POST,/api/geo/zones/{id}/split,Split a zone along a line,geo.write,True,True,True,False
+PATCH,/api/geo/zones/{id},Edit a zone or its boundary,geo.write,True,True,True,False
+DELETE,/api/geo/zones/{id},Delete an unused zone,geo.write,True,False,True,False
+GET,/api/geo/zones/{id}/links,"Districts, teams, people and services tied to a zone",geo.read,True,False,True,False
+PUT,/api/geo/zones/{id}/links,Set what belongs to a zone,geo.write,True,True,True,False
+GET,/api/analytics/overview,KPIs with the previous equal period,dashboard.read,True,False,True,False
+GET,/api/capacity,Cars each team can still take on a day,orders.read,True,False,True,False
+GET,/api/fleet/performance,"What each service vehicle did, earned and cost",workforce.read,True,False,True,False
+GET,/api/analytics/trends,"Orders, customers and money over time",dashboard.read,True,False,True,False
+GET,/api/analytics/breakdowns,"Services, cancellations, payment methods, expenses",dashboard.read,True,False,True,False
+GET,/api/analytics/peak,Orders by weekday and hour,dashboard.read,True,False,True,False
+GET,/api/analytics/areas,Zone or district performance,geo.read,True,False,True,False
+GET,/api/analytics/heatmap,Aggregated hexagons. Small cells are withheld,geo.read,True,False,True,False
+GET,/api/analytics/gaps,Requests outside coverage,geo.read,True,False,True,False
+GET,/api/analytics/recommendations,Rule-based suggestions with evidence,geo.read,True,False,True,False
+GET,/api/analytics/workforce,People and team performance,workforce.read,True,False,True,False
+GET,/api/analytics/customers,"Segments, retention and frequency",analytics.read,True,False,True,False
+GET,/api/analytics/communications,"Message volume, delivery and response time",whatsapp.read,True,False,True,False
+GET,/api/analytics/marketing,Campaign results from tracked bookings only,growth.read,True,False,True,False
+GET,/api/analytics/forecast,Demand forecast with an uncertainty band,analytics.read,True,False,True,False
+POST,/api/assistant/ask,Ask a business question. Answers come from fixed read-only tools,ai.use,False,True,True,False
+GET,/api/assistant/tools/{tool},Run one assistant tool directly,ai.use,True,False,True,False
+GET,/api/auth/status,Whether first-owner setup is still open,public,False,False,False,False
+POST,/api/auth/setup,"Create the first owner, or give a restored owner a new password. Needs the deployment's setup token",public,False,True,False,False
+POST,/api/auth/login,Sign in,public,False,True,False,False
+POST,/api/auth/logout,Sign out,session,False,False,True,False
+GET,/api/auth/me,"Current user, permissions, flags and display settings",session,False,False,True,False
+PATCH,/api/auth/me,Change own name or language,session,False,True,True,False
+POST,/api/auth/password,Change own password and sign out other devices,session,False,True,True,False
+GET,/api/auth/sessions,Own signed-in devices,session,False,False,True,False
+DELETE,/api/auth/sessions/{id},Sign out one device,session,True,False,True,False
+GET,/api/notifications,Notifications visible to this user,session,True,False,True,False
+POST,/api/notifications/read,Mark one or all as read,session,False,True,True,False
+GET,/api/notifications/prefs,Muted categories,session,False,False,True,False
+PUT,/api/notifications/prefs,Mute or unmute a category,session,False,True,True,False
+GET,/api/customers,Customer directory,customers.read,True,False,True,False
+POST,/api/customers,Add a customer,customers.write,False,True,True,False
+GET,/api/customers/segments,How many customers fall in each segment,customers.read,False,False,True,False
+GET,/api/customers/duplicates,Possible duplicate customers for review,customers.merge,False,False,True,False
+POST,/api/customers/merge,Merge one customer into another,customers.merge,False,True,True,False
+GET,/api/customers/{id},Full customer profile,customers.read,True,False,True,False
+PATCH,/api/customers/{id},Edit a customer,customers.write,True,True,True,False
+POST,/api/customers/{id}/notes,Add a note,customers.write,True,True,True,False
+PUT,/api/customers/{id}/consent,Record a consent or opt-out decision,customers.write,True,True,True,False
+GET,/api/customers/{id}/export,"Everything held about a customer, as JSON",data.export,True,False,True,False
+POST,/api/customers/{id}/erase,Erase personal data and keep anonymous financial records,data.erase,True,True,True,False
+GET,/api/payments,Payments received,finance.read,True,False,True,False
+POST,/api/payments,Record money received,finance.write,False,True,True,False
+POST,/api/payments/{id}/refund,Refund part or all of a payment,finance.refund,True,True,True,False
+GET,/api/refunds,Refunds,finance.read,True,False,True,False
+GET,/api/outstanding,Orders with money still due,finance.read,True,False,True,False
+GET,/api/ledger,Append-only ledger,finance.read,True,False,True,False
+GET,/api/expenses,Expenses,finance.read,True,False,True,False
+POST,/api/expenses,Record an expense,finance.write,False,True,True,False
+POST,/api/expenses/{id}/void,Void an expense entered by mistake,finance.write,True,True,True,False
+GET,/api/reconciliation/{day},Expected takings for a day by method,finance.read,True,False,True,False
+POST,/api/reconciliation/{day},Close a day for one method,finance.write,True,True,True,False
+GET,/api/finance/integrity,Cross-check stored totals against the ledger,finance.read,False,False,True,False
+GET,/api/invoices,Issued invoices and receipts,finance.read,True,False,True,False
+POST,/api/invoices,Issue an invoice or receipt PDF,finance.write,False,True,True,False
+POST,/api/invoices/{id}/send,Send an invoice PDF on WhatsApp,whatsapp.write,True,True,True,False
+GET,/api/reports,Generated reports,reports.read,True,False,True,False
+POST,/api/reports,Generate a report now,reports.write,False,True,True,False
+GET,/api/reports/{id},One report,reports.read,True,False,True,False
+GET,/api/reports/{id}/csv,Report as CSV,reports.read,True,False,True,False
+GET,/api/files/{id},Download a private file,session,True,False,True,False
+GET,/api/subscriptions,Subscriptions,growth.read,True,False,True,False
+POST,/api/subscriptions,Sell a plan,growth.write,False,True,True,False
+GET,/api/subscriptions/{id},One subscription with its credit history,growth.read,True,False,True,False
+POST,/api/subscriptions/{id}/renew,Renew for another term,growth.write,True,False,True,False
+POST,/api/subscriptions/{id}/cancel,Cancel,growth.write,True,True,True,False
+GET,/api/loyalty,Loyalty balances,growth.read,True,False,True,False
+GET,/api/loyalty/{customer},One loyalty account and its history,growth.read,True,False,True,False
+POST,/api/loyalty/{customer}/redeem,Redeem a reward,growth.write,True,True,True,False
+POST,/api/loyalty/{customer}/adjust,Correct a balance with a reason,growth.write,True,True,True,False
+GET,/api/referrals,Referrals,growth.read,False,False,True,False
+POST,/api/referrals,Record that a customer was referred,growth.write,False,True,True,False
+POST,/api/campaigns/{id}/send,Send a campaign to customers who consented,growth.write,True,True,True,False
+GET,/api/stock/movements,Stock history,inventory.read,True,False,True,False
+POST,/api/stock/movements,"Use, allocate, return, write off or correct stock",inventory.write,False,True,True,False
+POST,/api/stock/purchases,Receive goods and optionally book the expense,inventory.write,False,True,True,False
+GET,/api/stock/alerts,"Low stock, due maintenance and team stock",inventory.read,False,False,True,False
+GET,/api/orders,"Orders with filters, search, sorting and paging",orders.read,True,False,True,False
+POST,/api/orders,Create an order draft,orders.write,False,True,True,False
+GET,/api/orders/export.csv,Filtered orders as CSV,data.export,True,False,True,False
+GET,/api/orders/counts,Order count per status,orders.read,True,False,True,False
+GET,/api/orders/map,Located orders in stable pages with a count of unlocated visits,orders.read,True,False,True,False
+GET,/api/orders/calendar,Scheduled orders and closures between two days,orders.read,True,False,True,False
+POST,/api/orders/quote,Price a selection without saving,orders.read,False,True,True,False
+GET,/api/orders/{id},"One order with items, history, notes and files",orders.read,True,False,True,False
+PATCH,/api/orders/{id},"Edit details, services, discount or location",orders.write,True,True,True,False
+POST,/api/orders/{id}/status,Move to another status,orders.write,True,True,True,False
+POST,/api/orders/{id}/schedule,Set or change the appointment,orders.write,True,True,True,False
+POST,/api/orders/{id}/assign,Assign to a person or team,dispatch.write,True,True,True,False
+POST,/api/orders/{id}/notes,Add an internal note,orders.write,True,True,True,False
+POST,/api/orders/{id}/credit,Reserve a subscription wash for one car. It is used when that car has been washed,orders.write,True,True,True,False
+DELETE,/api/orders/{id}/credit/{car},Give a reserved subscription wash back,orders.write,True,False,True,False
+POST,/api/orders/{id}/area,"State where a visit is when the map cannot tell, with a reason",orders.override,True,True,True,False
+POST,/api/orders/{id}/exception,"Allow a visit with fewer cars than the area needs, or withdraw that",orders.override,True,True,True,False
+GET,/api/orders/{id}/travel-fee,"What the trip costs, as a suggestion. It changes nothing",orders.read,True,False,True,False
+PUT,/api/orders/{id}/travel-fee,"Set the travel fee of one booking, with a reason",orders.travel_fee,True,True,True,False
+POST,/api/orders/{id}/vehicles/{car},Start or finish washing one car,orders.write,True,True,True,False
+POST,/api/orders/{id}/vehicles/{car}/skip,"Take a car off the visit, with a reason",orders.write,True,True,True,False
+POST,/api/orders/{id}/media,Upload a before or after photo (raw image body),orders.write,True,False,True,False
+GET,/api/dispatch,Unassigned orders with ranked suggestions and nearby groups,dispatch.write,True,False,True,False
+POST,/api/dispatch/assign,Apply chosen suggestions after dispatcher confirmation,dispatch.write,False,True,True,False
+GET,/api/dispatch/board,A day's work by team and person,orders.read,True,False,True,False
+GET,/api/routes/compare,Compare stop orders for a day or a chosen list,dispatch.write,True,False,True,False
+GET,/api/routes,Saved route plans for a day,orders.read,True,False,True,False
+POST,/api/routes,Save a route plan,dispatch.write,False,True,True,False
+DELETE,/api/routes/{id},Delete a route plan,dispatch.write,True,False,True,False
+GET,/api/lookup/{name},Choices for a reference field,session,True,False,True,False
+GET,/api/records/vehicle_categories,List vehicle_categories,catalog.read,True,False,True,False
+POST,/api/records/vehicle_categories,Create vehicle_categories,catalog.write,False,True,True,False
+PATCH,/api/records/vehicle_categories/{id},Edit vehicle_categories,catalog.write,True,True,True,False
+DELETE,/api/records/vehicle_categories/{id},Deactivate vehicle_categories,catalog.write,True,False,True,False
+GET,/api/records/service_categories,List service_categories,catalog.read,True,False,True,False
+POST,/api/records/service_categories,Create service_categories,catalog.write,False,True,True,False
+PATCH,/api/records/service_categories/{id},Edit service_categories,catalog.write,True,True,True,False
+DELETE,/api/records/service_categories/{id},Deactivate service_categories,catalog.write,True,False,True,False
+GET,/api/records/services,List services,catalog.read,True,False,True,False
+POST,/api/records/services,Create services,catalog.write,False,True,True,False
+PATCH,/api/records/services/{id},Edit services,catalog.write,True,True,True,False
+DELETE,/api/records/services/{id},Deactivate services,catalog.write,True,False,True,False
+GET,/api/records/package_items,List package_items,catalog.read,True,False,True,False
+POST,/api/records/package_items,Create package_items,catalog.write,False,True,True,False
+PATCH,/api/records/package_items/{id},Edit package_items,catalog.write,True,True,True,False
+DELETE,/api/records/package_items/{id},Delete package_items,catalog.write,True,False,True,False
+GET,/api/records/service_prices,List service_prices,catalog.read,True,False,True,False
+POST,/api/records/service_prices,Create service_prices,catalog.write,False,True,True,False
+PATCH,/api/records/service_prices/{id},Edit service_prices,catalog.write,True,True,True,False
+DELETE,/api/records/service_prices/{id},Delete service_prices,catalog.write,True,False,True,False
+GET,/api/records/promotions,List promotions,growth.read,True,False,True,False
+POST,/api/records/promotions,Create promotions,growth.write,False,True,True,False
+PATCH,/api/records/promotions/{id},Edit promotions,growth.write,True,True,True,False
+DELETE,/api/records/promotions/{id},Deactivate promotions,growth.write,True,False,True,False
+GET,/api/records/vehicles,List vehicles,customers.read,True,False,True,False
+POST,/api/records/vehicles,Create vehicles,customers.write,False,True,True,False
+PATCH,/api/records/vehicles/{id},Edit vehicles,customers.write,True,True,True,False
+DELETE,/api/records/vehicles/{id},Deactivate vehicles,customers.write,True,False,True,False
+GET,/api/records/customer_locations,List customer_locations,customers.read,True,False,True,False
+POST,/api/records/customer_locations,Create customer_locations,customers.write,False,True,True,False
+PATCH,/api/records/customer_locations/{id},Edit customer_locations,customers.write,True,True,True,False
+DELETE,/api/records/customer_locations/{id},Delete customer_locations,customers.write,True,False,True,False
+GET,/api/records/employees,List employees,workforce.read,True,False,True,False
+POST,/api/records/employees,Create employees,workforce.write,False,True,True,False
+PATCH,/api/records/employees/{id},Edit employees,workforce.write,True,True,True,False
+GET,/api/records/teams,List teams,workforce.read,True,False,True,False
+POST,/api/records/teams,Create teams,workforce.write,False,True,True,False
+PATCH,/api/records/teams/{id},Edit teams,workforce.write,True,True,True,False
+DELETE,/api/records/teams/{id},Deactivate teams,workforce.write,True,False,True,False
+GET,/api/records/fleet_vehicles,List fleet_vehicles,workforce.read,True,False,True,False
+POST,/api/records/fleet_vehicles,Create fleet_vehicles,workforce.write,False,True,True,False
+PATCH,/api/records/fleet_vehicles/{id},Edit fleet_vehicles,workforce.write,True,True,True,False
+GET,/api/records/fleet_maintenance,List fleet_maintenance,workforce.read,True,False,True,False
+POST,/api/records/fleet_maintenance,Create fleet_maintenance,workforce.write,False,True,True,False
+PATCH,/api/records/fleet_maintenance/{id},Edit fleet_maintenance,workforce.write,True,True,True,False
+GET,/api/records/work_breaks,List work_breaks,workforce.read,True,False,True,False
+POST,/api/records/work_breaks,Create work_breaks,workforce.write,False,True,True,False
+PATCH,/api/records/work_breaks/{id},Edit work_breaks,workforce.write,True,True,True,False
+DELETE,/api/records/work_breaks/{id},Delete work_breaks,workforce.write,True,False,True,False
+GET,/api/records/geo_rules,List geo_rules,geo.read,True,False,True,False
+POST,/api/records/geo_rules,Create geo_rules,geo.write,False,True,True,False
+PATCH,/api/records/geo_rules/{id},Edit geo_rules,geo.write,True,True,True,False
+DELETE,/api/records/geo_rules/{id},Deactivate geo_rules,geo.write,True,False,True,False
+GET,/api/records/team_members,List team_members,workforce.read,True,False,True,False
+POST,/api/records/team_members,Create team_members,workforce.write,False,True,True,False
+PATCH,/api/records/team_members/{id},Edit team_members,workforce.write,True,True,True,False
+DELETE,/api/records/team_members/{id},Delete team_members,workforce.write,True,False,True,False
+GET,/api/records/employee_schedules,List employee_schedules,workforce.read,True,False,True,False
+POST,/api/records/employee_schedules,Create employee_schedules,workforce.write,False,True,True,False
+PATCH,/api/records/employee_schedules/{id},Edit employee_schedules,workforce.write,True,True,True,False
+DELETE,/api/records/employee_schedules/{id},Delete employee_schedules,workforce.write,True,False,True,False
+GET,/api/records/employee_availability,List employee_availability,workforce.read,True,False,True,False
+POST,/api/records/employee_availability,Create employee_availability,workforce.write,False,True,True,False
+PATCH,/api/records/employee_availability/{id},Edit employee_availability,workforce.write,True,True,True,False
+DELETE,/api/records/employee_availability/{id},Delete employee_availability,workforce.write,True,False,True,False
+GET,/api/records/districts,List districts,geo.read,True,False,True,False
+POST,/api/records/districts,Create districts,geo.write,False,True,True,False
+PATCH,/api/records/districts/{id},Edit districts,geo.write,True,True,True,False
+DELETE,/api/records/districts/{id},Deactivate districts,geo.write,True,False,True,False
+GET,/api/records/operating_regions,List operating_regions,geo.read,True,False,True,False
+POST,/api/records/operating_regions,Create operating_regions,geo.write,False,True,True,False
+PATCH,/api/records/operating_regions/{id},Edit operating_regions,geo.write,True,True,True,False
+GET,/api/records/closures,List closures,orders.read,True,False,True,False
+POST,/api/records/closures,Create closures,settings.write,False,True,True,False
+PATCH,/api/records/closures/{id},Edit closures,settings.write,True,True,True,False
+DELETE,/api/records/closures/{id},Delete closures,settings.write,True,False,True,False
+GET,/api/records/recurring_bookings,List recurring_bookings,orders.read,True,False,True,False
+POST,/api/records/recurring_bookings,Create recurring_bookings,orders.write,False,True,True,False
+PATCH,/api/records/recurring_bookings/{id},Edit recurring_bookings,orders.write,True,True,True,False
+DELETE,/api/records/recurring_bookings/{id},Deactivate recurring_bookings,orders.write,True,False,True,False
+GET,/api/records/incidents,List incidents,orders.read,True,False,True,False
+POST,/api/records/incidents,Create incidents,orders.write,False,True,True,False
+PATCH,/api/records/incidents/{id},Edit incidents,orders.write,True,True,True,False
+GET,/api/records/quick_replies,List quick_replies,whatsapp.read,True,False,True,False
+POST,/api/records/quick_replies,Create quick_replies,whatsapp.write,False,True,True,False
+PATCH,/api/records/quick_replies/{id},Edit quick_replies,whatsapp.write,True,True,True,False
+DELETE,/api/records/quick_replies/{id},Deactivate quick_replies,whatsapp.write,True,False,True,False
+GET,/api/records/message_templates,List message_templates,whatsapp.read,True,False,True,False
+POST,/api/records/message_templates,Create message_templates,settings.write,False,True,True,False
+PATCH,/api/records/message_templates/{id},Edit message_templates,settings.write,True,True,True,False
+DELETE,/api/records/message_templates/{id},Deactivate message_templates,settings.write,True,False,True,False
+GET,/api/records/expense_categories,List expense_categories,finance.read,True,False,True,False
+POST,/api/records/expense_categories,Create expense_categories,finance.write,False,True,True,False
+PATCH,/api/records/expense_categories/{id},Edit expense_categories,finance.write,True,True,True,False
+DELETE,/api/records/expense_categories/{id},Deactivate expense_categories,finance.write,True,False,True,False
+GET,/api/records/suppliers,List suppliers,inventory.read,True,False,True,False
+POST,/api/records/suppliers,Create suppliers,inventory.write,False,True,True,False
+PATCH,/api/records/suppliers/{id},Edit suppliers,inventory.write,True,True,True,False
+DELETE,/api/records/suppliers/{id},Deactivate suppliers,inventory.write,True,False,True,False
+GET,/api/records/inventory_items,List inventory_items,inventory.read,True,False,True,False
+POST,/api/records/inventory_items,Create inventory_items,inventory.write,False,True,True,False
+PATCH,/api/records/inventory_items/{id},Edit inventory_items,inventory.write,True,True,True,False
+DELETE,/api/records/inventory_items/{id},Deactivate inventory_items,inventory.write,True,False,True,False
+GET,/api/records/equipment,List equipment,inventory.read,True,False,True,False
+POST,/api/records/equipment,Create equipment,inventory.write,False,True,True,False
+PATCH,/api/records/equipment/{id},Edit equipment,inventory.write,True,True,True,False
+GET,/api/records/maintenance_records,List maintenance_records,inventory.read,True,False,True,False
+POST,/api/records/maintenance_records,Create maintenance_records,inventory.write,False,True,True,False
+PATCH,/api/records/maintenance_records/{id},Edit maintenance_records,inventory.write,True,True,True,False
+GET,/api/records/subscription_plans,List subscription_plans,growth.read,True,False,True,False
+POST,/api/records/subscription_plans,Create subscription_plans,growth.write,False,True,True,False
+PATCH,/api/records/subscription_plans/{id},Edit subscription_plans,growth.write,True,True,True,False
+DELETE,/api/records/subscription_plans/{id},Deactivate subscription_plans,growth.write,True,False,True,False
+GET,/api/records/rewards,List rewards,growth.read,True,False,True,False
+POST,/api/records/rewards,Create rewards,growth.write,False,True,True,False
+PATCH,/api/records/rewards/{id},Edit rewards,growth.write,True,True,True,False
+DELETE,/api/records/rewards/{id},Deactivate rewards,growth.write,True,False,True,False
+GET,/api/records/campaigns,List campaigns,growth.read,True,False,True,False
+POST,/api/records/campaigns,Create campaigns,growth.write,False,True,True,False
+PATCH,/api/records/campaigns/{id},Edit campaigns,growth.write,True,True,True,False
+GET,/api/records/report_definitions,List report_definitions,reports.read,True,False,True,False
+POST,/api/records/report_definitions,Create report_definitions,reports.write,False,True,True,False
+PATCH,/api/records/report_definitions/{id},Edit report_definitions,reports.write,True,True,True,False
+DELETE,/api/records/report_definitions/{id},Delete report_definitions,reports.write,True,False,True,False
+GET,/api/team/day,My work for a day,team.portal,True,False,True,False
+GET,/api/team/upcoming,My next two weeks and recent completed work,team.portal,False,False,True,False
+GET,/api/team/orders/{id},One of my orders,team.portal,True,False,True,False
+POST,/api/team/orders/{id}/accept,Accept an assignment,team.portal,True,False,True,False
+POST,/api/team/orders/{id}/advance,Move my order one step forward. Repeating a step is safe,team.portal,True,True,True,False
+POST,/api/team/orders/{id}/vehicles/{car},Start or finish washing one car of my order,team.portal,True,True,True,False
+POST,/api/team/orders/{id}/media,Upload a photo for my order,team.portal,True,False,True,False
+POST,/api/team/orders/{id}/notes,Add a note,team.portal,True,True,True,False
+POST,/api/team/orders/{id}/incident,Report a problem,team.portal,True,True,True,False
+POST,/api/team/orders/{id}/payment,"Record money collected on site, up to the amount due",team.portal,True,True,True,False
+POST,/api/team/attendance,Check in or out,team.portal,False,True,True,False
+GET,/api/attendance,Attendance for a period,workforce.read,True,False,True,False
+PUT,/api/attendance,Correct attendance with a reason,workforce.write,False,True,True,False
+GET,/api/conversations,Inbox,whatsapp.read,True,False,True,False
+POST,/api/conversations,Open a conversation for a customer,whatsapp.write,False,True,True,False
+GET,/api/conversations/{id},"Messages, customer and orders",whatsapp.read,True,False,True,False
+PATCH,/api/conversations/{id},Change status or assignee,whatsapp.write,True,True,True,False
+POST,/api/conversations/{id}/read,Mark as read,whatsapp.read,True,False,True,False
+POST,/api/conversations/{id}/messages,Send a message or approved template,whatsapp.write,True,True,True,False
+POST,/api/conversations/{id}/notes,"Internal note, never sent",whatsapp.write,True,True,True,False
+POST,/api/conversations/{id}/assist,Booking details found so far and a suggested reply,whatsapp.read,True,False,True,False
+POST,/api/messages/{id}/retry,Send a failed message again after a person checked it,whatsapp.write,True,False,True,False
+GET,/api/whatsapp/agents,People who can take conversations,whatsapp.read,False,False,True,False
+POST,/api/dev/whatsapp/inbound,Simulate a customer message (development only),whatsapp.write,False,True,True,False

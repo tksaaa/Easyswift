@@ -1,152 +1,180 @@
 {
-  "checked": "2026-12-24T07:33:42.221Z",
+  "checked": "2026-12-24T08:49:25.983Z",
   "out": [
-    {
-      "path": "/",
-      "status": 200,
-      "ok": true,
-      "ms": 1813,
-      "bytes": 11070
-    },
     {
       "path": "/en",
       "status": 200,
       "ok": true,
-      "ms": 1032,
-      "bytes": 9174
-    },
-    {
-      "path": "/services",
-      "status": 200,
-      "ok": true,
-      "ms": 755,
-      "bytes": 8961
+      "ms": 1960,
+      "bytes": 31021
     },
     {
       "path": "/en/services",
       "status": 200,
       "ok": true,
-      "ms": 834,
-      "bytes": 7352
+      "ms": 2101,
+      "bytes": 22442
     },
     {
-      "path": "/coverage",
+      "path": "/",
       "status": 200,
       "ok": true,
-      "ms": 1268,
-      "bytes": 4978
+      "ms": 2107,
+      "bytes": 41695
     },
     {
-      "path": "/en/coverage",
+      "path": "/services",
       "status": 200,
       "ok": true,
-      "ms": 750,
-      "bytes": 4346
+      "ms": 3608,
+      "bytes": 31789
     },
     {
       "path": "/how-it-works",
       "status": 200,
       "ok": true,
-      "ms": 1087,
-      "bytes": 5467
+      "ms": 1236,
+      "bytes": 8687
+    },
+    {
+      "path": "/en/coverage",
+      "status": 200,
+      "ok": true,
+      "ms": 1238,
+      "bytes": 6194
+    },
+    {
+      "path": "/coverage",
+      "status": 200,
+      "ok": true,
+      "ms": 1241,
+      "bytes": 7130
     },
     {
       "path": "/contact",
       "status": 200,
       "ok": true,
-      "ms": 2254,
-      "bytes": 5542
-    },
-    {
-      "path": "/about",
-      "status": 200,
-      "ok": true,
-      "ms": 820,
-      "bytes": 4747
-    },
-    {
-      "path": "/faq",
-      "status": 200,
-      "ok": true,
-      "ms": 920,
-      "bytes": 4624
-    },
-    {
-      "path": "/sitemap.xml",
-      "status": 200,
-      "ok": true,
-      "ms": 512,
-      "bytes": 3254
+      "ms": 1236,
+      "bytes": 7694
     },
     {
       "path": "/robots.txt",
       "status": 200,
       "ok": true,
-      "ms": 443,
+      "ms": 529,
       "bytes": 115
     },
     {
-      "path": "/wash.webp",
+      "path": "/sitemap.xml",
       "status": 200,
       "ok": true,
-      "ms": 2431,
-      "bytes": 131314
+      "ms": 533,
+      "bytes": 3254
+    },
+    {
+      "path": "/about",
+      "status": 200,
+      "ok": true,
+      "ms": 799,
+      "bytes": 6899
+    },
+    {
+      "path": "/faq",
+      "status": 200,
+      "ok": true,
+      "ms": 807,
+      "bytes": 6776
     },
     {
       "path": "/site.css",
       "status": 200,
       "ok": true,
-      "ms": 508,
-      "bytes": 9924
+      "ms": 613,
+      "bytes": 26398
+    },
+    {
+      "path": "/wash.webp",
+      "status": 200,
+      "ok": true,
+      "ms": 6332,
+      "bytes": 131314
     },
     {
       "path": "/brand/logo-180.png",
       "status": 200,
       "ok": true,
-      "ms": 565,
+      "ms": 6337,
       "bytes": 25773
     },
     {
       "path": "/theme.js",
       "status": 200,
       "ok": true,
-      "ms": 282,
-      "bytes": 1279
+      "ms": 6338,
+      "bytes": 6987
+    },
+    {
+      "path": "/api/orders",
+      "status": 404,
+      "ok": true,
+      "ms": 360,
+      "bytes": 13
     },
     {
       "path": "/fonts/plex-ar-700.woff2",
       "status": 200,
       "ok": true,
-      "ms": 675,
+      "ms": 1288,
       "bytes": 44280
     },
     {
       "path": "/app",
       "status": 404,
       "ok": true,
-      "ms": 290,
+      "ms": 1291,
       "bytes": 13
     },
     {
       "path": "/team",
       "status": 404,
       "ok": true,
-      "ms": 268,
-      "bytes": 13
-    },
-    {
-      "path": "/api/orders",
-      "status": 404,
-      "ok": true,
-      "ms": 270,
+      "ms": 1292,
       "bytes": 13
     },
     {
       "path": "https://www.easyswift.online/en/services",
       "status": 301,
       "ok": true,
-      "ms": 921,
+      "ms": 619,
       "bytes": 0
+    },
+    {
+      "path": "/wash-poster.webp",
+      "status": 200,
+      "ok": true,
+      "ms": 1578,
+      "bytes": 82784
+    },
+    {
+      "path": "/wash.mp4",
+      "status": 206,
+      "ok": true,
+      "ms": 1598,
+      "bytes": 1024
+    },
+    {
+      "path": "/wash.webm",
+      "status": 206,
+      "ok": true,
+      "ms": 1606,
+      "bytes": 1024
+    },
+    {
+      "path": "/wash.js",
+      "status": 200,
+      "ok": true,
+      "ms": 324,
+      "bytes": 2149
     }
   ]
 }

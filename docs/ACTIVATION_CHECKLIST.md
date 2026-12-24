@@ -2,7 +2,7 @@
 
 Everything outside the code, in a sensible order. Do each on **staging** first. Never send a key in chat, email or a GitHub issue: type it into the place named here.
 
-State today: every line below is **not activated**.
+The public Worker, production D1 and both public hostnames are live. Private services and provider integrations have no verified activation. The price entries are planning notes. Verify each rate and allowance before enabling a service.
 
 | # | Service | Why | Cost | You need |
 |---|---|---|---|---|

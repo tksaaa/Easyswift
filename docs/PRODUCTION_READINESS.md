@@ -9,7 +9,7 @@
 | Code, tests, build | Passed locally |
 | Backup restored | Passed locally. Not on Cloudflare |
 | Staging | Not created |
-| Cloudflare Access, custom domains | Not configured |
+| Cloudflare Access, custom domains | Public domains active. Access and private hosts pending |
 | WhatsApp with Meta | Not connected |
 | Real services and prices | Loaded from the published list |
 | Hours, 40 minutes per car, three-car rule | Entered |
