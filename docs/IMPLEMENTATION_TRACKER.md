@@ -24,7 +24,7 @@ All phases that can be done without the owner's accounts are built and committed
 | Import | Done | Integration | Owner's files |
 | Public site, four themes | Done | Browser | Content, publishing |
 | Backup and restore | Done | Integration, local drill | Drill on Cloudflare |
-| CI, deployment files | Done | Commands run locally, dry run | GitHub run, accounts |
+| CI, deployment files | Done | GitHub Actions, dry run | Accounts |
 
 ## Known gaps
 

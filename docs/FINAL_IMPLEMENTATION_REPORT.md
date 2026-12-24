@@ -46,7 +46,7 @@ Main decisions:
 | Restore drill | Passed: 87 tables, 3,733 rows, 73 seconds |
 | Visual check with axe (WCAG 2.1 A and AA rules) | 0 issues in blue, sand, pearl and night, at desktop, tablet and phone size |
 | Security review | By hand: sign-in, permissions, uploads, webhook, administration. One fault found and fixed |
-| GitHub Actions | See the repository's Actions tab |
+| GitHub Actions | The first run failed on the document check only, because the script needed a newer Node than CI has. Fixed; later runs are in the Actions tab |
 
 Automatic accessibility rules find only part of the problems. No screen reader and no real phone was used.
 
