@@ -314,7 +314,9 @@ footer nav{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem}
 .scene video{display:block;width:100%;height:auto;aspect-ratio:1280/608;background:white}
 .film-caption{color:#102849;background:white;padding:clamp(1.3rem,3vw,2.5rem) .5rem 0;text-align:center;font-size:clamp(1.3rem,3vw,2.6rem);font-weight:700;line-height:1.35;text-wrap:balance}
 .film-caption:after{content:"";display:block;width:2.8em;height:.095em;background:var(--beam);border-radius:50%;margin:.18em auto 0;transform:rotate(-2deg)}
-.scene:not(.ready) .stages,.scene:not(.ready) .film-caption{display:none}
+.scene:not(.ready) .film-caption{display:none}
+.scene .film-surface{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;border-radius:inherit;cursor:pointer}
+.scene .film-surface:focus-visible{outline:3px solid var(--night);outline-offset:-5px}
 a.watch{display:flex;align-items:center;gap:.45rem;color:white;text-decoration:none;font-weight:600;font-size:.98rem;min-height:44px;padding-inline:1rem;border-inline-start:1px solid #ffffff60;text-shadow:0 1px 5px #000}
 a.watch .ic,a.watch:hover{color:var(--beam)}
 @media(max-width:740px){
@@ -324,24 +326,10 @@ a.watch .ic,a.watch:hover{color:var(--beam)}
  .hero .slider span{gap:.4rem}
  .hero .slider i{width:36px}
  .reveal .wrap{width:96%}
- .scene .stages{padding:.5rem .3rem}
- .scene .stages button{font-size:clamp(.73rem,3.2vw,.9rem);line-height:1.3}
- .scene .stages .play{flex-basis:40px;height:40px;min-height:40px}
  .film-caption{padding-top:1.6rem;padding-bottom:.5rem}
 }
 @media(max-width:365px){.hero .slider i{width:18px}.hero .slider{gap:.45rem}}
 @media(prefers-reduced-motion:no-preference){.film-caption.changed{animation:arrive .42s ease-out}}
-.stages{display:flex;align-items:center;gap:.5rem;padding:.9rem 1.1rem;background:#07152c;position:relative}
-.stages:before{content:"";position:absolute;inset-block-start:0;inset-inline:0;height:3px;background:var(--beam);transform-origin:left;transform:scaleX(var(--done,0))}
-:dir(rtl)>.stages:before{transform-origin:right}
-.stages button{flex:1;min-height:44px;border-radius:30px;font-weight:600;color:#d4e1f3;padding:.3rem .5rem;transition:background .25s,color .25s}
-.stages button:hover{background:#ffffff1c}
-.stages [aria-current]{background:var(--beam);color:#091c36}
-.stages [aria-current]:hover{background:var(--beam)}
-.stages .play{flex:0 0 46px;height:46px;border-radius:50%;border:1px solid #ffffff70;display:grid;place-items:center}
-.play:before{content:"";width:20px;height:20px;background:currentColor;clip-path:polygon(22% 8%,92% 50%,22% 92%)}
-.play[data-state=pause]:before{clip-path:polygon(16% 10%,40% 10%,40% 90%,60% 90%,60% 10%,84% 10%,84% 90%,16% 90%)}
-.play[data-state=replay]:before{width:24px;height:24px;clip-path:none;background:none;border:0;content:"↻";font:700 1.5rem/24px Inter,sans-serif;text-align:center}
 .float{position:fixed;z-index:5;inset-block-end:max(1rem,env(safe-area-inset-bottom));inset-inline:1rem;display:none;align-items:center;justify-content:center;gap:.6rem;min-height:3.3rem;border-radius:100px;background:var(--cta);color:var(--on-cta);font-weight:700;text-decoration:none;box-shadow:0 8px 28px #0005;visibility:hidden;transform:translateY(160%);transition:transform .35s cubic-bezier(.16,.78,.27,1),visibility .35s}
 .float.show{visibility:visible;transform:none}
 .steps li:not(:last-child):after{content:"";position:absolute;inset-block-start:28px;inset-inline-start:66px;width:calc(100% - 130px);border-block-start:2px dashed var(--gold);opacity:.75}
@@ -361,7 +349,7 @@ a.watch .ic,a.watch:hover{color:var(--beam)}
 @keyframes drift{to{transform:translateX(-1440px)}}
 @keyframes trail{from{width:0}}
 @media(max-width:1080px){.steps li:nth-child(2):after{display:none}}
-@media(max-width:740px){.float{display:flex}.pitch{justify-content:center;text-align:center}.scene{border-radius:1.1rem}.stages{padding:.7rem .6rem;gap:.15rem}.stages button{font-size:.88rem;padding-inline:.2rem}.js .slider{inset-block-end:1.9rem}.hero{padding-block-end:2.6rem}}
+@media(max-width:740px){.float{display:flex}.pitch{justify-content:center;text-align:center}.scene{border-radius:1.1rem}.js .slider{inset-block-end:1.9rem}.hero{padding-block-end:2.6rem}}
 @media(max-width:530px){.steps li:after{display:none}}
 @media(min-width:741px){.js .slider{inset-block-end:clamp(2.6rem,5vw,4.6rem)}}
 @media print{.float,.waves,.bubble{display:none}}

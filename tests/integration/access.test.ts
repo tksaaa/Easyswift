@@ -101,6 +101,8 @@ it("only serves public documents on the standalone production hosts", async () =
   const markup = await home.text();
   expect(markup).toContain("A car wash at your door");
   expect(markup).toContain('src="/wash.mp4"');
+  expect(markup).toContain("loop muted playsinline");
+  expect(markup).not.toContain('class="stages"');
   for (const path of ["/wash.js", "/wash.mp4", "/wash.webm", "/wash-poster.webp", "/mobile.webp"]) expect(await (await visit(path)).text()).toBe("asset");
   expect((await visit("/unlisted.mp4")).status).toBe(404);
   const partial = (range: string) => storefront.request("https://easyswift.online/wash.mp4", { headers: { range } }, env);

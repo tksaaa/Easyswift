@@ -42,26 +42,32 @@ test("visitors can browse photos, filter services and prepare a vehicle-specific
   await ctx.close();
 });
 
-test("the wash film stays still for reduced motion, allows chapter selection and replays on request", async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+test("the wash film loops automatically without a toolbar and respects motion preferences", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
   const page = await ctx.newPage();
-  await page.goto("/en?preview=1");
-  await page.locator(".slider .watch").click();
+  await page.goto("/?preview=1#wash");
   const film = page.locator("#wash video");
+  await film.scrollIntoViewIfNeeded();
   await expect(film).toBeInViewport();
+  await expect(page.locator("#wash .stages, #wash [data-at], #wash video[controls]")).toHaveCount(0);
+  await expect(film).toHaveJSProperty("loop", true);
+  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.1);
+  await film.evaluate((v: HTMLVideoElement) => { v.currentTime = 6; });
+  await expect(page.locator(".film-caption span:visible")).toHaveAttribute("data-start", "5.4");
+  await film.evaluate((v: HTMLVideoElement) => { v.currentTime = v.duration - 1; });
+  await expect(page.locator(".film-caption span:visible")).toHaveAttribute("data-start", "11.7");
+  await expect(page.locator(".film-caption span:visible")).toHaveAttribute("data-start", "0");
+  await expect(film).toHaveJSProperty("paused", false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/en?preview=1#wash");
+  await film.scrollIntoViewIfNeeded();
+  await expect(page.locator(".scene.ready")).toBeVisible();
   await expect(film).toHaveJSProperty("paused", true);
-  await page.getByRole("button", { name: "Foam", exact: true }).click();
-  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2);
+  await page.locator(".slider .watch").click();
+  await expect(film).toHaveJSProperty("paused", false);
+  await page.getByRole("button", { name: "Pause", exact: true }).press("Space");
   await expect(film).toHaveJSProperty("paused", true);
-  await expect(page.locator(".stages [aria-current]")).toHaveText("Foam");
-  await page.getByRole("button", { name: "After", exact: true }).click();
-  await expect(page.locator(".stages [aria-current]")).toHaveText("After");
-  const play = page.locator(".stages .play");
-  await play.click();
-  await expect(play).toHaveAttribute("data-state", "replay");
-  await play.click();
-  await expect(play).toHaveAttribute("data-state", "pause");
-  await play.click();
-  await expect(film).toHaveJSProperty("paused", true);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(film).toHaveJSProperty("paused", false);
   await ctx.close();
 });

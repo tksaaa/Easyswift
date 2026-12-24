@@ -1,70 +1,61 @@
 "use strict";
-// The short, silent film is rendered offline so visiting phones never run the 3D scene.
+// Load the silent film when it comes into view. Native looping keeps the
+// playback clock running across cuts without replacing the video element.
 document.addEventListener("DOMContentLoaded", () => {
   const scene = document.querySelector(".scene");
   if (!scene) return;
-  const video = scene.querySelector("video"), toggle = scene.querySelector(".play");
-  const caption = scene.querySelector(".film-caption"), steps = Array.from(scene.querySelectorAll("[data-at]"));
+  const video = scene.querySelector("video");
+  const surface = scene.querySelector(".film-surface");
+  const caption = scene.querySelector(".film-caption");
+  const cues = Array.from(caption.children);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let started = false, resume = false, visible = false;
+  let active, requested = !reduced.matches, inView = false;
+
   function update() {
-    const stage = steps.filter((step) => video.currentTime >= Number(step.dataset.at)).pop() || steps[0];
-    for (const step of steps) {
-      if (step === stage) step.setAttribute("aria-current", "step");
-      else step.removeAttribute("aria-current");
-    }
-    if (caption.textContent !== stage.dataset.caption) {
-      caption.textContent = stage.dataset.caption;
+    const cue = cues.filter(item => Number(item.dataset.start) <= video.currentTime).pop();
+    if (active !== cue) {
+      if (active) active.hidden = true;
+      active = cue;
+      active.hidden = false;
       caption.classList.remove("changed");
       requestAnimationFrame(() => caption.classList.add("changed"));
     }
-    const state = video.ended ? "replay" : video.paused ? "play" : "pause";
-    toggle.dataset.state = state;
-    toggle.setAttribute("aria-label", toggle.dataset[state]);
-    scene.style.setProperty("--done", String(video.currentTime / video.duration || 0));
+    surface.setAttribute("aria-label", video.paused ? surface.dataset.play : surface.dataset.pause);
   }
   function play() {
-    started = true;
-    resume = false;
+    // A tap on the film can also start playback on devices blocking autoplay.
     video.play().catch(update);
   }
-  toggle.addEventListener("click", () => {
-    if (video.paused) play();
-    else { resume = false; video.pause(); }
+  function resume() {
+    if (requested && inView && !document.hidden && video.paused) play();
+  }
+  surface.addEventListener("click", () => {
+    requested = video.paused;
+    if (requested) play();
+    else video.pause();
   });
-  let pending = null;
-  video.addEventListener("loadedmetadata", () => {
-    if (pending !== null) { video.currentTime = pending; pending = null; }
+  document.querySelector(".watch")?.addEventListener("click", () => {
+    requested = true;
+    play();
   });
-  steps.forEach((step) => step.addEventListener("click", () => {
-    started = true;
-    resume = false;
-    if (reduced.matches) video.pause();
-    const target = Number(reduced.matches ? step.dataset.still : step.dataset.at);
-    if (video.readyState === 0) {
-      pending = target;
-      video.preload = "auto";
-    } else video.currentTime = target;
-    if (!reduced.matches) play();
-    update();
-  }));
-  for (const type of ["timeupdate", "seeked", "play", "pause", "ended", "loadedmetadata"]) video.addEventListener(type, update);
-  video.addEventListener("error", () => { video.controls = true; scene.classList.remove("ready"); });
-  video.controls = false;
+  reduced.addEventListener("change", () => {
+    requested = !reduced.matches;
+    if (requested) resume();
+    else video.pause();
+  });
   video.muted = true;
+  for (const type of ["timeupdate", "seeked", "play", "pause"]) video.addEventListener(type, update);
+  surface.hidden = false;
   scene.classList.add("ready");
   update();
-  function sync() {
-    if (!visible || document.hidden) {
-      if (!video.paused) { resume = true; video.pause(); }
-    } else if (!reduced.matches && (!started || resume)) play();
-  }
+  document.addEventListener("visibilitychange", resume);
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(([entry]) => {
-      visible = entry.intersectionRatio >= .45;
-      sync();
-    }, { threshold: [0, .45] }).observe(video);
-    document.addEventListener("visibilitychange", sync);
+      inView = entry.isIntersecting;
+      resume();
+    }).observe(video);
+  } else {
+    inView = true;
+    resume();
   }
-  reduced.addEventListener("change", () => { if (reduced.matches) { video.pause(); resume = false; } });
 });
