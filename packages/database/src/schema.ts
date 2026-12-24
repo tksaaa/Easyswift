@@ -194,7 +194,7 @@ export const orders = sqliteTable("orders", {
   uniqueIndex("orders_ref_uq").on(t.ref), uniqueIndex("orders_idem_uq").on(t.idempotency_key),
   index("orders_status_ix").on(t.status, t.scheduled_start), index("orders_sched_ix").on(t.scheduled_start), index("orders_created_ix").on(t.created_at),
   index("orders_customer_ix").on(t.customer_id, t.created_at), index("orders_zone_ix").on(t.zone_id, t.scheduled_start), index("orders_district_ix").on(t.district_id, t.scheduled_start),
-  index("orders_emp_ix").on(t.employee_id, t.scheduled_start), index("orders_team_ix").on(t.team_id, t.scheduled_start), index("orders_completed_ix").on(t.completed_at), index("orders_h3_ix").on(t.h3),
+  index("orders_emp_ix").on(t.employee_id, t.scheduled_start), index("orders_team_ix").on(t.team_id, t.scheduled_start), index("orders_completed_ix").on(t.completed_at), index("orders_day_ix").on(sql`COALESCE("scheduled_start", "created_at")`), index("orders_customer_done_ix").on(t.customer_id, t.completed_at), index("orders_h3_ix").on(t.h3),
   check("orders_status_ck", sql`${t.status} in ('draft','pending_confirmation','confirmed','scheduled','assigned','on_the_way','arrived','washing','quality_check','completed','cancelled')`),
   check("orders_money_ck", sql`${t.subtotal_minor} >= 0 and ${t.travel_fee_minor} >= 0 and ${t.discount_minor} >= 0 and ${t.tax_minor} >= 0 and ${t.total_minor} >= 0`),
   check("orders_paid_ck", sql`${t.paid_minor} >= 0 and ${t.paid_minor} - ${t.refunded_minor} <= ${t.total_minor}`),
