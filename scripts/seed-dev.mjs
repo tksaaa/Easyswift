@@ -89,8 +89,22 @@ await rec("quick_replies", { title: "ترحيب", body_ar: "أهلاً بك في
 await rec("campaigns", { name: "حملة تجريبية", channel: "instagram", tracking_code: "TEST1", starts_on: dayAt(-20), budget_minor: 50000, status: "active" }); await rec("promotions", { code: "TEST10", name: "عرض تجريبي", kind: "percent", value: 10, starts_on: dayAt(-20) }); await rec("rewards", { name_en: "Test reward", name_ar: "مكافأة تجريبية", points: 100, value_minor: 2000 });
 await post("/reports", { kind: "weekly", language: "ar" }, true);
 /* Agent: conversations answered by the built-in analyst, drafts and one open request. No provider is contacted. */
-const ai = [], talk = async (text) => { const r = await post("/ai/messages", { text, model: "local:analyst" }, true); for (let k = 0; k < 60; k++) { const t = await call("GET", `/ai/tasks/${r.task_id}`); if (["completed", "failed", "cancelled", "waiting_approval"].includes(t.status)) return r.conversation_id; await new Promise((q) => setTimeout(q, 500)); } throw new Error("agent task did not finish"); };
-for (const q of ["كيف كان أداء اليوم؟", "حلل الثلاث أشهر الماضية: هل نحتاج سيارة خدمة ثانية؟", "اكتب خطة محتوى لمدة 30 يوماً"]) ai.push(`c/${await talk(q)}`);
+// Enqueue the complete sample set before polling. A second send during a
+// one-message local queue flush could previously stall the next fixture.
+const ai = [], samples = [];
+for (const text of ["كيف كان أداء اليوم؟", "حلل الثلاث أشهر الماضية: هل نحتاج سيارة خدمة ثانية؟", "اكتب خطة محتوى لمدة 30 يوماً"]) {
+  samples.push(await post("/ai/messages", { text, model: "local:analyst" }));
+}
+for (const sample of samples) {
+  const until = Date.now() + 90_000;
+  for (;;) {
+    const task = await call("GET", `/ai/tasks/${sample.task_id}`);
+    if (task.status === "completed") break;
+    if (!["created", "planning", "running"].includes(task.status) || Date.now() >= until) throw new Error(`Local analyst stopped at ${task.status} for ${sample.task_id}`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  ai.push(`c/${sample.conversation_id}`);
+}
 for (const [kind, title, format] of [["image", "إعلان الباقة الشهرية", "post"], ["video", "فيديو قصير تجريبي", "reel"]]) ai.push(`studio/${(await post("/ai/projects", { kind, title, format, ...(kind === "video" ? { seconds: 15 } : {}) })).id}`);
 await call("POST", `/ai/${ai[3].replace("studio", "projects")}/compose`, {});
 await post("/ai/memory", { category: "marketing", title: "أسلوب الرسائل", body: "رسائل قصيرة ومهذبة وبدون مبالغة." });

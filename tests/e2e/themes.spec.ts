@@ -18,3 +18,50 @@ test("the dashboard switches to the sand theme and remembers it", async ({ brows
   await page.getByRole("button", { name: t("u.theme"), exact: true }).click(); await page.getByRole("menuitem", { name: t("u.th_sand") }).click(); await expect(page.locator("html")).toHaveAttribute("data-theme", "sand");
   await page.reload(); await expect(page.locator("main h1")).toBeVisible(); expect(await page.evaluate(ground)).not.toBe(before); await accessible(page); await ctx.close();
 });
+
+test("visitors can browse photos, filter services and prepare a vehicle-specific WhatsApp request", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.goto("/?preview=1");
+  await page.locator(".slider button").last().click();
+  await expect(page.locator(".gallery")).toHaveAttribute("data-slide", "1");
+  await page.locator(".actions .ghost").click();
+  await page.getByRole("button", { name: "الباقات", exact: true }).click();
+  await expect(page.locator(".service:visible")).toHaveCount(3);
+  const offer = page.locator(".service.polish");
+  await offer.locator("summary").click();
+  await expect(offer.locator(".includes")).toContainText("تنظيف المحرك");
+  await offer.getByRole("button", { name: /فورويل/ }).click();
+  const url = new URL((await offer.locator(".reserve").getAttribute("href"))!);
+  expect(url.origin).toBe("https://wa.me");
+  expect(url.searchParams.get("text")).toContain("الباقة الذهبية · فورويل");
+  await page.getByRole("button", { name: "الباقة الشهرية", exact: true }).click();
+  await expect(page.locator(".service:visible")).toHaveCount(1);
+  await expect(page.locator(".monthly .terms")).toBeVisible();
+  await accessible(page);
+  await ctx.close();
+});
+
+test("the wash film stays still for reduced motion, allows chapter selection and replays on request", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.goto("/en?preview=1");
+  await page.locator(".slider .watch").click();
+  const film = page.locator("#wash video");
+  await expect(film).toBeInViewport();
+  await expect(film).toHaveJSProperty("paused", true);
+  await page.getByRole("button", { name: "Foam", exact: true }).click();
+  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2);
+  await expect(film).toHaveJSProperty("paused", true);
+  await expect(page.locator(".stages [aria-current]")).toHaveText("Foam");
+  await page.getByRole("button", { name: "After", exact: true }).click();
+  await expect(page.locator(".stages [aria-current]")).toHaveText("After");
+  const play = page.locator(".stages .play");
+  await play.click();
+  await expect(play).toHaveAttribute("data-state", "replay");
+  await play.click();
+  await expect(play).toHaveAttribute("data-state", "pause");
+  await play.click();
+  await expect(film).toHaveJSProperty("paused", true);
+  await ctx.close();
+});

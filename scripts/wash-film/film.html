@@ -1,0 +1,51 @@
+<!doctype html><body style="margin:0"><canvas id=c></canvas><script>
+const V=(x,y,z)=>[x,y,z],add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),len=a=>Math.hypot(...a),nor=a=>mul(a,1/len(a)),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mix=(a,b,p)=>Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*p):a+(b-a)*p;
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),at=(t,a,b)=>cl((t-a)/(b-a)),soft=p=>p*p*(3-2*p),out=p=>1-Math.pow(1-p,3);
+const ik=(a,b,l1,l2,hint)=>{let d=sub(b,a),L=Math.min(len(d),l1+l2-.004);d=nor(d);const x=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-x*x));let n=sub(hint,mul(d,dot(hint,d)));n=nor(n);return add(add(a,mul(d,x)),mul(n,h));};
+const VANA=122*Math.PI/180,VANP=[-1.35,-5.9,0];
+function state(t){
+  const s={T:t}; const cp=out(at(t,0,2.5)); const cx=-15*(1-cp); s.carP=[cx,0,.012*Math.sin(at(t,1.9,2.9)*Math.PI*2)*(1-at(t,1.9,2.9))]; s.spinC=-cx/.4; s.steer=.42*soft(at(t,1.5,2.4));
+  const vp=out(at(t,2.2,4.7)),vd=-13*(1-vp); s.vanP=[VANP[0]+Math.cos(VANA)*vd,VANP[1]+Math.sin(VANA)*vd,0]; s.vanA=VANA; s.spinV=-vd/.35;
+  s.dirt=1-at(t,8.7,8.95); s.fIn=at(t,6,8.75); s.fOut=1.6*at(t,9.35,12); s.wet=at(t,9.4,10.6); s.gleam=at(t,12.35,13.5);
+  s.spray=at(t,5.85,6)*(1-at(t,8.75,8.9)); s.water=at(t,9.2,9.35)*(1-at(t,12,12.15));
+  // where the washer stands and looks
+  const wp=at(t,4.5,5.75); const base=mix([-3.85,3.15],[-.50,2.42],soft(wp)); s.showMan=t>4.45?1:0; const walk=wp>0&&wp<1;
+  const sw=t<9.05?at(t,6,8.7):at(t,9.35,11.95); const wave=Math.sin(sw*Math.PI*7);
+  let aim=[mix(1.95,-1.75,soft(sw)),.80-.10*Math.abs(wave),1.18+.36*wave*(.55+.45*sw)]; if(t<5.9) aim=[1.95,.8,1.2]; const down=soft(at(t,12.1,12.7));
+  const toCar=nor([aim[0]-base[0],aim[1]-base[1],0]), wk=nor([3.35,-.73,0]); let f=nor(mix(wk,toCar,soft(at(t,5.3,5.9)))); f=nor(mix(f,nor([.35,-1,0]),.35)); s.fwd=f; const rt=[-f[1],f[0],0];
+  const ph=wp*Math.PI*2*2.6,sg=walk?1:0,bob=walk?.018*Math.cos(ph*2):.004*Math.sin(t*2.2); const P=[base[0],base[1],.93+bob]; const lean=walk?.05:.07;
+  const loc=(x,y,z)=>add(add(P,mul(f,x)),add(mul(rt,y),[0,0,z]));
+  const J=[]; J[0]=P; J[1]=loc(lean*.7,0,.40); J[2]=loc(lean*1.05,0,.63); J[3]=loc(lean*1.25+.015,0,.785); J[4]=loc(lean,-.185,.52); J[5]=loc(lean,.185,.52); // 4 right, 5 left
+  const hr0=loc(.22,-.20,.20),hl0=loc(.46,-.02,.22); let dir=nor(sub(aim,J[4])); let hr=add(add(J[4],mul(dir,.27)),[0,0,-.20]), hl=add(add(J[4],mul(dir,.60)),add(mul(rt,.10),[0,0,-.14]));
+  const up=soft(at(t,5.4,5.95))*(1-down); hr=mix(hr0,hr,up); hl=mix(hl0,hl,up);
+  // after the rinse the free arm goes up in a wave
+  const wv=soft(at(t,12.55,13.0)); hl=mix(hl,loc(.10,.40+.05*Math.sin(t*9),.95),wv);
+  J[8]=hr; J[9]=hl; J[6]=ik(J[4],hr,.29,.27,add(mul(rt,-1),[0,0,-.9])); J[7]=ik(J[5],hl,.29,.27,add(mul(rt,.9),[0,0,-.7]));
+  s.noz=up>.02?add(hr,mul(nor(mix(nor(sub(loc(1.2,-.1,-.25),hr0)),nor(sub(aim,hr)),up)),.80)):add(hr,mul(nor(sub(loc(1.2,-.1,-.25),hr0)),.80)); s.aim=aim;
+  for(const [k,y,o] of [[0,-.10,0],[1,.10,Math.PI]]){ J[10+k]=loc(0,y,-.03); let ft; if(walk){ const q=ph+o; ft=add([base[0],base[1],.115+.09*Math.max(0,Math.sin(q))],add(mul(f,.27*-Math.cos(q)),mul(rt,y*.9))); } else ft=add([base[0],base[1],.115],add(mul(f,k?.17:-.13),mul(rt,k?.15:-.15))); J[14+k]=ft; J[12+k]=ik(J[10+k],ft,.415,.415,add(f,mul(rt,k?.15:-.15))); }
+  s.J=J; const a=add(hr,[0,0,-.09]),e=[base[0]-1.9,base[1]+.75,.02]; s.hose=[a,add(a,[-.05,.10,-.38]),[base[0]-.18,base[1]+.30,.22],[base[0]-.42,base[1]+.46,.02],[base[0]-.85,base[1]+.42,.013],[base[0]-1.35,base[1]+.62,.013],e];
+  return s;
+}
+const VS=`#version 300 es
+void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0,1); }`;
+let gl,pr,tex,fbo,W,H,loc={};
+async function init(w,h){ W=w;H=h; const c=document.getElementById('c'); c.width=w;c.height=h; gl=c.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance'}); gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_float_blend'); const di=gl.getExtension('WEBGL_debug_renderer_info');
+  const mk=(v,f)=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));gl.attachShader(p,h);}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('link '+gl.getProgramInfoLog(p));return p;};
+  const t0=performance.now(); pr=mk(VS,await (await fetch('/scene.glsl')).text());  const n=gl.getProgramParameter(pr,gl.ACTIVE_UNIFORMS); for(let i=0;i<n;i++){const u=gl.getActiveUniform(pr,i);loc[u.name.replace('[0]','')]=gl.getUniformLocation(pr,u.name);}
+  const img=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.src='/logo.png';});
+  // the van's livery
+  const d=document.createElement('canvas'); d.width=4096;d.height=2048; const g=d.getContext('2d'); const X=x=>(x/5.4+.5)*4096,Y=z=>2048-z/2.7*2048; const f=x=>.60+.62*Math.pow(Math.max(0,(2.0-x)/4.6),2.1);
+  g.fillStyle='#22479b'; g.beginPath(); g.moveTo(X(2.7),Y(.60)); for(let x=2.7;x>=-2.7;x-=.05) g.lineTo(X(x),Y(f(x))); g.lineTo(X(-2.7),Y(0)); g.lineTo(X(2.7),Y(0)); g.fill(); g.strokeStyle='#f3b13c'; g.lineWidth=.03*758; g.beginPath(); for(let x=2.7;x>=-2.7;x-=.05) g.lineTo(X(x),Y(f(x)+.03)); g.stroke();
+  const r=.36*758; g.save(); g.beginPath(); g.arc(X(-1.38),Y(1.62),r,0,7); g.clip(); g.drawImage(img,X(-1.38)-r*1.03,Y(1.62)-r*1.03,r*2.06,r*2.06); g.restore(); g.fillStyle='#22479b'; g.font='700 128px "Segoe UI"'; g.textAlign='center'; g.fillText('easyswift.online',X(.14)-10,Y(1.30));
+  const T=(src,u)=>{const x=gl.createTexture();gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,x);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}; T(d,1);T(img,2);
+  tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0); return gl.getParameter(di?di.UNMASKED_RENDERER_WEBGL:gl.RENDERER)+' compile '+(performance.now()-t0|0)+'ms '+gl.getError(); }
+const CAMS={wide:{camP:[8.9,7.7,1.55],camT:[-.30,-1.30,1.18],camF:1.50,shift:[.012,-.024]},tall:t=>({camP:[8.9,7.7,1.55],camT:[-.30,-1.30,1.18],camF:2.28,shift:[.11-.36*soft(at(t,2.3,3.7))+.40*soft(at(t,4.5,5.8)),-.035]})};
+function render(t,spp,cam,shutter){ const px=new Float32Array(4),t0=performance.now(); gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,W,H);gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(pr);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.enable(gl.SCISSOR_TEST);
+  const c=typeof cam==='string'?CAMS[cam]:cam; const bh=Math.ceil(H/6);
+  for(let i=0;i<spp;i++){ const s={...state(t+((i+.5)/spp-.5)*shutter),...(typeof c==='function'?c(t):c)}; gl.uniform2f(loc.res,W,H);gl.uniform1i(loc.seed,i+1);gl.uniform1i(loc.decal,1);gl.uniform1i(loc.badge,2);
+    for(const k in s){ const l=loc[k]; if(!l) continue; const v=s[k]; if(k==='showMan') gl.uniform1i(l,v); else if(k==='J'||k==='hose') gl.uniform3fv(l,v.flat()); else if(Array.isArray(v)) v.length===2?gl.uniform2fv(l,v):gl.uniform3fv(l,v); else gl.uniform1f(l,v); }
+    for(let y=0;y<H;y+=bh){ gl.scissor(0,y,W,bh); gl.drawArrays(gl.TRIANGLES,0,3); if(i%2===1) gl.flush(); } if(i%4===3) gl.readPixels(W>>1,H-9,1,1,gl.RGBA,gl.FLOAT,px);  }
+  gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);gl.finish(); return performance.now()-t0; }
+const LUT=new Uint8ClampedArray(4097).map((_,i)=>{const x=i/4096;return Math.round(255*(x<.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-.055));});
+async function shoot(){ const a=new Float32Array(W*H*4); gl.readPixels(0,0,W,H,gl.RGBA,gl.FLOAT,a); const im=new ImageData(W,H),D=im.data; for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=((H-1-y)*W+x)*4,j=(y*W+x)*4,n=a[i+3]; for(let k=0;k<3;k++) D[j+k]=LUT[Math.min(4096,Math.max(0,a[i+k]/n*4096+Math.random()*3))|0]; D[j+3]=255; } const o=new OffscreenCanvas(W,H); o.getContext('2d').putImageData(im,0,0); const b=await o.convertToBlob({type:'image/png'}); return await new Promise(resolve=>{ const reader=new FileReader(); reader.onload=()=>resolve(reader.result.split(',')[1]); reader.readAsDataURL(b); }); }
+</script></body>

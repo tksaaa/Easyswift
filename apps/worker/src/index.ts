@@ -1,3 +1,4 @@
+import { siteAsset } from "./site/asset";
 import { secure } from "./headers";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
@@ -84,7 +85,7 @@ const shell = async (c: C) => { const r = await c.env.ASSETS.fetch(new URL("/ind
 app.get("/app", shell); app.get("/app/*", shell); app.get("/team", shell); app.get("/team/*", shell);
 app.get("*", async (c) => {
   const area = areaOf(c.env, new URL(c.req.url).hostname), path = new URL(c.req.url).pathname;
-  if (/\.\w{2,12}$/.test(path) && !["/sitemap.xml", "/robots.txt"].includes(path)) { const r = await c.env.ASSETS.fetch(c.req.raw); return secure(c, r, "site"); }
+  if (/\.\w{2,12}$/.test(path) && !["/sitemap.xml", "/robots.txt"].includes(path)) { const r = await siteAsset(c); return secure(c, r, "site"); }
   if (area === "app" || area === "team") return path === "/" ? c.redirect(`/${area}`) : c.text("Not found", 404);
   return secure(c, await site(c), "site");
 });

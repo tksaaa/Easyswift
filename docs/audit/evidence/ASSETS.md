@@ -1,1 +1,5 @@
 The homepage uses [A car gets washed with foam](https://unsplash.com/photos/a-car-gets-washed-with-foam-ZqbfqjE5BzY) by Amir Hossein Bakhtiari under the [Unsplash License](https://unsplash.com/license). Illustration of car care only. It does not depict EasySwift staff or a customer. Served locally as wash.webp. Brand source files remain unchanged.
+
+The blue coupe, interior brush, foam wheel, steam nozzle, microfiber and SUV photographs are AI-generated illustrations for the public catalogue. The mobile image is a smaller WebP rendition of the coupe. They carry no customer, employee or testimonial claim. Prices and inclusions come from D1.
+
+The silent 14-second wash film is an original WebGL rendering of a procedural SUV, service van, operator, foam and water. The official Arabic logo is used as the van decal and uniform badge. All visible captions are bilingual site copy. The film contains no frames, text, audio or other brand assets from the reference recording. The image shown before playback is a frame of the film.

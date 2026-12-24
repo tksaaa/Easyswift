@@ -26,7 +26,11 @@ async function finish(id: string): Promise<Row> {
   throw new Error("task did not finish");
 }
 async function say(c: Client, text: string, o: Row = {}) { const r = ok(await c.post("/ai/messages", { text, model: "local:analyst", ...o })), t = await finish(r.task_id), v = ok(await c.get(`/ai/conversations/${r.conversation_id}`)), a = v.messages.filter((m: Row) => m.role === "assistant"); return { conversation_id: r.conversation_id as string, task_id: r.task_id as string, status: t.status as string, task: t, answer: a.at(-1) as Row | undefined, blocks: a.flatMap((m: Row) => m.blocks) as Row[], conversation: v as Row }; }
-async function settle(id: string) { for (let i = 0; i < 100; i++) { const a = (await rows("SELECT status,result FROM ai_approvals WHERE id=?", id))[0]!; if (!["approved", "executing"].includes(a.status)) return { status: a.status as string, result: JSON.parse(a.result ?? "null") as Row | null }; await executeApproval(E, id); await wait(20); } throw new Error("approval did not finish"); }
+async function settle(id: string) { for (let i = 0; i < 100; i++) { const a = (await rows("SELECT a.status,a.result,a.action,t.status task_status FROM ai_approvals a LEFT JOIN ai_tasks t ON t.id=a.task_id WHERE a.id=?", id))[0]!;
+  // The approval receipt commits before its continuation. Wait for the
+  // queue consumer to resume the task without replaying the approval.
+  if (a.action === "spend.authorize" && a.status === "executed" && a.task_status === "waiting_approval") { await wait(20); continue; }
+  if (!["approved", "executing"].includes(a.status)) return { status: a.status as string, result: JSON.parse(a.result ?? "null") as Row | null }; await executeApproval(E, id); await wait(20); } throw new Error("approval did not finish"); }
 const card = async (c: Client, id: string) => ok(await c.get(`/ai/approvals/${id}`)) as Row;
 async function approve(c: Client, id: string) { const a = await card(c, id), r = await c.post(`/ai/approvals/${id}/decide`, { decision: "approve", hash: a.payload_hash }); return r.status === 200 ? settle(id) : { status: `refused:${r.body.error}`, result: null }; }
 /** Finished visits in the past, written directly because the API rightly refuses to book in the past. */
