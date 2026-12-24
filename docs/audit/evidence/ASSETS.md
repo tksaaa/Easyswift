@@ -1,0 +1,1 @@
+The homepage uses [A car gets washed with foam](https://unsplash.com/photos/a-car-gets-washed-with-foam-ZqbfqjE5BzY) by Amir Hossein Bakhtiari under the [Unsplash License](https://unsplash.com/license). Illustration of car care only. It does not depict EasySwift staff or a customer. Served locally as wash.webp. Brand source files remain unchanged.

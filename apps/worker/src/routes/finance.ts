@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mayOpen } from "../ai/files";
 import { PAYMENT_METHODS } from "@easyswift/shared/orders";
 import { DAY, dayStart, isDay } from "@easyswift/shared/time";
 import { day, id, idem, pageQ, router } from "../http";
@@ -43,12 +44,14 @@ r.get("/reports/:id/csv", { perm: "reports.read", summary: "Report as CSV" }, as
 function hide<T extends Awaited<ReturnType<typeof getReport>>>(money: boolean, x: T): T { return money ? x : { ...x, data: { ...x.data, sections: x.data.sections.map((s) => ({ ...s, rows: s.rows.filter((y) => y.f !== "aed") })).filter((s) => s.rows.length) } }; }
 
 /** Private files: access follows the record the file belongs to, never the link. */
-r.get("/files/:id", { perm: "session", summary: "Download a private file" }, async (c, { param }) => {
+r.get("/files/:id", { perm: "session", summary: "Download a private file" }, async (c, { param, http }) => {
   const m = await one(c.env, "SELECT * FROM media_assets WHERE id=? AND deleted_at IS NULL", param("id")), p = c.actor.permissions; if (!m) throw notFound();
   const mine = c.actor.employee_id && m.order_id && ["before", "after"].includes(m.kind) && (await one(c.env, "SELECT 1 x FROM orders o WHERE o.id=?1 AND (o.employee_id=?2 OR o.team_id IN (SELECT team_id FROM team_members WHERE employee_id=?2))", m.order_id, c.actor.employee_id));
-  const ok = m.kind === "invoice" ? p.has("finance.read") : m.kind === "report" ? p.has("reports.read") && p.has("finance.read") : m.kind === "whatsapp" ? p.has("whatsapp.read") : p.has("orders.read") || mine;
+  const ok = String(m.kind).startsWith("ai_") ? await mayOpen(c, m) : m.kind === "invoice" ? p.has("finance.read") : m.kind === "report" ? p.has("reports.read") && p.has("finance.read") : m.kind === "whatsapp" ? p.has("whatsapp.read") : p.has("orders.read") || mine;
   if (!ok) throw notFound(); // do not confirm that the file exists
-  const o = await c.env.MEDIA.get(m.r2_key); if (!o) throw notFound();
-  const show = /^(image\/(png|jpeg|webp)|application\/pdf)$/.test(m.mime);
-  return new Response(o.body, { headers: { "content-type": m.mime, "content-disposition": show ? "inline" : "attachment", "cache-control": "private, no-store" } });
+  // video players ask for parts of a file
+  const want = http.req.header("range")?.match(/^bytes=(\d+)-(\d*)$/), from = want ? Number(want[1]) : 0, to = want ? Math.min(want[2] ? Number(want[2]) : m.size - 1, m.size - 1) : 0; if (want && (from >= m.size || to < from)) return new Response(null, { status: 416, headers: { "content-range": `bytes */${m.size}` } });
+  const o = await c.env.MEDIA.get(m.r2_key, want ? { range: { offset: from, length: to - from + 1 } } : undefined); if (!o) throw notFound();
+  const show = /^(image\/(png|jpeg|webp)|application\/pdf|video\/(mp4|webm|quicktime)|audio\/(mpeg|wav|mp4))$/.test(m.mime);
+  return new Response(o.body, { headers: { "content-type": m.mime, "content-disposition": show ? "inline" : "attachment", "cache-control": "private, no-store", "accept-ranges": "bytes", ...(want ? { "content-range": `bytes ${from}-${to}/${m.size}`, "content-length": String(to - from + 1) } : {}) }, status: want ? 206 : 200 });
 });

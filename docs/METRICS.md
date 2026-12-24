@@ -22,6 +22,10 @@ An order belongs to the Dubai day it is **scheduled** for, or was created if it 
 | Utilisation | Busy minutes ÷ scheduled shift minutes. Empty when no shift is recorded |
 | Growth | Change against the previous equal period. Empty when that was zero |
 
+## Forecast
+
+The average for each weekday over eight weeks, adjusted to the last two weeks, with a band of about 80%. It needs 28 days of history and 20 orders; otherwise it says there is not enough data. Its past error is shown. Seasonal patterns need the same month in two years. No AI model is used.
+
 ## Actual and estimated
 
 - **Actual:** orders, payments, refunds, recorded expenses, recorded times.

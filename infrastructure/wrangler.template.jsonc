@@ -13,8 +13,9 @@
   "d1_databases": [{ "binding": "DB", "database_name": "easyswift-${ENVIRONMENT}", "database_id": "${D1_DATABASE_ID}", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "easyswift-${ENVIRONMENT}-media" }, { "binding": "BACKUPS", "bucket_name": "easyswift-${ENVIRONMENT}-backups" }],
   "queues": {
-    "producers": [{ "binding": "JOBS", "queue": "easyswift-${ENVIRONMENT}-jobs" }],
+    "producers": [{ "binding": "JOBS", "queue": "easyswift-${ENVIRONMENT}-jobs" }, { "binding": "AI_JOBS", "queue": "easyswift-${ENVIRONMENT}-ai" }],
     "consumers": [
+      { "queue": "easyswift-${ENVIRONMENT}-ai", "max_batch_size": 1, "max_batch_timeout": 0, "max_retries": 3, "dead_letter_queue": "easyswift-${ENVIRONMENT}-dlq" },
       { "queue": "easyswift-${ENVIRONMENT}-jobs", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 5, "dead_letter_queue": "easyswift-${ENVIRONMENT}-dlq" },
       { "queue": "easyswift-${ENVIRONMENT}-dlq", "max_batch_size": 10, "max_batch_timeout": 5 }
     ]

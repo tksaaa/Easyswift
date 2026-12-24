@@ -1,0 +1,152 @@
+{
+  "checked": "2026-12-24T07:33:42.221Z",
+  "out": [
+    {
+      "path": "/",
+      "status": 200,
+      "ok": true,
+      "ms": 1813,
+      "bytes": 11070
+    },
+    {
+      "path": "/en",
+      "status": 200,
+      "ok": true,
+      "ms": 1032,
+      "bytes": 9174
+    },
+    {
+      "path": "/services",
+      "status": 200,
+      "ok": true,
+      "ms": 755,
+      "bytes": 8961
+    },
+    {
+      "path": "/en/services",
+      "status": 200,
+      "ok": true,
+      "ms": 834,
+      "bytes": 7352
+    },
+    {
+      "path": "/coverage",
+      "status": 200,
+      "ok": true,
+      "ms": 1268,
+      "bytes": 4978
+    },
+    {
+      "path": "/en/coverage",
+      "status": 200,
+      "ok": true,
+      "ms": 750,
+      "bytes": 4346
+    },
+    {
+      "path": "/how-it-works",
+      "status": 200,
+      "ok": true,
+      "ms": 1087,
+      "bytes": 5467
+    },
+    {
+      "path": "/contact",
+      "status": 200,
+      "ok": true,
+      "ms": 2254,
+      "bytes": 5542
+    },
+    {
+      "path": "/about",
+      "status": 200,
+      "ok": true,
+      "ms": 820,
+      "bytes": 4747
+    },
+    {
+      "path": "/faq",
+      "status": 200,
+      "ok": true,
+      "ms": 920,
+      "bytes": 4624
+    },
+    {
+      "path": "/sitemap.xml",
+      "status": 200,
+      "ok": true,
+      "ms": 512,
+      "bytes": 3254
+    },
+    {
+      "path": "/robots.txt",
+      "status": 200,
+      "ok": true,
+      "ms": 443,
+      "bytes": 115
+    },
+    {
+      "path": "/wash.webp",
+      "status": 200,
+      "ok": true,
+      "ms": 2431,
+      "bytes": 131314
+    },
+    {
+      "path": "/site.css",
+      "status": 200,
+      "ok": true,
+      "ms": 508,
+      "bytes": 9924
+    },
+    {
+      "path": "/brand/logo-180.png",
+      "status": 200,
+      "ok": true,
+      "ms": 565,
+      "bytes": 25773
+    },
+    {
+      "path": "/theme.js",
+      "status": 200,
+      "ok": true,
+      "ms": 282,
+      "bytes": 1279
+    },
+    {
+      "path": "/fonts/plex-ar-700.woff2",
+      "status": 200,
+      "ok": true,
+      "ms": 675,
+      "bytes": 44280
+    },
+    {
+      "path": "/app",
+      "status": 404,
+      "ok": true,
+      "ms": 290,
+      "bytes": 13
+    },
+    {
+      "path": "/team",
+      "status": 404,
+      "ok": true,
+      "ms": 268,
+      "bytes": 13
+    },
+    {
+      "path": "/api/orders",
+      "status": 404,
+      "ok": true,
+      "ms": 270,
+      "bytes": 13
+    },
+    {
+      "path": "https://www.easyswift.online/en/services",
+      "status": 301,
+      "ok": true,
+      "ms": 921,
+      "bytes": 0
+    }
+  ]
+}

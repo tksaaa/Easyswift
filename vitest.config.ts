@@ -16,7 +16,7 @@ export default defineConfig({
           wrangler: { configPath: "./wrangler.jsonc" },
           miniflare: {
             // synthetic values: they exist only in this test runtime
-            bindings: { APP_ENV: "test", WHATSAPP_ADAPTER: "dev", WHATSAPP_APP_SECRET: "test-app-secret", WHATSAPP_VERIFY_TOKEN: "test-verify", WHATSAPP_PHONE_NUMBER_ID: "100", BOOTSTRAP_TOKEN: "test-bootstrap-token-0123456789", TEST_MIGRATIONS: await readD1Migrations(p("./migrations")) },
+            bindings: { APP_ENV: "test", WHATSAPP_ADAPTER: "dev", WHATSAPP_APP_SECRET: "test-app-secret", WHATSAPP_VERIFY_TOKEN: "test-verify", WHATSAPP_PHONE_NUMBER_ID: "100", CREDENTIALS_KEY: "dGVzdC1vbmx5LWtleS10ZXN0LW9ubHkta2V5LTEyMzQ=", BOOTSTRAP_TOKEN: "test-bootstrap-token-0123456789", TEST_MIGRATIONS: await readD1Migrations(p("./migrations")) },
             d1Databases: { DB: "test-db", RESTORE_DB: "test-restore-db" },
           },
         }))],

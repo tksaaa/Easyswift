@@ -125,7 +125,7 @@ export async function moveStock(c: Ctx, i: { item_id: string; kind: "consume" | 
   const wh = i.kind === "adjust" ? i.qty : i.kind === "return" ? i.qty : fromTeam ? 0 : -i.qty, team = i.kind === "allocate" ? i.qty : fromTeam ? -i.qty : 0;
   await batch(c.env, [insert(c.env, "stock_movements", { id: uid("stk"), at: c.now, item_id: it.id, kind: i.kind, qty: i.kind === "adjust" ? i.qty : ["consume", "waste"].includes(i.kind) ? -i.qty : i.qty, unit_cost_minor: it.unit_cost_minor, team_id: i.team_id, order_id: i.order_id, note: i.note, actor_id: c.actor.id, idempotency_key: key }),
     wh !== 0 && st(c.env, "UPDATE inventory_items SET stock=stock+?, updated_at=? WHERE id=?", wh, c.now, it.id),
-    team !== 0 && insert(c.env, "team_stock", { team_id: i.team_id, item_id: it.id, qty: 0 }, "ON CONFLICT DO NOTHING"), team !== 0 && st(c.env, "UPDATE team_stock SET qty=qty+? WHERE team_id=? AND item_id=?", team, i.team_id, it.id), audit(c, "stock." + i.kind, "inventory_item", it.id, { qty: i.qty })]);
+    team !== 0 && insert(c.env, "team_stock", { team_id: i.team_id, item_id: it.id, qty: 0 }, "ON CONFLICT DO NOTHING"), team !== 0 && st(c.env, "UPDATE team_stock SET qty=qty+? WHERE team_id=? AND item_id=?", team, i.team_id, it.id), audit(c, `stock.${i.kind}`, "inventory_item", it.id, { qty: i.qty })]);
 }
 /** Receiving goods is the only step that books an expense. Using them later is reported as an estimate, never as a second cost. */
 export async function purchaseStock(c: Ctx, i: { item_id: string; supplier_id?: string | null; qty: number; total_minor: number; purchased_on: string; record_expense: boolean; method: string }, key: string) {

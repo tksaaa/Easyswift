@@ -1,6 +1,8 @@
 # Readiness
 
-**Not ready for production.** The software is complete and verified locally. What remains needs the owner's accounts, facts and approval.
+**24 December 2026** — [The public site](https://easyswift.online) is live in Arabic and English. The office, team portal and integrations remain offline. See [deployment](CLOUDFLARE_DEPLOYMENT.md) and [current verification](audit/REMEDIATION_TRACKER.md) for the latest status.
+
+**Not ready for production.** Full application verification and external activation remain open.
 
 | Gate | State |
 |---|---|
@@ -10,9 +12,13 @@
 | Cloudflare Access, custom domains | Not configured |
 | WhatsApp with Meta | Not connected |
 | Real services and prices | Loaded from the published list |
-| Durations, hours, zones | Missing |
+| Hours, 40 minutes per car, three-car rule | Entered |
+| Al Amrah and zone boundaries | Missing |
+| English logo | Missing. Not invented |
+| AI providers, web search, Instagram, TikTok | Not connected. No budget set |
+| `CREDENTIALS_KEY` | Not set |
 | Privacy policy and terms | Missing |
-| VAT and invoice format | Not reviewed by an accountant |
+| VAT 5% inside prices | Entered. No tax number, and not reviewed by an accountant |
 | Data protection | Not reviewed by a lawyer |
 | Outside security test | Not done |
 | Real phones, screen reader | Not tested |

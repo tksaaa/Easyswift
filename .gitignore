@@ -14,3 +14,4 @@ playwright-report/
 # Rendered with real hostnames and ids by scripts/render-config.mjs
 wrangler.staging.jsonc
 wrangler.production.jsonc
+wrangler.storefront.jsonc

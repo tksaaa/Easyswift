@@ -1,11 +1,13 @@
-export interface JobMessage { kind: "webhook" | "wa_send" | "job"; id: string }
+export interface JobMessage { kind: "webhook" | "wa_send" | "job" | "ai_task" | "ai_approval" | "ai_media" | "ai_publish"; id: string }
 export interface Env {
-  DB: D1Database; MEDIA: R2Bucket; BACKUPS: R2Bucket; JOBS: Queue<JobMessage>; ASSETS: Fetcher; AI?: Ai;
+  DB: D1Database; MEDIA: R2Bucket; BACKUPS: R2Bucket; JOBS: Queue<JobMessage>; AI_JOBS: Queue<JobMessage>; ASSETS: Fetcher; AI?: Ai;
   APP_ENV: "development" | "test" | "staging" | "production";
   PUBLIC_HOST?: string; WWW_HOST?: string; APP_HOST?: string; TEAM_HOST?: string; API_HOST?: string;
   ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; BOOTSTRAP_TOKEN?: string;
   WHATSAPP_ADAPTER?: string; WHATSAPP_PHONE_NUMBER_ID?: string; WHATSAPP_ACCESS_TOKEN?: string; WHATSAPP_APP_SECRET?: string; WHATSAPP_VERIFY_TOKEN?: string; WHATSAPP_API_VERSION?: string;
   AI_ADAPTER?: string; AI_MODEL?: string;
+  /** 32 random bytes in base64: opens the provider keys stored in D1. Set with `wrangler secret put CREDENTIALS_KEY`. */
+  CREDENTIALS_KEY?: string;
   ROUTING_ADAPTER?: string; ROUTING_URL?: string; ROUTING_API_KEY?: string;
   GEOCODING_ADAPTER?: string; GEOCODING_URL?: string; GEOCODING_API_KEY?: string;
 }
@@ -15,7 +17,8 @@ export const isLive = (e: Env) => e.APP_ENV === "production" || e.APP_ENV === "s
 export function configErrors(e: Env): string[] {
   const bad: string[] = [];
   if (!["development", "test", "staging", "production"].includes(e.APP_ENV)) bad.push("APP_ENV");
-  for (const b of ["DB", "MEDIA", "BACKUPS", "JOBS"] as const) if (!e[b]) bad.push(b);
+  for (const b of ["DB", "MEDIA", "BACKUPS", "JOBS", "AI_JOBS"] as const) if (!e[b]) bad.push(b);
+  if (e.CREDENTIALS_KEY && !/^[A-Za-z0-9+/]{43}=$/.test(e.CREDENTIALS_KEY)) bad.push("CREDENTIALS_KEY");
   if (isLive(e)) {
     for (const k of ["APP_HOST", "TEAM_HOST", "API_HOST", "PUBLIC_HOST", "ACCESS_TEAM_DOMAIN", "ACCESS_AUD"] as const) if (!e[k]) bad.push(k);
     // Development stand-ins must never answer real customers.

@@ -18,7 +18,9 @@ VAT        = on the taxable part after discount, plus travel; added, or taken ou
 total      = subtotal − discount + travel fee (+ VAT when prices exclude it)
 ```
 
-VAT is **off** until the owner confirms registration.
+VAT is 5% and already inside the prices. See [VAT_CONFIGURATION.md](VAT_CONFIGURATION.md).
+
+The travel fee is set by a manager on each booking and recorded with their name. It stays at zero until the owner says how VAT applies to it.
 
 ## Payment and refund
 
@@ -35,10 +37,14 @@ Expenses are not part of the day's close. They can be voided later, and the ledg
 
 ## Subscriptions, points and stock
 
-- A credit covers the main service of one order, never travel or extras. It is returned when the order is cancelled. Its value counts as revenue when the wash is done.
+- Rules for the monthly package are in [SUBSCRIPTION_RULES.md](SUBSCRIPTION_RULES.md). A credit covers the main service of one car, never travel or extras. It is returned when the order is cancelled. Its value counts as revenue when the wash is done.
 - Money for a subscription is "collected" when paid, not revenue.
 - Points and stock change only through a movement. Neither can go below zero.
 - Buying stock books the expense. Using it is an estimate, so a cost is not counted twice.
+
+## Money spent on AI
+
+Provider costs are kept in their own record, in millionths of a dollar with the dirham rate used. A settled cost cannot be changed. They are not mixed with business expenses. See [AI_BUDGETS.md](AI_BUDGETS.md).
 
 ## Checks
 
@@ -46,6 +52,6 @@ Finance › Reconciliation has a cross-check that compares stored totals with th
 
 ## Invoices
 
-Numbered per year (`INV-2026-00001`, `RCT-…`), with a frozen copy of the details and a PDF in Arabic or English. The PDF says it is **not a tax invoice**. Before relying on them for VAT, an accountant must review the format, the numbering and the text.
+Numbered per year (`INV-2026-00001`, `RCT-…`), with a frozen copy of the details and a PDF in Arabic or English. Until the tax number is entered, the PDF says it is **not a tax invoice**. Before relying on them for VAT, an accountant must review the format, the numbering and the text.
 
 Numbers can have gaps if issuing fails half-way.

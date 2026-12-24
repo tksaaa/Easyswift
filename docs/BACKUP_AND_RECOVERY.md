@@ -5,10 +5,10 @@
 | Layer | Covers | Kept |
 |---|---|---|
 | D1 Time Travel | The whole database, to any minute | 30 days on the paid plan, 7 on free |
-| Nightly backup, 00:30 Dubai | 87 tables as compressed files with checksums, in a private R2 bucket | 30 days, a setting |
+| Nightly backup, 00:30 Dubai | All lasting tables as compressed files with checksums, in a private R2 bucket | 30 days, a setting |
 | R2 files | Photos, PDFs | **Not copied anywhere** |
 
-The nightly backup leaves out sessions, counters and caches, and removes password hashes. After restoring from it, staff get new passwords.
+The nightly backup leaves out sessions, counters and caches, and removes password hashes. After restoring from it, staff get new passwords. The logical export clears provider credentials, refresh credentials and client credentials. Restored connection cards are disconnected. Reconnect and verify each provider separately. Keep the vault key outside the database for point-in-time recovery.
 
 ## Targets
 
@@ -38,7 +38,7 @@ This replaces the live database. Note the bookmark it prints first; it is the wa
    It first proves the backup is complete locally and writes `restore.sql` in the folder it prints.
 3. `npx wrangler d1 execute <new database> --remote --file <that folder>/restore.sql`
 4. Put the new `database_id` in the configuration and deploy.
-5. Set `BOOTSTRAP_TOKEN` again and open the app. While no owner has a password, it asks for the token, the owner's email and a new password. Then delete the token and reset the other users in Administration.
+5. Set `CREDENTIALS_KEY` to the saved value, or connect the AI and social accounts again. Set `BOOTSTRAP_TOKEN` again and open the app. While no owner has a password, it asks for the token, the owner's email and a new password. Then delete the token and reset the other users in Administration.
 6. Repeat customer erasures made since the backup.
 7. Open Finance › Reconciliation and check the books.
 
@@ -52,7 +52,9 @@ Backups sit in the same account as the data. Once a month, download one and keep
 |---|---|---|
 | WhatsApp | Replies wait or fail visibly | Stored messages are kept. Failed ones have a retry button |
 | Queue | Work is delayed | The record exists first; a sweep picks it up every five minutes |
-| Map, routing, AI | Lists, estimates and rules take over | Orders keep working |
+| Map, routing | Lists and estimates take over | Orders keep working |
+| AI provider | The task stops with the reason, or the built-in analyst answers | Finished steps, costs and drafts are kept |
+| Instagram, TikTok | The post shows as failed or unknown and is not sent twice | The approved post is kept |
 | D1 | The service stops | Meta sends webhooks again for a time |
 
 ## Owner locked out

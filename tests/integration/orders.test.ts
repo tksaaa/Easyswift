@@ -83,5 +83,11 @@ it("requires a session for every order endpoint", async () => { for (const p of 
 it("filters, searches, pages and exports", async () => {
   const all = ok(await w.owner.get("/orders?limit=2&sort=created_at&dir=desc")); expect(all.rows).toHaveLength(2); expect(all.total).toBeGreaterThan(5); expect(ok(await w.owner.get(`/orders?q=${all.rows[0].ref}`)).total).toBe(1);
   expect(ok(await w.owner.get("/orders?status=completed")).rows.every((o: { status: string }) => o.status === "completed")).toBe(true); expect(ok(await w.owner.get("/orders?q=%25")).total).toBe(0);
-  expect((await w.owner.get("/orders/export.csv")).text.split("\r\n")[0]).toContain("ref,status"); expect(ok(await w.owner.get("/orders/map")).rows.length).toBeGreaterThan(3); expect(ok(await w.owner.get("/orders/counts")).completed).toBeGreaterThan(0);
+  expect((await w.owner.get("/orders/export.csv")).text.split("\r\n")[0]).toContain("ref,status"); const points = ok(await w.owner.get("/orders/map")).rows;
+  expect(points.length).toBeGreaterThan(3);
+  const first = ok(await w.owner.get("/orders/map?map_limit=2")), second = ok(await w.owner.get("/orders/map?map_limit=2&map_offset=2"));
+  expect(first.more).toBe(true);
+  expect([...first.rows, ...second.rows]).toEqual(points.slice(0, 4));
+  expect((await w.owner.get("/orders/map?map_offset=-1")).status).toBe(422);
+   expect(ok(await w.owner.get("/orders/counts")).completed).toBeGreaterThan(0);
 });

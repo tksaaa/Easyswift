@@ -71,20 +71,36 @@ export async function capacityToday(c: Ctx) {
 
 export async function trends(c: Ctx, r: Range, bucket: "day" | "week" | "month") {
   const { start: a, end: b } = rangeMs(r), money = can(c, "finance.read"), key = (d: string) => (bucket === "month" ? d.slice(0, 7) : bucket === "week" ? addDays(d, -((weekday(d) + 6) % 7)) : d);
-  const [o, d, n, p, e] = await Promise.all([
+  const [o, d, n, p, e, refunds] = await Promise.all([
     all(c.env, `SELECT ${localDay(SVC)} day,COUNT(*) orders,SUM(o.status='cancelled') cancelled FROM orders o WHERE ${IN} GROUP BY day`, a, b), all(c.env, `SELECT ${localDay("o.completed_at")} day,COUNT(*) completed,SUM(${REV}) revenue_minor FROM orders o WHERE ${DONE} GROUP BY day`, a, b),
     all(c.env, `SELECT ${localDay("created_at")} day,COUNT(*) new_customers FROM customers WHERE status<>'merged' AND created_at>=?1 AND created_at<?2 GROUP BY day`, a, b),
     money ? all(c.env, `SELECT ${localDay("received_at")} day,SUM(amount_minor) collected_minor FROM payments WHERE received_at>=?1 AND received_at<?2 GROUP BY day`, a, b) : [], money ? all(c.env, "SELECT spent_on day,SUM(amount_minor) expenses_minor FROM expenses WHERE voided_at IS NULL AND spent_on>=? AND spent_on<=? GROUP BY day", r.from, r.to) : [],
+    money ? all(c.env, `SELECT ${localDay("r.created_at")} day,SUM(r.amount_minor) service_refunds_minor
+      FROM refunds r JOIN orders o ON o.id=r.order_id
+      WHERE o.status='completed' AND r.created_at>=?1 AND r.created_at<?2 GROUP BY day`, a, b) : [],
   ]);
-  const zero = (): Row => ({ orders: 0, cancelled: 0, completed: 0, new_customers: 0, ...(money ? { revenue_minor: 0, collected_minor: 0, expenses_minor: 0 } : {}) }), m = new Map<string, Row>();
+  const zero = (): Row => ({ orders: 0, cancelled: 0, completed: 0, new_customers: 0, ...(money ? { revenue_minor: 0, collected_minor: 0, expenses_minor: 0, service_refunds_minor: 0 } : {}) }), m = new Map<string, Row>();
   for (let x = r.from; x <= r.to; x = addDays(x, 1)) if (!m.has(key(x))) m.set(key(x), zero());
-  for (const row of [...o, ...d, ...n, ...p, ...e]) { const t = m.get(key(row.day)); if (t) for (const [k, v] of Object.entries(row)) if (k !== "day" && k in t) t[k] += v ?? 0; }
-  return [...m].map(([day, v]) => ({ day, ...v, ...(money ? { profit_minor: v.revenue_minor - v.expenses_minor } : {}) }));
+  for (const row of [...o, ...d, ...n, ...p, ...e, ...refunds]) { const t = m.get(key(row.day)); if (t) for (const [k, v] of Object.entries(row)) if (k !== "day" && k in t) t[k] += v ?? 0; }
+  return [...m].map(([day, v]) => ({ day, ...v, ...(money ? { profit_minor: v.revenue_minor - v.expenses_minor - v.service_refunds_minor } : {}) }));
 }
 export async function byService(c: Ctx, r: Range): Promise<Row[]> {
   const { start: a, end: b } = rangeMs(r);
-  // Discounts, travel and VAT are spread by share, so service revenue adds up to total revenue.
-  return all(c.env, `SELECT i.service_id id,MAX(i.name_en) name_en,MAX(i.name_ar) name_ar,SUM(i.qty) orders,CAST(ROUND(SUM(CASE WHEN o.subtotal_minor>0 THEN 1.0*i.total_minor/o.subtotal_minor*${REV} ELSE 0 END)) AS INT) revenue_minor,AVG(CASE WHEN o.washed_at>o.started_at THEN (o.washed_at-o.started_at)/60000.0 END) avg_service_min,COUNT(DISTINCT o.customer_id) customers FROM orders o JOIN order_items i ON i.order_id=o.id WHERE ${DONE} GROUP BY i.service_id ORDER BY revenue_minor DESC`, a, b);
+  // Split each visit by cumulative integer shares. Adjacent boundaries cancel,
+  // so the last line closes the visit to the exact fils, including zero-price lines.
+  return all(c.env, `WITH lines AS (
+    SELECT i.*,o.customer_id,${REV} revenue,
+      CASE WHEN o.washed_at>o.started_at THEN (o.washed_at-o.started_at)/60000.0 END minutes,
+      SUM(i.total_minor) OVER (PARTITION BY i.order_id) weight,
+      SUM(i.total_minor) OVER (PARTITION BY i.order_id ORDER BY i.id ROWS UNBOUNDED PRECEDING) upto,
+      ROW_NUMBER() OVER (PARTITION BY i.order_id ORDER BY i.id) pos
+    FROM orders o JOIN order_items i ON i.order_id=o.id WHERE ${DONE}
+  )
+  SELECT service_id id,MAX(name_en) name_en,MAX(name_ar) name_ar,SUM(qty) orders,
+    SUM(CASE WHEN weight=0 THEN CASE WHEN pos=1 THEN revenue ELSE 0 END
+      ELSE (upto*revenue)/weight - ((upto-total_minor)*revenue)/weight END) revenue_minor,
+    AVG(minutes) avg_service_min,COUNT(DISTINCT customer_id) customers
+    FROM lines GROUP BY service_id ORDER BY revenue_minor DESC`, a, b);
 }
 export async function breakdowns(c: Ctx, r: Range) {
   const { start: a, end: b } = rangeMs(r), money = can(c, "finance.read"), strip = (x: Row[]) => (money ? x : x.map(({ revenue_minor: _r, ...y }) => y));

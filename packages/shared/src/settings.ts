@@ -9,7 +9,7 @@ const url = z.string().max(500).refine((v) => v === "" || /^https:\/\/[^\s]+$/.t
 /** Colour themes of the public site and the staff apps. "light" is the brand blue. */
 export const THEMES = ["light", "sand", "pearl", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
-type Group = "business" | "operations" | "finance" | "geography" | "growth" | "website" | "privacy";
+type Group = "business" | "operations" | "finance" | "geography" | "growth" | "website" | "privacy" | "ai";
 export interface SettingDef { group: Group; schema: z.ZodType; def: unknown; pub?: boolean; input: "text" | "textarea" | "int" | "real" | "bool" | "time" | "json" | "methods" | "theme" | "choice" | "money" }
 const s = (group: Group, input: SettingDef["input"], schema: z.ZodType, def: unknown, pub = false): SettingDef => ({ group, input, schema, def, pub });
 
@@ -17,7 +17,7 @@ const s = (group: Group, input: SettingDef["input"], schema: z.ZodType, def: unk
  *  Domain, TikTok, hours, the 40-minute wash and VAT-inclusive prices come from the owner's directive of the same day.
  *  "00:00" as a closing time means midnight. Every other default is a development placeholder. The API reports whether the owner has confirmed each value. */
 const TRAVEL_VAT = ["unset", "included", "added", "none"] as const;
-export const CHOICES: Partial<Record<string, readonly string[]>> = { travel_fee_vat: TRAVEL_VAT, instagram_primary: ["instagram_url", "instagram_url_2"] };
+export const CHOICES: Partial<Record<string, readonly string[]>> = { travel_fee_vat: TRAVEL_VAT, instagram_primary: ["instagram_url", "instagram_url_2"], ai_routing: ["economy", "balanced", "quality"] };
 export const SETTINGS = {
   business_name_ar: s("business", "text", txt(120), "إيزي سويفت", true),
   business_name_en: s("business", "text", txt(120), "EasySwift", true),
@@ -67,6 +67,15 @@ export const SETTINGS = {
   site_privacy_en: s("website", "textarea", txt(30000), "", true),
   site_terms_ar: s("website", "textarea", txt(30000), "", true),
   site_terms_en: s("website", "textarea", txt(30000), "", true),
+  ai_routing: s("ai", "choice", z.enum(["economy", "balanced", "quality"]), "balanced"),
+  ai_usd_aed_rate_e4: s("ai", "int", z.number().int().min(30000).max(45000), 36725), // 3.6725, the dirham's official peg to the dollar
+  ai_max_steps: s("ai", "int", z.number().int().min(3).max(30), 12),
+  ai_task_minutes: s("ai", "int", z.number().int().min(2).max(60), 15),
+  ai_max_output_tokens: s("ai", "int", z.number().int().min(500).max(16000), 4000),
+  ai_approval_hours: s("ai", "int", z.number().int().min(1).max(168), 24),
+  ai_share_names: s("ai", "bool", z.boolean(), false),
+  ai_whatsapp_message_fils: s("ai", "int", z.number().int().min(0).max(1000), 0),
+  retain_ai_days: s("privacy", "int", z.number().int().min(0).max(3650), 0),
   retain_webhook_days: s("privacy", "int", z.number().int().min(1).max(365), 30),
   retain_message_days: s("privacy", "int", z.number().int().min(0).max(3650), 0),
   retain_media_days: s("privacy", "int", z.number().int().min(0).max(3650), 0),

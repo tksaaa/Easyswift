@@ -1,8 +1,8 @@
 # Database schema
 
-Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql).
+Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql).
 
-Cloudflare D1 (SQLite). 101 tables, 99 indexes, 26 triggers.
+Cloudflare D1 (SQLite). 126 tables, 131 indexes, 34 triggers.
 
 - Money columns end in `_minor` and hold whole fils. Percentages end in `_bp` and hold basis points.
 - Time columns hold Unix milliseconds; day columns (`day`, `*_on`) hold Dubai calendar days as text.
@@ -38,8 +38,288 @@ Cloudflare D1 (SQLite). 101 tables, 99 indexes, 26 triggers.
 | travel_fee_decisions | travel_fee_decisions_no_delete | before delete |
 | order_rule_decisions | order_rule_decisions_no_update | before update |
 | order_rule_decisions | order_rule_decisions_no_delete | before delete |
+| ai_approval_events | ai_approval_events_no_update | before update |
+| ai_approval_events | ai_approval_events_no_delete | before delete |
+| ai_events | ai_events_no_update | before update |
+| ai_events | ai_events_no_delete | before delete |
+| ai_memory_revisions | ai_memory_revisions_no_update | before update |
+| ai_memory_revisions | ai_memory_revisions_no_delete | before delete |
+| ai_usage | ai_usage_final | before update |
+| ai_approvals | ai_approval_payload_fixed | before update of payload,payload_hash,action,requested_by |
 
 ## Tables
+
+### ai_approval_events
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| approval_id | text | yes |  |
+| kind | text | yes |  |
+| actor_id | text |  |  |
+| payload_hash | text | yes |  |
+| note | text |  |  |
+
+Indexes: aiappev_ix (approval_id, at).
+
+### ai_approvals
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| action | text | yes |  |
+| task_id | text |  |  |
+| conversation_id | text |  |  |
+| requested_by | text | yes | users.id |
+| reason | text |  |  |
+| payload | text | yes |  |
+| payload_hash | text | yes |  |
+| preview | text | yes |  |
+| status | text | yes |  |
+| expires_at | integer | yes |  |
+| decided_by | text |  |  |
+| decided_at | integer |  |  |
+| note | text |  |  |
+| approved_hash | text |  |  |
+| executed_at | integer |  |  |
+| result | text |  |  |
+| supersedes_id | text |  |  |
+
+Indexes: aiapp_status_ix (status, created_at); aiapp_task_ix (task_id).
+
+### ai_artifacts
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| user_id | text | yes | users.id |
+| conversation_id | text |  | ai_conversations.id |
+| task_id | text |  |  |
+| kind | text | yes |  |
+| title | text | yes |  |
+| media_id | text |  | media_assets.id |
+| body | text |  |  |
+| permission | text |  |  |
+
+Indexes: aiart_user_ix (user_id, created_at).
+
+### ai_budgets
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| scope | text | yes |  |
+| scope_id | text | yes |  |
+| limit_minor | integer | yes |  |
+| warn_bp | integer | yes |  |
+| hard | integer | yes |  |
+| active | integer | yes |  |
+| updated_by | text |  |  |
+
+Indexes: aibud_uq (scope, scope_id) unique.
+
+Checks: `"ai_budgets"."scope" in ('monthly','daily','provider','model','user','task','image','video','voice','whatsapp','research') and "ai_budgets"."limit_minor" >= 0 and "ai_budgets"."warn_bp" between 0 and 10000`.
+
+### ai_campaign_recipients
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| campaign_id | text | yes | ai_campaigns.id |
+| customer_id | text | yes | customers.id |
+| language | text | yes |  |
+| template_id | text | yes |  |
+| body | text | yes |  |
+| status | text | yes |  |
+| skip_reason | text |  |  |
+| message_id | text |  |  |
+| at | integer |  |  |
+
+### ai_campaigns
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| user_id | text | yes | users.id |
+| task_id | text |  |  |
+| conversation_id | text |  |  |
+| name | text | yes |  |
+| segment | text | yes |  |
+| template_ar | text |  | message_templates.id |
+| template_en | text |  | message_templates.id |
+| status | text | yes |  |
+| version | integer | yes |  |
+| eligible | integer | yes |  |
+| excluded | text | yes |  |
+| est_cost_micros | integer |  |  |
+| campaign_id | text |  | campaigns.id |
+| finished_at | integer |  |  |
+
+Indexes: aicamp_ix (status, created_at).
+
+### ai_connections
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| provider | text | yes |  |
+| account | text |  |  |
+| external_id | text |  |  |
+| credential | text |  |  |
+| credential_hint | text |  |  |
+| refresh_credential | text |  |  |
+| client_id | text |  |  |
+| client_credential | text |  |  |
+| scopes | text |  |  |
+| status | text | yes |  |
+| expires_at | integer |  |  |
+| last_tested_at | integer |  |  |
+| last_error | text |  |  |
+| connected_by | text |  |  |
+| enabled | integer | yes |  |
+
+Indexes: aicon_uq (provider, account) unique.
+
+### ai_conversations
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| user_id | text | yes | users.id |
+| title | text | yes |  |
+| model | text |  |  |
+| web | integer | yes |  |
+| summary | text |  |  |
+| summary_upto | integer |  |  |
+| assumptions | text | yes |  |
+| archived_at | integer |  |  |
+
+Indexes: aiconv_user_ix (user_id, updated_at).
+
+### ai_events
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| user_id | text |  |  |
+| task_id | text |  |  |
+| kind | text | yes |  |
+| severity | text | yes |  |
+| code | text | yes |  |
+| detail | text |  |  |
+
+Indexes: aiev_ix (at); aiev_kind_ix (kind, at).
+
+### ai_memories
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| category | text | yes | ai_memory_categories.id |
+| title | text | yes |  |
+| body | text | yes |  |
+| source | text | yes |  |
+| source_ref | text |  |  |
+| status | text | yes |  |
+| version | integer | yes |  |
+| created_by | text |  |  |
+| approved_by | text |  |  |
+| approved_at | integer |  |  |
+
+Indexes: aimem_ix (status, category).
+
+Checks: `"ai_memories"."status" in ('proposed','approved','rejected','deleted')`.
+
+### ai_memory_categories
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| enabled | integer | yes |  |
+
+### ai_memory_revisions
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| memory_id | text | yes | ai_memories.id |
+| version | integer | yes |  |
+| title | text | yes |  |
+| body | text | yes |  |
+| status | text | yes |  |
+| actor_id | text |  |  |
+
+Indexes: aimemrev_ix (memory_id, at).
+
+### ai_messages
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| conversation_id | text | yes | ai_conversations.id |
+| role | text | yes |  |
+| body | text | yes |  |
+| blocks | text | yes |  |
+| attachments | text | yes |  |
+| task_id | text |  |  |
+| provider | text |  |  |
+| model | text |  |  |
+
+Indexes: aimsg_conv_ix (conversation_id, created_at).
+
+Checks: `"ai_messages"."role" in ('user','assistant')`.
+
+### ai_models
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| provider | text | yes |  |
+| model | text | yes |  |
+| label | text | yes |  |
+| kind | text | yes |  |
+| caps | text | yes |  |
+| price | text |  |  |
+| price_source | text |  |  |
+| price_checked_on | text |  |  |
+| tier | text | yes |  |
+| enabled | integer | yes |  |
+| available | integer | yes |  |
+| discovered_at | integer |  |  |
+
+Indexes: aimodel_uq (provider, model) unique.
+
+Checks: `"ai_models"."kind" in ('text','image','video','voice') and "ai_models"."tier" in ('economy','balanced','quality')`.
+
+### ai_oauth_states
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| connection_id | text | yes | ai_connections.id |
+| user_id | text | yes | users.id |
+| redirect_uri | text | yes |  |
+| expires_at | integer | yes |  |
+| used_at | integer |  |  |
 
 ### ai_requests
 
@@ -55,6 +335,110 @@ Cloudflare D1 (SQLite). 101 tables, 99 indexes, 26 triggers.
 | duration_ms | integer |  |  |
 
 Indexes: ai_at_ix (at).
+
+### ai_task_steps
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| task_id | text | yes | ai_tasks.id |
+| kind | text | yes |  |
+| label | text | yes |  |
+| status | text | yes |  |
+| detail | text |  |  |
+| finished_at | integer |  |  |
+
+Indexes: aistep_ix (task_id, at).
+
+### ai_tasks
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| user_id | text | yes | users.id |
+| conversation_id | text | yes | ai_conversations.id |
+| message_id | text |  |  |
+| goal | text | yes |  |
+| kind | text | yes |  |
+| language | text | yes |  |
+| provider | text |  |  |
+| model | text |  |  |
+| requested_model | text |  |  |
+| web | integer | yes |  |
+| status | text | yes |  |
+| plan | text | yes |  |
+| transcript | text | yes |  |
+| draft | text | yes |  |
+| steps | integer | yes |  |
+| max_steps | integer | yes |  |
+| spend_cap_micros | integer |  |  |
+| est_micros | integer | yes |  |
+| cost_micros | integer | yes |  |
+| error | text |  |  |
+| result | text |  |  |
+| cancel_requested | integer | yes |  |
+| lease_until | integer |  |  |
+| attempts | integer | yes |  |
+| started_at | integer |  |  |
+| finished_at | integer |  |  |
+| idempotency_key | text | yes |  |
+| retry_of | text |  |  |
+
+Indexes: aitask_idem_uq (idempotency_key) unique; aitask_user_ix (user_id, created_at); aitask_status_ix (status, lease_until); aitask_conv_ix (conversation_id).
+
+Checks: `"ai_tasks"."status" in ('created','planning','running','waiting_approval','executing','verifying','completed','failed','cancelled')`.
+
+### ai_tool_calls
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| task_id | text | yes | ai_tasks.id |
+| user_id | text | yes |  |
+| call_id | text | yes |  |
+| tool | text | yes |  |
+| risk | text | yes |  |
+| input | text | yes |  |
+| output | text |  |  |
+| status | text | yes |  |
+| error | text |  |  |
+| finished_at | integer |  |  |
+
+Indexes: aicall_uq (task_id, call_id) unique; aicall_tool_ix (tool, at).
+
+### ai_usage
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| day | text | yes |  |
+| key | text | yes |  |
+| user_id | text |  |  |
+| task_id | text |  |  |
+| conversation_id | text |  |  |
+| provider | text | yes |  |
+| model | text | yes |  |
+| feature | text | yes |  |
+| status | text | yes |  |
+| est_micros | integer |  |  |
+| cost_micros | integer |  |  |
+| estimated | integer | yes |  |
+| aed_rate_e4 | integer | yes |  |
+| input_tokens | integer | yes |  |
+| cached_tokens | integer | yes |  |
+| output_tokens | integer | yes |  |
+| units | real |  |  |
+| approval_id | text |  |  |
+| settled_at | integer |  |  |
+
+Indexes: aiuse_key_uq (key) unique; aiuse_day_ix (day); aiuse_task_ix (task_id).
+
+Checks: `"ai_usage"."status" in ('reserved','settled','released','failed')`.
 
 ### attendance
 
@@ -220,6 +604,50 @@ Indexes: conv_phone_uq (phone) unique; conv_last_ix (last_message_at).
 |---|---|:-:|---|
 | key (key) | text | yes |  |
 | value | integer | yes |  |
+
+### creative_assets
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| project_id | text | yes | creative_projects.id |
+| project_version | integer | yes |  |
+| kind | text | yes |  |
+| media_id | text | yes | media_assets.id |
+| origin | text | yes |  |
+| provider | text |  |  |
+| model | text |  |  |
+| prompt | text |  |  |
+| width | integer |  |  |
+| height | integer |  |  |
+| duration_ms | integer |  |  |
+| checks | text |  |  |
+| created_by | text |  |  |
+
+Indexes: creasset_ix (project_id, created_at).
+
+### creative_projects
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| user_id | text | yes | users.id |
+| conversation_id | text |  |  |
+| task_id | text |  |  |
+| kind | text | yes |  |
+| title | text | yes |  |
+| format | text | yes |  |
+| content | text | yes |  |
+| version | integer | yes |  |
+| current_asset_id | text |  |  |
+| archived_at | integer |  |  |
+
+Indexes: crea_ix (archived_at, updated_at).
+
+Checks: `"creative_projects"."kind" in ('image','video','caption','calendar','brief')`.
 
 ### customer_locations
 
@@ -643,6 +1071,43 @@ Checks: `"inventory_items"."stock" >= 0`.
 
 Indexes: inv_number_uq (number) unique; inv_order_ix (order_id).
 
+### kb_chunks
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| document_id | text | yes | kb_documents.id |
+| seq | integer | yes |  |
+| locator | text | yes |  |
+| body | text | yes |  |
+| folded | text | yes |  |
+
+Indexes: kbchunk_ix (document_id, seq).
+
+### kb_documents
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| title | text | yes |  |
+| filename | text | yes |  |
+| mime | text | yes |  |
+| media_id | text |  | media_assets.id |
+| sha256 | text | yes |  |
+| version | integer | yes |  |
+| replaces_id | text |  |  |
+| status | text | yes |  |
+| permission | text |  |  |
+| chunks | integer | yes |  |
+| chars | integer | yes |  |
+| retain_until | text |  |  |
+| uploaded_by | text |  |  |
+| error | text |  |  |
+
+Indexes: kbdoc_ix (status, created_at).
+
 ### loyalty_accounts
 
 | Column | Type | Required | Refers to |
@@ -704,6 +1169,30 @@ Indexes: loy_src_uq (source_key) unique; loy_customer_ix (customer_id).
 | deleted_at | integer |  |  |
 
 Indexes: media_key_uq (r2_key) unique; media_order_ix (order_id).
+
+### media_jobs
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| project_id | text | yes | creative_projects.id |
+| user_id | text | yes |  |
+| approval_id | text |  |  |
+| kind | text | yes |  |
+| provider | text | yes |  |
+| model | text | yes |  |
+| status | text | yes |  |
+| request | text | yes |  |
+| provider_job_id | text |  |  |
+| usage_key | text | yes |  |
+| attempts | integer | yes |  |
+| error | text |  |  |
+| asset_id | text |  |  |
+| finished_at | integer |  |  |
+
+Indexes: mediajob_uq (usage_key) unique; mediajob_ix (status, updated_at).
 
 ### message_events
 
@@ -1345,6 +1834,30 @@ Indexes: sessions_user_ix (user_id); sessions_exp_ix (expires_at).
 | is_public | integer | yes |  |
 | updated_at | integer | yes |  |
 | updated_by | text |  |  |
+
+### social_publications
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| approval_id | text | yes |  |
+| connection_id | text | yes | ai_connections.id |
+| asset_id | text | yes | creative_assets.id |
+| project_id | text | yes |  |
+| caption | text | yes |  |
+| options | text | yes |  |
+| status | text | yes |  |
+| container_id | text |  |  |
+| provider_ref | text |  |  |
+| permalink | text |  |  |
+| response | text |  |  |
+| error | text |  |  |
+| attempts | integer | yes |  |
+| published_at | integer |  |  |
+
+Indexes: socpub_app_uq (approval_id) unique; socpub_ix (status, updated_at).
 
 ### stock_movements
 

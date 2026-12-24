@@ -45,6 +45,10 @@ Monthly cost = (replies − 1,000) × service rate + reminders × utility rate +
 
 Source: [Meta pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 
+## AI
+
+Separate from the approved $5 for hosting. **Nothing is spent until the owner connects a provider and sets a budget.** Prices per model and per picture or video are in [AI_PROVIDER_INTEGRATIONS.md](AI_PROVIDER_INTEGRATIONS.md) and [MEDIA_GENERATION.md](MEDIA_GENERATION.md), with their sources. The costs page shows real use. The built-in analyst, posters and browser videos are free.
+
 ## Optional, not included
 
 A road-routing or address-search provider, a map provider with a guarantee, an email provider, card processing fees, the domain's renewal, a second WhatsApp number.

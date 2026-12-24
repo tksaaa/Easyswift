@@ -2,7 +2,7 @@ import type { Env } from "../env";
 import { all, sha256 } from "../lib";
 
 /** Short-lived or secret rows are left out: sessions, limits, and password hashes stay in D1 only. */
-const SKIP = new Set(["sessions", "rate_limits", "batch_guards", "travel_estimates", "idempotency_keys", "d1_migrations", "request_metrics"]);
+const SKIP = new Set(["sessions", "rate_limits", "batch_guards", "travel_estimates", "idempotency_keys", "d1_migrations", "request_metrics", "ai_oauth_states"]);
 export const tableNames = async (env: Env) => (await all<{ name: string }>(env, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name")).map((t) => t.name).filter((n) => !SKIP.has(n));
 
 /** Logical backup as gzipped JSON lines in a private bucket, written table by table with a checksum manifest. */
@@ -10,7 +10,7 @@ export async function backup(env: Env, now: number) {
   const prefix = `d1/${new Date(now).toISOString().replace(/[:.]/g, "-")}/`, manifest: { table: string; rows: number; sha256: string }[] = [];
   for (const table of await tableNames(env)) {
     const lines: string[] = []; let last = 0;
-    for (;;) { const rows = await all(env, `SELECT rowid AS _rid,* FROM ${table} WHERE rowid>? ORDER BY rowid LIMIT 1000`, last); if (!rows.length) break; last = rows.at(-1)!._rid; for (const { _rid, ...r } of rows) { if (table === "users") r.password_hash = null; lines.push(JSON.stringify(r)); } }
+    for (;;) { const rows = await all(env, `SELECT rowid AS _rid,* FROM ${table} WHERE rowid>? ORDER BY rowid LIMIT 1000`, last); if (!rows.length) break; last = rows.at(-1)!._rid; for (const { _rid, ...r } of rows) { if (table === "users") r.password_hash = null; if (table === "ai_connections") Object.assign(r, { credential: null, refresh_credential: null, client_credential: null, status: "not_connected" }); lines.push(JSON.stringify(r)); } }
     const body = lines.join("\n");
     await env.BACKUPS.put(`${prefix}${table}.jsonl.gz`, await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
     manifest.push({ table, rows: lines.length, sha256: await sha256(body) });

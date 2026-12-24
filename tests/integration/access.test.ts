@@ -1,3 +1,4 @@
+import storefront from "../../apps/worker/src/site/public";
 import { beforeAll, describe, expect, it } from "vitest";
 import { verifyAccess } from "../../apps/worker/src/auth";
 import { configErrors, type Env } from "../../apps/worker/src/env";
@@ -80,9 +81,31 @@ describe("deployment safety", () => {
   });
   it("serves the site as unpublished until the owner turns it on, and never leaks private pages", async () => {
     const page = async (p: string) => (await raw(p)).text(), a = await raw("/"); expect(a.headers.get("content-security-policy")).toContain("script-src 'self'"); expect(await a.text()).toContain("noindex"); expect(await page("/robots.txt")).toContain("Disallow: /\n");
-    ok(await w.owner.put("/settings", { site_published: true, whatsapp_phone: "0500000000", site_privacy_ar: "نص <script>alert(1)</script>" })); const h = await page("/"); expect(h).toContain('dir="rtl"'); expect(h).toContain("https://wa.me/971500000000?text="); expect(h).not.toMatch(/ES-\d{6}|55\.75/);
+    ok(await w.owner.put("/settings", { site_published: true, open_time: "12:00", close_time: "00:00", standard_wash_min: 40, whatsapp_phone: "0500000000", site_privacy_ar: "نص <script>alert(1)</script>" })); const h = await page("/"); expect(h).toContain('dir="rtl"'); expect(h).toContain("https://wa.me/971500000000?text="); expect(h).not.toMatch(/ES-\d{6}|55\.75/);
     const s = (await page("/services")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " "); for (const x of ["غسيل خارجي صالون 30 درهم فورويل 35 درهم", "غسيل خارجي وداخلي صالون 45 درهم فورويل 50 درهم", "صالون 80 درهم فورويل 100 درهم", "صالون 110 درهم فورويل 140 درهم", "صالون 200 درهم فورويل 230 درهم", "غسيل أسفل السيارة 20 درهم", "تنظيف المحرك 15 درهم", "4 غسلات خلال الشهر غسيل خارجي وداخلي صالون 150 درهم فورويل 180 درهم"]) expect(s).toContain(x);
-    expect(s).not.toMatch(/\d دقيقة/); for (const p of ["/", "/en", "/coverage", "/en/coverage", "/about"]) expect(await page(p)).not.toMatch(/الخزنة|Khaznah/);
+    expect(s).not.toMatch(/\d دقيقة/); for (const p of ["/", "/en", "/about"]) expect(await page(p)).not.toMatch(/الخزنة|Khaznah/);
+    expect(await page("/coverage")).toContain("الخزنة إلى شرق مدينة العين");
+    expect(await page("/en/coverage")).toContain("Al Khaznah to eastern Al Ain");
+    expect(h).toContain("مدينة العين"); expect(h).toContain("40 دقيقة"); expect(h).toContain("منتصف الليل");
     expect(await page("/en/coverage")).not.toContain("Test zone"); expect(await page("/privacy")).not.toContain("<script>alert"); expect(await page("/sitemap.xml")).toContain(`${ORIGIN}/en/services`); const nf = await raw("/nope"); expect(nf.status).toBe(404); await nf.text();
   });
+});
+
+it("only serves public documents on the standalone production hosts", async () => {
+  const env = { ...E, APP_ENV: "production", PUBLIC_HOST: "easyswift.online", WWW_HOST: "www.easyswift.online", ASSETS: { fetch: () => new Response("asset") } };
+  const visit = (path: string, method = "GET", host = env.PUBLIC_HOST) => storefront.request("https://" + host + path, { method }, env);
+  ok(await w.owner.put("/settings", { site_published: true }));
+  const home = await visit("/en");
+  expect(home.status).toBe(200);
+  expect(home.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  expect(await home.text()).toContain("A car wash at your door");
+  expect((await visit("/services?q=x", "GET", env.WWW_HOST)).headers.get("location")).toBe("https://easyswift.online/services?q=x");
+  expect(await (await visit("/wash.webp")).text()).toBe("asset");
+  expect((await visit("/", "GET", "other.test")).status).toBe(404);
+  for (const path of ["/app", "/api/orders", "/team", "/index.html", "/assets/private.js"]) {
+    expect((await visit(path)).status).toBe(404);
+  }
+  expect((await visit("/", "POST")).status).toBe(404);
+  ok(await w.owner.put("/settings", { site_published: false }));
+  expect(await (await visit("/?preview=1")).text()).toContain("noindex");
 });

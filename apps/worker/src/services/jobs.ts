@@ -1,5 +1,11 @@
 import { addDays, at, DAY, dayOf, dayStart } from "@easyswift/shared/time";
 import type { Env, JobMessage } from "../env";
+import { executeApproval, expireApprovals } from "../ai/approvals";
+import { resendCampaigns, runCampaign } from "../ai/campaigns";
+import { dropConversation, resumeTasks, runTask } from "../ai/engine";
+import { expireDocuments } from "../ai/knowledge";
+import { runMedia } from "../ai/media";
+import { runPublication } from "../ai/social";
 import { all, ApiError, batch, insert, log, notFound, one, run, st, systemCtx, uid, update, type Ctx, type Row } from "../lib";
 import { backup } from "./backup";
 import { health } from "./health";
@@ -17,6 +23,8 @@ export async function enqueue(c: Ctx, kind: string, payload: Row = {}, dedupe?: 
   if (n) try { await c.env.JOBS.send({ kind: "job", id }); } catch { log("warn", "queue_unavailable", { cid: c.cid }); }
   return n ? id : null;
 }
+/** The agent's own queue. Each kind carries on something a person started or approved; none can begin a new task. */
+const AI: Partial<Record<JobMessage["kind"], (env: Env, id: string) => Promise<unknown>>> = { ai_task: runTask, ai_approval: executeApproval, ai_media: runMedia, ai_publish: (env, id) => (id.startsWith("aic_") ? runCampaign(env, id) : runPublication(env, id)) };
 const HANDLERS: Record<string, (c: Ctx, p: Row) => Promise<unknown>> = {
   backup: (c) => backup(c.env, c.now), aggregate: (c, p) => aggregate(c, p.day), report: (c, p) => generateReport(c, p.kind, p.language, { dedupe: p.dedupe }), campaign: (c, p) => sendCampaign(c, p.id),
 };
@@ -29,7 +37,7 @@ async function runJob(env: Env, id: string) {
 export async function consume(b: MessageBatch<JobMessage>, env: Env) {
   for (const m of b.messages) {
     if (b.queue.endsWith("-dlq")) { log("error", "dead_letter", { kind: m.body.kind, id: m.body.id }); const c = systemCtx(env); await notify(c, { category: "job_failed", severity: "critical", permission: "system.read", params: { kind: m.body.kind }, link: "/admin/health", dedupe: `dlq:${m.body.id}` }); m.ack(); continue; }
-    try { let again = false; if (m.body.kind === "webhook") await processWebhook(env, m.body.id); else if (m.body.kind === "wa_send") again = await deliver(env, m.body.id); else await runJob(env, m.body.id); if (again) m.retry({ delaySeconds: Math.min(600, 15 * 2 ** m.attempts) }); else m.ack(); }
+    try { let again = false; if (m.body.kind === "webhook") await processWebhook(env, m.body.id); else if (m.body.kind === "wa_send") again = await deliver(env, m.body.id); else if (AI[m.body.kind]) await AI[m.body.kind]!(env, m.body.id); else await runJob(env, m.body.id); if (again) m.retry({ delaySeconds: Math.min(600, 15 * 2 ** m.attempts) }); else m.ack(); }
     catch (e) { log("error", "job_error", { kind: m.body.kind, id: m.body.id, attempt: m.attempts, error: String(e).slice(0, 200) }); m.retry({ delaySeconds: Math.min(600, 10 * 2 ** m.attempts) }); }
   }
 }
@@ -46,6 +54,7 @@ export async function sweep(c: Ctx) {
   if (msgs.length) await c.env.JOBS.sendBatch(msgs.slice(0, 100));
   // stuck mid-send: it may have gone out, so mark it for a person rather than sending twice
   await run(c.env, "UPDATE messages SET status='failed', error='delivery_unknown' WHERE status='sending' AND created_at<?", c.now - 15 * 60_000);
+  await expireApprovals(c); await resumeTasks(c); await resendCampaigns(c);
   return msgs.length;
 }
 export async function watch(c: Ctx) {
@@ -102,6 +111,8 @@ export async function retention(c: Ctx, s: Row) {
   await batch(c.env, [st(c.env, "DELETE FROM sessions WHERE expires_at<?", c.now), st(c.env, "DELETE FROM rate_limits WHERE reset_at<?", c.now), st(c.env, "DELETE FROM travel_estimates WHERE expires_at<?", c.now), st(c.env, "DELETE FROM request_metrics WHERE hour<?", Math.floor(before(90) / 3600_000)), st(c.env, "DELETE FROM notifications WHERE at<?", before(90)),
     st(c.env, "UPDATE webhook_events SET payload=NULL WHERE status='done' AND payload IS NOT NULL AND processed_at<?", before(1)), st(c.env, "DELETE FROM webhook_events WHERE status IN ('done','dead') AND received_at<?", before(s.retain_webhook_days)), s.retain_message_days > 0 && st(c.env, "UPDATE messages SET body=NULL, payload=NULL WHERE created_at<? AND body IS NOT NULL", before(s.retain_message_days))]);
   if (s.retain_media_days > 0) for (const m of await all(c.env, "SELECT id,r2_key FROM media_assets WHERE deleted_at IS NULL AND kind IN ('before','after','whatsapp') AND created_at<? LIMIT 200", before(s.retain_media_days))) { await c.env.MEDIA.delete(m.r2_key); await run(c.env, "UPDATE media_assets SET deleted_at=? WHERE id=?", c.now, m.id); }
+  await expireDocuments(c, dayOf(c.now)); await run(c.env, "DELETE FROM ai_oauth_states WHERE expires_at<?", c.now);
+  if (s.retain_ai_days > 0) for (const v of await all(c.env, "SELECT id FROM ai_conversations WHERE updated_at<? LIMIT 200", before(s.retain_ai_days))) await dropConversation(c, v.id); // costs, approvals and events stay
   let cursor: string | undefined; do { const l = await c.env.BACKUPS.list({ prefix: "d1/", cursor, limit: 500 }), old = l.objects.filter((o) => o.uploaded.getTime() < before(s.retain_backup_days)).map((o) => o.key); if (old.length) await c.env.BACKUPS.delete(old); cursor = l.truncated ? l.cursor : undefined; } while (cursor);
 }
 /** Consent is checked again for every recipient at send time; one send per customer per campaign. */

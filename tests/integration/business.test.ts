@@ -111,6 +111,12 @@ describe("old records from Excel", () => {
   });
   it("brings in a running subscription with the washes already used", async () => {
     await rows("UPDATE vehicles SET plate='A 777' WHERE id=?", w.vehicle); const phone = (await rows("SELECT phone FROM customers WHERE id=?", w.customer))[0]!.phone, csv = `external_ref,customer_phone,vehicle,plan,starts_on,used,paid\nOLDSUB-1,${phone},A 777,Four,${dayOf(Date.now() - 5 * 86400_000)},2,210`; expect(ok(await w.owner.post("/imports", { kind: "subscriptions", csv }))).toMatchObject({ inserted: 1, failed: 0 }); expect(ok(await w.owner.post("/imports", { kind: "subscriptions", csv })).inserted).toBe(0);
+    const before = await rows("SELECT id FROM subscriptions WHERE import_key IS NOT NULL");
+    const denied = csv.replace("used,paid", "used,paid,method").replace("OLDSUB-1", "OLDSUB-2") + ",card";
+    ok(await w.owner.put("/settings", { payment_methods: ["cash"] }));
+    expect(ok(await w.owner.post("/imports", { kind: "subscriptions", csv: denied }))).toMatchObject({ inserted: 0, failed: 1, errors: [{ errors: ["payment_method_disabled"] }] });
+    expect(await rows("SELECT id FROM subscriptions WHERE import_key IS NOT NULL")).toEqual(before);
+    ok(await w.owner.put("/settings", { payment_methods: ["cash", "card", "bank_transfer"] }));
     expect((await rows("SELECT status,credits_used,opening_used,credits_total FROM subscriptions WHERE import_key IS NOT NULL"))[0]).toEqual({ status: "active", credits_used: 2, opening_used: 2, credits_total: 4 }); expect(ok(await w.owner.get("/finance/integrity")).subscriptions).toEqual([]);
   });
 });

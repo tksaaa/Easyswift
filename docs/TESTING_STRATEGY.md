@@ -5,7 +5,7 @@ All data is invented. Email addresses end in `.test`. No test touches a real acc
 | Layer | Tool | Proves |
 |---|---|---|
 | Unit | Vitest | Pricing, statuses, phones, Dubai time, polygons, forecasting, CSV, translations, roles |
-| Integration | Vitest in the Workers runtime | The real Worker with D1, R2 and Queues: money, bookings, WhatsApp, permissions, privacy, jobs |
+| Integration | Vitest in the Workers runtime | The real Worker with D1, R2 and Queues: money, bookings, WhatsApp, permissions, privacy, jobs, the AI agent |
 | Browser | Playwright | Whole journeys on desktop and phone, both languages, all themes, broken connection, broken provider |
 | Accessibility | axe | WCAG A and AA rules on the main screens |
 | Visual | `scripts/visual-qa.mjs` | Every screen photographed in 12 variants, checked for overflow, missing text and console errors, then viewed |
@@ -36,12 +36,20 @@ The first run found a join that read every order once per employee. It was rewri
 
 The script still ends with a failure code, because the dashboard and customer segments exceed its one-second limit. They are the next candidates for a nightly summary table. Only 3,204 messages existed, so the inbox was not tested at size.
 
+## The agent
+
+`tests/integration/ai.test.ts` runs the owner's scenarios A to L. The providers, search, Instagram, TikTok and WhatsApp are stand-ins that check what they receive, so these tests prove our side only. `tests/e2e/agent.spec.ts` does the same journeys in a browser with the built-in analyst.
+
+Also tested: no budget, two tasks racing for the last money, a provider that fails or never answers, an approval that is changed, expired, used twice or given by the wrong person, a post whose result is unknown, a hostile web page and file, private addresses in links, and a person without permission.
+
 ## Failure cases covered
 
 Repeated messages, orders, payments and credits. Bad coordinates. Missing locations. WhatsApp down. Failed jobs and retries. Forbidden access. A crew phone that loses its connection. Wrong files. Two bookings for one time. Map, routing and AI failures. Bad import files. A stolen or altered token. Hostile text in a message.
 
 ## Not covered by any test
 
+- OpenAI, Anthropic, Gemini, Brave, Instagram and TikTok with real accounts
+- How good a real model's answers are in Gulf Arabic
 - Meta, Cloudflare Access, Workers AI, a road-routing provider and custom domains with real accounts
 - Real phones: iPhone Safari, printing, installing the portal
 - A screen reader used by a person

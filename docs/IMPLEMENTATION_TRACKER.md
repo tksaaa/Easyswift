@@ -1,16 +1,20 @@
 # Tracker
 
+**24 December 2026** — [The public site](https://easyswift.online) is live in Arabic and English. The office, team portal and integrations remain offline. See [deployment](CLOUDFLARE_DEPLOYMENT.md) and [current verification](audit/REMEDIATION_TRACKER.md) for the latest status.
+
 Read this first when continuing the work.
 
 ## State on 24 December 2026
 
-All phases that can be done without the owner's accounts are built and committed on `main`. Results are in [FINAL_IMPLEMENTATION_REPORT.md](FINAL_IMPLEMENTATION_REPORT.md).
+Audit baseline is 81909f0 plus the previous uncommitted AI implementation. The table below is the earlier implementation inventory. For verification and open work see [the remediation tracker](audit/REMEDIATION_TRACKER.md).
 
 | Module | Code | Tested with | Waiting for |
 |---|---|---|---|
 | Sign-in, roles, audit | Done | Integration, browser | Access application |
 | Customers, vehicles, duplicates, erasure | Done | Integration, browser | — |
-| Services, prices | Done, published prices loaded | Unit, integration | Durations |
+| Services, prices | Done, published prices loaded | Unit, integration | — |
+| Several cars per visit, area rule, service vehicles | Done | Unit, integration, browser | Al Amrah boundary |
+| VAT and travel fee | Done | Unit, integration | Tax number, VAT on the fee |
 | Orders, calendar, conflicts | Done | Unit, integration, browser | — |
 | Crew portal | Done | Integration, browser at phone size | A real phone |
 | Dispatch, routes | Done | Integration, browser | Road-routing provider |
@@ -18,17 +22,25 @@ All phases that can be done without the owner's accounts are built and committed
 | Map, zones, heatmap | Done | Unit, integration, browser | Boundaries |
 | Money, invoices, reconciliation | Done | Unit, integration, browser | Accountant's review |
 | Analytics, forecast, reports | Done | Unit, integration | — |
-| Subscriptions | Done, on | Integration | Terms |
+| Monthly package | Done, on | Integration | — |
 | Loyalty, referrals, marketing | Done, off | Integration | Terms and consent |
 | Stock, equipment | Done | Integration | — |
-| Assistant | Done, off | Stand-in model | Decision on Workers AI |
-| Import | Done | Integration | Owner's files |
+| AI agent: chat, plans, tools, memory, knowledge | Done | Integration, browser; stand-in providers | A provider and a budget |
+| Approvals, budgets, activity log | Done | Integration, browser | Budget amount |
+| Creative studio: posters, captions, browser video | Done | Integration, browser, viewed | English logo |
+| Paid pictures, video, voice | Done | Stand-ins | Provider |
+| Web research | Done | Stand-in | Brave Search key |
+| Instagram, TikTok publishing | Done | Stand-ins | Meta and TikTok apps |
+| Encrypted provider keys | Done | Integration | `CREDENTIALS_KEY` |
+| Import, CSV and Excel | Done | Integration, browser | Owner's files |
 | Public site, four themes | Done | Browser | Content, publishing |
 | Backup and restore | Done | Integration, local drill | Drill on Cloudflare |
 | CI, deployment files | Done | GitHub Actions, dry run | Accounts |
 
 ## Known gaps
 
+- Steps sent late from a crew phone carry the time they arrived.
+- The browser video needs the tab to stay open.
 - Email delivery of reports and alerts is not built.
 - History import for WhatsApp coexistence is not built.
 - Equipment is not part of crew scoring.
@@ -37,4 +49,4 @@ All phases that can be done without the owner's accounts are built and committed
 
 ## Next step
 
-The owner completes [OWNER_ACTIONS.md](OWNER_ACTIONS.md). Then follow [CLOUDFLARE_DEPLOYMENT.md](CLOUDFLARE_DEPLOYMENT.md) for staging, with approval.
+The owner completes [OWNER_ACTIONS.md](OWNER_ACTIONS.md). Then follow [CLOUDFLARE_DEPLOYMENT.md](CLOUDFLARE_DEPLOYMENT.md) for staging, with approval, and [ACTIVATION_CHECKLIST.md](ACTIVATION_CHECKLIST.md) for each account.

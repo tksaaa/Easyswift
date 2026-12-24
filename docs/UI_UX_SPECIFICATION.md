@@ -2,17 +2,25 @@
 
 ## Dashboard
 
-- A side menu groups 60+ screens into Overview, Operations, Communication, Customers, Geography, Workforce, Finance, Analytics, Inventory and Administration. People see only what their role allows.
+- A side menu groups the screens into Overview, AI agent, Operations, Communication, Customers, Geography, Workforce, Finance, Analytics, Inventory and Administration. People see only what their role allows.
 - The top bar has search (Ctrl+K), new order, notifications, theme and account.
 - On phones the menu becomes a drawer and wide tables scroll inside their panel, never the page.
 - One period picker is shared by all analytics. Every period is compared with an equal one before it.
 - An order page shows one main button: the next sensible step. Rarer steps are in a menu.
 
+## AI agent
+
+- Only the owner, administrators and operations managers see it.
+- The chat shows the plan, each step, the sources and the cost while a task runs. A task can be stopped, and continues if the tab is closed.
+- Facts, estimates and suggestions are labelled. An answer from records says which period it covers.
+- Anything that leaves the system appears as a card with the exact text, recipients, cost and checks. The owner approves, rejects or edits. A changed card must be approved again.
+- A service that is not connected says so and says what to do. It never pretends.
+
 ## Field portal
 
 - Built for a phone in sunlight: one job per card, one large button for the next step.
 - Steps: accept, on the way, arrived, washing, quality check, completed.
-- If the connection drops, the step stays on the phone and can be sent again. The server records it once.
+- If the connection drops, the step waits in a queue on the phone and is sent in order when the connection returns. The server records it once, with the time it **arrived**, not the time it was tapped. Photos and payments need a connection.
 - The installed app keeps only the interface. No customer data is cached on the phone.
 - It never asks for the phone's location. "Navigate" opens the customer's point in a maps app.
 

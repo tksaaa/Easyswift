@@ -29,12 +29,19 @@ export function Dashboard() {
   const zones = useApi<{ rows: Row[] }>(geo ? "/analytics/areas" : null, { ...r.q, by: "zone" }), dist = useApi<{ rows: Row[] }>(geo ? "/analytics/areas" : null, { ...r.q, by: "district" }), wf = useApi<Row>(can("workforce.read") ? "/analytics/workforce" : null, r.q), note = usePeriodNote(o.data), nm = (x: Row) => i.pick(x, "name");
   return <Page title={i.t("nav.dashboard")} crumbs={[[i.t("nav.overview")]]} intro={note} actions={<RangePicker r={r} />}><Load q={o}>{(d) => <div className="grid gap-5"><Figures big items={figs(i, d, money ? ["revenue_minor", "net_profit_minor", "cars_washed", "completed"] : ["orders", "completed", "cars_washed", "on_time_rate"])} />
     {d.current.orders === 0 && d.current.completed === 0 && <Panel><Empty title={i.t("dash.empty")}>{can("orders.write") && <Btn kind="primary" onClick={() => go("/orders")}>{i.t("nav.orders")}</Btn>}</Empty></Panel>}
-    <section><h2 className="mb-2 text-lg">{i.t("nav.operations")}</h2><Figures items={figs(i, d, ["orders", "new_bookings", "pending", "confirmed", "scheduled", "active", "completed", "cancelled", "unassigned", "delayed", "avg_service_min", "avg_travel_min", "on_time_rate", "completion_rate", "satisfaction"])} /></section>
+    <DispatchSummary current={d.current} />
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg">{i.t("nav.intelligence")}</h2><BucketPick v={b} set={setB} /></div>
+    <div className="grid gap-5 xl:grid-cols-2">{money && <Load q={tr}>{(t) => <Trend title={i.t("dash.money")} rows={t.rows} x={axisDay(i, b)} axis={(n) => i.compact(n / 100)} series={[{ key: "revenue_minor", label: i.t("k.revenue_minor"), kind: "bar", fmt: i.money }, { key: "expenses_minor", label: i.t("k.expenses_minor"), kind: "bar", fmt: i.money }, { key: "profit_minor", label: i.t("k.profit_minor"), fmt: i.money, color: 4 }]} />}</Load>}<Load q={tr}>{(t) => <Trend title={i.t("dash.orders")} rows={t.rows} x={axisDay(i, b)} series={[{ key: "orders", label: i.t("k.orders") }, { key: "completed", label: i.t("k.completed"), color: 4 }, { key: "cancelled", label: i.t("k.cancelled"), color: 6 }]} />}</Load></div>
+    <details className="metrics">
+      <summary className="flex min-h-12 items-center gap-3 border-y border-line font-semibold text-brand-ink">{i.t("dash.more")}</summary>
+      <div className="grid gap-5 pt-4">
+    <section><h2 className="mb-2 text-lg">{i.t("nav.operations")}</h2><Figures items={figs(i, d, ["orders", "new_bookings", "confirmed", "scheduled", "completed", "cancelled", "avg_service_min", "avg_travel_min", "on_time_rate", "completion_rate", "satisfaction"])} /></section>
     <section><h2 className="mb-2 text-lg">{i.t("dash.capacity")}</h2><Figures items={figs(i, d, ["cars_booked", "multi_vehicle_visits", "capacity_realistic", "capacity_used", "capacity_today", "capacity_left_today"])} /></section>
     {money && <section><h2 className="mb-2 text-lg">{i.t("nav.finance")}</h2><Figures items={figs(i, d, ["revenue_minor", "collected_minor", "outstanding_minor", "expenses_minor", "gross_profit_minor", "net_profit_minor", "avg_order_minor", "avg_customer_minor", "refunds_minor", "vat_minor", "travel_fee_minor", "estimated_cost_minor"])} /></section>}
     <section><h2 className="mb-2 text-lg">{i.t("dash.rules")}</h2><Figures items={figs(i, d, ["inside_visits", "outside_visits", "review_visits", "beyond_visits", "rule_exceptions", "subs_active", "subs_pending", "subs_redeemed", "subs_expired", "washes_reserved"])} /></section>
-    <div className="flex justify-end"><BucketPick v={b} set={setB} /></div>
-    <div className="grid gap-5 xl:grid-cols-2">{money && <Load q={tr}>{(t) => <Trend title={i.t("dash.money")} rows={t.rows} x={axisDay(i, b)} axis={(n) => i.compact(n / 100)} series={[{ key: "revenue_minor", label: i.t("k.revenue_minor"), kind: "bar", fmt: i.money }, { key: "expenses_minor", label: i.t("k.expenses_minor"), kind: "bar", fmt: i.money }, { key: "profit_minor", label: i.t("k.profit_minor"), fmt: i.money, color: 4 }]} />}</Load>}<Load q={tr}>{(t) => <Trend title={i.t("dash.orders")} rows={t.rows} x={axisDay(i, b)} series={[{ key: "orders", label: i.t("k.orders") }, { key: "completed", label: i.t("k.completed"), color: 4 }, { key: "cancelled", label: i.t("k.cancelled"), color: 6 }]} />}</Load>
+      </div>
+    </details>
+    <div className="grid gap-5 xl:grid-cols-2">
       <Load q={br}>{(x) => <Bars title={i.t(money ? "dash.by_service" : "dash.by_service_n")} rows={x.services.map((s: Row) => ({ label: nm(s), value: money ? s.revenue_minor : s.orders }))} fmt={money ? i.money : undefined} />}</Load>{geo && <Load q={dist}>{(x) => <Bars title={i.t(money ? "dash.by_district" : "dash.by_district_n")} rows={x.rows.filter((s) => s.orders).map((s) => ({ label: nm(s), value: money ? s.revenue_minor : s.orders, sub: money ? i.t("u.orders_n", { n: s.orders }) : undefined })).sort((a, c) => c.value - a.value)} fmt={money ? i.money : undefined} />}</Load>}
       {geo && <Load q={zones}>{(x) => <Bars title={i.t(money ? "dash.by_zone" : "dash.by_zone_n")} rows={x.rows.filter((s) => s.orders).map((s) => ({ label: nm(s), value: money ? s.revenue_minor : s.orders })).sort((a, c) => c.value - a.value)} fmt={money ? i.money : undefined} />}</Load>}<Load q={pk}>{(x) => <HourGrid title={i.t("dash.peak")} rows={x.rows} />}</Load>
       <Load q={tr}>{(t) => <Trend title={i.t("dash.acquisition")} rows={t.rows} x={axisDay(i, b)} series={[{ key: "new_customers", label: i.t("k.new_customers"), kind: "bar" }]} />}</Load>{money && <Load q={br}>{(x) => <Bars title={i.t("dash.expenses")} rows={x.expenses.map((s: Row) => ({ label: nm(s), value: s.amount_minor }))} fmt={i.money} />}</Load>}
@@ -43,6 +50,17 @@ export function Dashboard() {
     <div className="grid gap-5 xl:grid-cols-2"><section><h2 className="mb-2 text-lg">{i.t("nav.workforce")}</h2><Figures className="xl:grid-cols-3" items={figs(i, d, ["active_employees", "available_employees", "active_teams", "team_capacity", "utilization", "orders_per_team"])} /></section>{geo && dist.data && zones.data && <Leaders d={dist.data.rows} z={zones.data.rows} />}</div>
     {wf.data && <Bars title={i.t("dash.productivity")} rows={wf.data.employees.filter((e: Row) => e.completed).map((e: Row) => ({ label: e.name, value: e.completed, sub: e.utilization == null ? undefined : `${i.t("k.utilization")} ${i.pct(e.utilization)}` }))} />}
     {can("orders.read") && <section><h2 className="mb-2 text-lg">{i.t("nav.map")}</h2><OrdersMap className="h-[60dvh]" filter={{ from: d.range.from as string, to: d.range.to as string }} /></section>}</div>}</Load></Page>;
+}
+function DispatchSummary({ current }: { current: Row }) {
+  const i = useI18n(), can = useCan(), go = useNavigate();
+  return <section className="dispatch-summary" aria-label={i.t("dash.action")}>
+    <h2>{i.t("dash.action")}</h2>
+    <dl>{(["delayed", "unassigned", "pending", "active"] as const).map((key) =>
+      <div key={key} className={key !== "active" && current[key] > 0 ? "attention" : ""}>
+        <dt>{i.t(`k.${key}`)}</dt><dd>{i.num(current[key] ?? 0)}</dd>
+      </div>)}</dl>
+    {can("orders.read") && <Btn kind="primary" onClick={() => go("/live")}>{i.t("nav.live")}</Btn>}
+  </section>;
 }
 function Leaders({ d, z }: { d: Row[]; z: Row[] }) {
   const i = useI18n(), top = (l: Row[], k: string) => l.filter((x) => x[k] != null && x[k] > 0).sort((a, b) => b[k] - a[k])[0], line = (k: Key, x: Row | undefined, v: (r: Row) => string): false | [string, string] => (x ? [i.t(k), `${i.pick(x, "name")} (${v(x)})`] : [i.t(k), "—"]);

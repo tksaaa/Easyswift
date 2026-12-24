@@ -30,6 +30,10 @@ describe("payments", () => {
     ok(await w.owner.post("/payments", { order_id: id, amount_minor: 1500, method: "bank_transfer" })); const close = (x: object) => w.owner.post(`/reconciliation/${d}`, { method: "bank_transfer", ...x });
     expect((await close({ counted_minor: e.expected + 1400 })).body.error).toBe("reason_required");
     expect(ok(await close({ counted_minor: e.expected + 1400, note: "1 AED bank fee" })).difference_minor).toBe(-100);
+    const ref = ok(await w.owner.get(`/orders/${id}`)).ref;
+    const imported = ok(await w.owner.post("/imports", { kind: "payments", csv: `order_ref,amount,method,date\n${ref},1,bank_transfer,${d}` }));
+    expect(imported).toMatchObject({ inserted: 0, failed: 1, errors: [{ errors: ["day_closed"] }] });
+    expect(ok(await w.owner.get(`/orders/${id}`)).paid_minor).toBe(1500);
     expect((await w.owner.post("/payments", { order_id: id, amount_minor: 100, method: "bank_transfer" })).body.error).toBe("day_closed"); expect((await close({ counted_minor: 0, note: "x" })).body.error).toBe("day_closed");
   });
 });
@@ -47,6 +51,14 @@ it("counts revenue on completion, without VAT, and matches the per-service and p
   expect(after.revenue_minor - before.revenue_minor).toBe(7000); expect(after.completed - before.completed).toBe(1); expect(after.net_profit_minor).toBe(after.revenue_minor - after.expenses_minor);
   const sum = (x: { revenue_minor: number }[]) => x.reduce((s, y) => s + y.revenue_minor, 0);
   expect([sum(ok(await w.owner.get("/analytics/breakdowns" + q)).services), sum(ok(await w.owner.get("/analytics/areas" + q + "&by=zone")).rows), sum(ok(await w.owner.get("/analytics/trends" + q)).rows)]).toEqual([after.revenue_minor, after.revenue_minor, after.revenue_minor]);
+  const payment = ok(await w.owner.post("/payments", { order_id: id, amount_minor: 7350, method: "cash" }));
+  ok(await w.owner.post(`/payments/${payment.id}/refund`, { amount_minor: 137, reason: "Adjustment" }));
+  const adjusted = await over();
+  expect(adjusted.net_profit_minor).toBe(after.net_profit_minor - 137);
+  for (const bucket of ["day", "week", "month"]) {
+    const series = ok(await w.owner.get("/analytics/trends" + q + "&bucket=" + bucket)).rows;
+    expect(series.reduce((n: number, x: { profit_minor: number }) => n + x.profit_minor, 0)).toBe(adjusted.net_profit_minor);
+  }
 });
 it("issues invoice and receipt PDFs in both languages and keeps the file private", async () => {
   const id = await assigned(w, { scheduled_start: slot(15) }); expect((await w.owner.post("/invoices", { order_id: id, kind: "receipt" })).body.error).toBe("receipt_needs_payment");
@@ -60,4 +72,15 @@ it("hides money from people without finance access", async () => {
   const d = await signIn("dispatcher"), k = ok(await d.get("/analytics/overview")).current; expect(Object.keys(k).filter((x) => x.endsWith("_minor"))).toEqual([]);
   for (const p of ["/payments", "/expenses", "/ledger", "/invoices", "/finance/integrity"]) expect((await d.get(p)).status).toBe(403);
   expect((await d.get("/analytics/heatmap?metric=revenue")).body.error).toBe("forbidden");
+});
+
+it("allocates the final fils exactly across equally priced services", async () => {
+  const extra = ok(await w.owner.post("/records/services", { name_en: "Extra test", name_ar: "إضافة تجريبية", kind: "addon", duration_min: 0, material_cost_minor: 0 })).id;
+  ok(await w.owner.post("/records/service_prices", { service_id: extra, price_minor: 7000, effective_from: "2020-01-01" }));
+  const id = await assigned(w, { scheduled_start: slot(18, 5), items: [w.service, extra].map((service_id) => ({ service_id, qty: 1 })), discount_minor: 1 });
+  await complete(w, id);
+  const q = "?preset=today", total = ok(await w.owner.get("/analytics/overview" + q)).current.revenue_minor;
+  expect(ok(await w.owner.get(`/orders/${id}`)).total_minor).toBe(13999);
+  const lines = ok(await w.owner.get("/analytics/breakdowns" + q)).services;
+  expect(lines.reduce((n: number, line: { revenue_minor: number }) => n + line.revenue_minor, 0)).toBe(total);
 });

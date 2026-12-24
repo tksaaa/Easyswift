@@ -14,7 +14,7 @@ import { Btn, cn, Empty, IconBtn, Load, Ltr, Menu, Note, Status } from "./compon
 import { OrderForm } from "./components/order-form";
 
 export function useNav() { const s = useSession(), can = useCan(); return NAV.map((g) => ({ ...g, items: g.items.filter((x) => (x.perm === null || can(x.perm)) && (!x.flag || s.flags[x.flag])) })).filter((g) => g.items.length); }
-const exact = new Set(["/orders", "/customers"]);
+const exact = new Set(["/orders", "/customers", "/ai"]);
 
 function Side({ rail, onGo }: { rail?: boolean; onGo?: () => void }) {
   const i = useI18n(), nav = useNav(), { pathname } = useLocation(), current = nav.find((g) => g.items.some((x) => pathname === x.to || (!exact.has(x.to) && pathname.startsWith(x.to + "/"))) || g.items.some((x) => pathname.startsWith(x.to)))?.k, [open, set] = useState<string | null>(null), shown = open ?? current;
@@ -60,7 +60,7 @@ function Palette({ open, onClose, onNew }: { open: boolean; onClose: () => void;
   </Command.List></Command></RD.Content></RD.Portal></RD.Root>;
 }
 const open_ = (u: string) => window.open(u, "_blank", "noopener");
-export function noteText(i: ReturnType<typeof useI18n>, n: Row) { const p = n.params as Row, k = `n.${["incident", "message_failed"].includes(p.kind) ? p.kind : n.category === "security" && p.kind ? "security" : n.category}` as Key; return i.t(k, { ...p, item: p[`item_${i.lang}`] ?? p.item ?? "", ref: p.ref ?? "" }); }
+export function noteText(i: ReturnType<typeof useI18n>, n: Row) { const p = n.params as Row, k = `n.${["incident", "message_failed", "ai_approval", "ai_budget"].includes(p.kind) ? p.kind : n.category === "security" && p.kind ? "security" : n.category}` as Key; return i.t(k, { ...p, item: p[`item_${i.lang}`] ?? p.item ?? "", ref: p.ref ?? "" }); }
 export function NoteRow({ n, onGo }: { n: Row; onGo?: () => void }) {
   const i = useI18n(), go = useNavigate(), read = useAction(() => api.post("/notifications/read", { id: n.id }), { quiet: true });
   return <button type="button" onClick={() => { if (!n.read) read.run(); if (n.link) { if (String(n.link).startsWith("/team")) location.assign(n.link); else go(n.link); onGo?.(); } }} className="flex w-full items-start gap-3 px-4 py-3 text-start hover:bg-sunk/70"><i aria-hidden className={cn("mt-2 size-2 shrink-0 rounded-full", n.read ? "bg-transparent" : n.severity === "critical" ? "bg-bad" : n.severity === "warning" ? "bg-gold" : "bg-brand")} /><span className="min-w-0 flex-1"><span className={cn("block", !n.read && "font-semibold")}>{noteText(i, n)}</span><span className="text-sm text-mute">{i.t(`nc.${n.category}` as Key)} · {i.ago(n.at)}</span></span></button>;

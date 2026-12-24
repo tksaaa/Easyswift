@@ -1,17 +1,31 @@
 # Deployment
 
-**Nothing has been deployed.** The commands below were prepared; only the dry run was executed. Every step that touches an account needs the owner's approval.
+## Public release, 24 December 2026
+
+The owner authorized deployment. [easyswift.online](https://easyswift.online) runs the standalone public Worker with D1. The www host redirects to the same path on the main site. Only the public renderer and an allowlist of assets are reachable. All nine migrations applied. The public flag is on. See [live checks](audit/evidence/public-https.json).
+
+To reproduce this release, use authorized Wrangler credentials, set D1_DATABASE_ID locally to the existing production binding and run these commands at the repository root. Keep generated configuration out of Git. Check pending migrations separately and retain the last working Worker version for rollback.
+
+```sh
+node scripts/public-config.mjs
+npx wrangler deploy --dry-run --config wrangler.storefront.jsonc
+npx wrangler deploy --config wrangler.storefront.jsonc
+```
+
+## Full application deployment plan
+
+The following steps concern the separately gated application. R2 and Access could not be verified with the available authorization. Do not overwrite the public Worker with the full configuration until storage, authorization, secrets, backups and staging have passed their gates. Reuse the existing production database. Do not run a second bootstrap against existing records.
 
 ## Shape
 
-| Host (example) | Serves | Behind Access |
+| Host | Serves | Behind Access |
 |---|---|---|
-| `example.ae` and `www` | Public site | No |
-| `app.example.ae` | Dashboard | Yes |
-| `team.example.ae` | Crew portal | Yes |
-| `api.example.ae` | WhatsApp webhook and public endpoints | No. Signed instead |
+| `easyswift.online` and `www` | Public site | No |
+| `app.easyswift.online` | Dashboard, with the agent at `/ai` | Yes |
+| `team.easyswift.online` | Crew portal | Yes |
+| `api.easyswift.online` | WhatsApp webhook and public endpoints | No. Signed instead |
 
-Replace the domain with the one in the Cloudflare account. Staging uses its own names, such as `staging-app.example.ae`.
+Staging uses `staging.`, `staging-app.`, `staging-team.` and `staging-api.` on the same domain. These are single-level names, so the free certificate covers them.
 
 Attaching a custom domain **creates DNS records**. If the domain already serves a site or email, check the existing records first. Only the names above are touched.
 
@@ -25,6 +39,7 @@ npx wrangler d1 create easyswift-staging            # keep the database_id
 npx wrangler r2 bucket create easyswift-staging-media
 npx wrangler r2 bucket create easyswift-staging-backups
 npx wrangler queues create easyswift-staging-jobs
+npx wrangler queues create easyswift-staging-ai
 npx wrangler queues create easyswift-staging-dlq
 ```
 
@@ -36,7 +51,7 @@ Zero Trust › Access › Applications › Self-hosted:
 
 1. Create **one application** with both hosts, `app.…` and `team.…`. One application gives one audience tag, which the Worker expects.
 2. Policy: allow the staff's email addresses. Require a second factor.
-3. Do **not** add the public or API host. Meta could not reach the webhook.
+3. Do **not** add the production public host or any API host. Meta could not reach the webhook. For staging, make a second application for `staging.easyswift.online`, so that outsiders cannot see it.
 4. Copy the audience tag and the team domain (`name.cloudflareaccess.com`).
 
 A user's email in EasySwift must equal the email used in Access.
@@ -44,12 +59,11 @@ A user's email in EasySwift must equal the email used in Access.
 ## 3. Configuration
 
 ```sh
-export D1_DATABASE_ID=…  PUBLIC_HOST=…  WWW_HOST=…  APP_HOST=…  TEAM_HOST=…  API_HOST=…
-export ACCESS_TEAM_DOMAIN=…  ACCESS_AUD=…
+export D1_DATABASE_ID=…  ACCESS_TEAM_DOMAIN=…  ACCESS_AUD=…
 node scripts/render-config.mjs staging      # writes wrangler.staging.jsonc, ignored by git
 ```
 
-It refuses missing values. All names are in `.env.example`.
+The host names above are the defaults. It refuses missing values. All names are in `.env.example`.
 
 ## 4. Database, code, secret
 
@@ -59,7 +73,10 @@ npx wrangler d1 migrations apply DB --remote --config wrangler.staging.jsonc
 npx wrangler deploy --dry-run --config wrangler.staging.jsonc
 npx wrangler deploy --config wrangler.staging.jsonc
 npx wrangler secret put BOOTSTRAP_TOKEN --config wrangler.staging.jsonc     # 24+ random characters
+npx wrangler secret put CREDENTIALS_KEY --config wrangler.staging.jsonc     # 32 random bytes in base64
 ```
+
+`CREDENTIALS_KEY` is needed before any AI, search or social account can be connected. Use a different one in each environment and keep a copy in a password manager. `.env.example` has the command that makes one.
 
 ## 5. First owner
 
@@ -72,6 +89,7 @@ Open the app host, sign in through Access, enter the bootstrap token and create 
 - [ ] An invented booking goes from draft to completed, with a photo, a payment and an invoice
 - [ ] Administration › Health: a manual backup finishes
 - [ ] `node scripts/verify-restore.mjs --bucket … --prefix … --remote` passes on that backup
+- [ ] AI Agent answers "how was today?" from the built-in analyst, and an account without permission cannot open it
 - [ ] WhatsApp with Meta's test number ([WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md))
 
 ## From GitHub
@@ -94,5 +112,6 @@ Not used. The public site has no form; booking opens WhatsApp. Add it if a form 
 |---|---|
 | Bad release | `npx wrangler rollback --config wrangler.production.jsonc` |
 | Bad migration | Restore with Time Travel to the bookmark printed by the workflow. This also loses data written since |
+| An AI provider misbehaves | Switch it off under AI Agent › Connected accounts. No deployment needed |
 | A provider fails | Set its adapter back to the default and deploy |
 | Webhook trouble | Switch it off in Meta. Meta retries for a while, and stored events are kept |

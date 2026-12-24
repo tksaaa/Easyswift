@@ -22,6 +22,7 @@
 - Every message is written by a person, or comes from an approved template.
 - Free text works for 24 hours after the customer's last message. After that only an approved template works.
 - Marketing templates need recorded consent.
+- The AI agent can prepare a campaign. It is sent only after the owner approves the exact text, recipients and cost, and consent is checked again for each person at that moment.
 - A message has one key, so a double click sends once. If a request times out, the message is marked "delivery unknown" and a person decides; it is not sent twice.
 - Status goes from sent to delivered to read, and never backwards.
 

@@ -1,3 +1,4 @@
+import { secure } from "./headers";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { COOKIE, readSession, verifyAccess } from "./auth";
@@ -5,6 +6,7 @@ import { configErrors, isLive, type Env, type JobMessage } from "./env";
 import { openapi, type App, type C } from "./http";
 import { ApiError, dbError, log, one, run, SYSTEM, type Ctx } from "./lib";
 import { admin } from "./routes/admin";
+import { ai } from "./routes/ai";
 import { analyticsRoutes } from "./routes/analytics";
 import { authRoutes } from "./routes/auth";
 import { customers } from "./routes/customers";
@@ -15,7 +17,6 @@ import { orders } from "./routes/orders";
 import { records } from "./routes/records";
 import { team } from "./routes/team";
 import { wa, webhooks } from "./routes/whatsapp";
-import { getSettings } from "./services/settings";
 import { consume, scheduled } from "./services/jobs";
 import { site } from "./site/site";
 
@@ -26,16 +27,6 @@ export function areaOf(env: Env, host: string): Area | null {
   if (!isLive(env)) return "all";
   return host === env.APP_HOST ? "app" : host === env.TEAM_HOST ? "team" : host === env.API_HOST ? "api" : host === env.PUBLIC_HOST || host === env.WWW_HOST ? "site" : null;
 }
-const mapOrigins = async (env: Env) => { try { const u = (await getSettings(env)).map_style_url; return u ? new URL(u).origin : ""; } catch { return ""; } };
-async function secure(c: C, res: Response, kind: "api" | "app" | "site") {
-  const h = new Headers(res.headers), map = kind === "app" ? await mapOrigins(c.env) : "";
-  h.set("x-content-type-options", "nosniff"); h.set("referrer-policy", "strict-origin-when-cross-origin"); h.set("x-frame-options", "DENY"); h.set("cross-origin-opener-policy", "same-origin"); h.set("permissions-policy", kind === "app" ? "geolocation=(self), camera=(self), microphone=()" : "geolocation=(), camera=(), microphone=()");
-  if (isLive(c.env)) h.set("strict-transport-security", "max-age=31536000; includeSubDomains");
-  h.set("content-security-policy", kind === "api" ? "default-src 'none'; frame-ancestors 'none'" : `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${map}; font-src 'self'; connect-src 'self' ${map}; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
-  if (kind !== "site") { h.set("x-robots-tag", "noindex, nofollow"); if (!h.has("cache-control")) h.set("cache-control", "no-store"); }
-  return new Response(res.body, { status: res.status, headers: h });
-}
-
 app.use("*", async (c, next) => {
   const url = new URL(c.req.url), cid = /^[\w-]{8,64}$/.test(c.req.header("x-correlation-id") ?? "") ? c.req.header("x-correlation-id")! : crypto.randomUUID(), t0 = Date.now();
   c.set("ctx", { env: c.env, actor: SYSTEM, cid, now: t0 } satisfies Ctx);
@@ -82,7 +73,7 @@ app.onError(async (raw, c) => {
 const api = new Hono<App>();
 api.use("*", async (c, next) => { await next(); c.res = await secure(c, c.res, "api"); });
 api.get("/health", async (c) => { await one(c.env, "SELECT 1 x"); return c.json({ ok: true }); });
-for (const r of [authRoutes, orders, customers, finance, geoRoutes, analyticsRoutes, wa, growth, admin, team]) api.route("/", r.app);
+for (const r of [authRoutes, orders, customers, finance, geoRoutes, analyticsRoutes, wa, growth, admin, team, ai]) api.route("/", r.app);
 api.route("/", webhooks);
 api.route("/", records.app); // generic record types last, so specific routes win
 api.get("/openapi.json", (c) => { if (!c.get("ctx").actor.permissions.has("system.read")) throw new ApiError(403, "forbidden"); return c.json(openapi()); });

@@ -1,7 +1,7 @@
 import { FEATURE_FLAGS, FLAG_DEFAULTS, type FeatureFlag } from "@easyswift/shared/access";
 import { SETTING_KEYS, SETTINGS, type SettingKey } from "@easyswift/shared/settings";
 import type { Env } from "../env";
-import { all, audit, batch, bad, one, st, type Ctx } from "../lib";
+import { all, ApiError, audit, batch, bad, can, one, st, type Ctx } from "../lib";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each value is validated by its own schema on write
 export type Settings = Record<SettingKey, any>;
@@ -16,7 +16,8 @@ export async function saveSettings(c: Ctx, patch: Record<string, unknown>) {
   const stmts: D1PreparedStatement[] = [], detail: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) {
     if (!Object.hasOwn(SETTINGS, k)) throw bad("unknown_setting", k);
-    const def = SETTINGS[k as SettingKey], r = def.schema.safeParse(v);
+    const def = SETTINGS[k as SettingKey]; if (def.group === "ai" && !can(c, "ai.manage")) throw new ApiError(403, "forbidden", { permission: "ai.manage" }); // only the owner sets the agent's limits
+    const r = def.schema.safeParse(v);
     if (!r.success) throw bad("validation", [{ path: k, message: r.error.issues[0]?.message }]);
     stmts.push(st(c.env, "INSERT INTO settings (key,value,is_public,updated_at,updated_by) VALUES (?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by", k, JSON.stringify(r.data), def.pub ? 1 : 0, c.now, c.actor.id));
     detail[k] = typeof r.data === "string" && r.data.length > 80 ? "[text]" : r.data;

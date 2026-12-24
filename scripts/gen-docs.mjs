@@ -1,4 +1,4 @@
-/** Writes docs/API_SPECIFICATION.md, docs/openapi.json and docs/DATABASE_SCHEMA.md from the code itself. `--check` fails when they are out of date. */
+/** Writes docs/API_SPECIFICATION.md, docs/openapi.json, docs/AI_TOOL_REGISTRY.md and docs/DATABASE_SCHEMA.md from the code itself. `--check` fails when they are out of date. */
 import { build } from "esbuild";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -7,9 +7,9 @@ const check = process.argv.includes("--check"), tmp = ".wrangler/gen"; let stale
 function out(path, text) { let old = ""; try { old = readFileSync(path, "utf8"); } catch { /* new file */ } if (old === text) return; if (check) { console.error(`${path} is out of date: run npm run docs:generate`); stale++; } else { writeFileSync(path, text); console.log(`wrote ${path}`); } }
 
 /* API: load the Worker's own route table */
-writeFileSync(`${tmp}/entry.ts`, 'import "../../apps/worker/src/index"; export { openapi, ROUTES } from "../../apps/worker/src/http"; export { PERMISSIONS, ROLES, ROLE_PERMISSIONS } from "@easyswift/shared/access";');
-await build({ entryPoints: [`${tmp}/entry.ts`], outfile: `${tmp}/api.mjs`, bundle: true, format: "esm", platform: "node", target: "node22", tsconfig: "tsconfig.json", loader: { ".ttf": "binary", ".bin": "binary" }, external: ["cloudflare:*"], logLevel: "error", banner: { js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);' } });
-const { openapi, ROUTES, ROLES, ROLE_PERMISSIONS, PERMISSIONS } = await import(pathToFileURL(`${tmp}/api.mjs`).href), spec = openapi(), groups = Map.groupBy(ROUTES, (r) => r.path.split("/")[1]);
+writeFileSync(`${tmp}/entry.ts`, 'import "../../apps/worker/src/index"; export { openapi, ROUTES } from "../../apps/worker/src/http"; export { PERMISSIONS, ROLES, ROLE_PERMISSIONS } from "@easyswift/shared/access"; export { describe } from "../../apps/worker/src/ai/tools"; export { ACTIONS } from "../../apps/worker/src/ai/approvals"; export { t } from "@easyswift/shared/i18n";');
+await build({ entryPoints: [`${tmp}/entry.ts`], outfile: `${tmp}/api.mjs`, bundle: true, format: "esm", platform: "node", target: "node22", tsconfig: "tsconfig.json", loader: { ".ttf": "binary", ".bin": "binary", ".wasm": "binary" }, external: ["cloudflare:*"], logLevel: "error", banner: { js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);' } });
+const { describe, ACTIONS, t, openapi, ROUTES, ROLES, ROLE_PERMISSIONS, PERMISSIONS } = await import(pathToFileURL(`${tmp}/api.mjs`).href), spec = openapi(), groups = Map.groupBy(ROUTES, (r) => r.path.split("/")[1]);
 out("docs/openapi.json", JSON.stringify(spec, null, 1) + "\n");
 const yes = (r, p) => (ROLE_PERMISSIONS[r].includes(p) ? "●" : "");
 out("docs/API_SPECIFICATION.md", `# API specification
@@ -34,6 +34,37 @@ ${[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([g, l]) => `\n### ${g}
 | Permission | ${ROLES.join(" | ")} |
 |---|${ROLES.map(() => ":-:").join("|")}|
 ${PERMISSIONS.map((p) => `| ${p} | ${ROLES.map((r) => yes(r, p)).join(" | ")} |`).join("\n")}
+`);
+
+/* Agent tools and the actions that wait for approval */
+const tools = describe(), COST = { none: "—", search: "search price", media: "provider price" };
+out("docs/AI_TOOL_REGISTRY.md", `# Agent tools
+
+Generated from the code by \`npm run docs:generate\`. Do not edit by hand. Source: \`apps/worker/src/ai/tools.ts\` and \`actions.ts\`.
+
+Every tool has a strict input schema, needs \`ai.use\` plus the permissions shown, and runs as the person who asked. A tool the person may not use is not offered to the model, and is refused if the model asks for it anyway. There is no tool for SQL, shell commands, files on a server, arbitrary addresses or Cloudflare.
+
+## Tools (${tools.length})
+
+| Kind | Meaning |
+|---|---|
+| read | Reads records |
+| research | Reads public web pages. Only when web research is switched on |
+| artifact | Makes a file |
+| draft | Makes a private draft |
+| proposal | Can only make an approval card |
+
+| Tool | Does | Kind | Also needs | Approval | Outside cost |
+|---|---|---|---|---|---|
+${tools.map((x) => `| \`${x.name}\` | ${x.description.replaceAll("|", "/")} | ${x.risk} | ${x.permissions.filter((p) => p !== "ai.use").join(", ")} | ${x.approval ? `\`${x.approval}\`` : ""} | ${COST[x.cost]} |`).join("\n")}
+
+## Actions that wait for a person (${Object.keys(ACTIONS).length})
+
+Only someone with \`ai.approve\` can approve, and that person also needs the permissions shown.
+
+| Action | What it is | Needs | May be edited on the card |
+|---|---|---|---|
+${Object.entries(ACTIONS).sort().map(([k, a]) => `| \`${k}\` | ${t("en", `agt.act_${k.replaceAll(".", "_")}`)} | ${a.needs.filter((p) => p !== "ai.use").join(", ")} | ${a.editable.join(", ")} |`).join("\n")}
 `);
 
 /* Database: read the migration snapshot, and the triggers from the SQL */

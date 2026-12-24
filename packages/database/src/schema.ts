@@ -428,3 +428,90 @@ export const request_metrics = sqliteTable("request_metrics", {
 }, (t) => [primaryKey({ columns: [t.hour, t.route] })]);
 /** A row with ok=0 violates the check and aborts the whole D1 batch: our compare-and-set primitive. */
 export const batch_guards = sqliteTable("batch_guards", { ok: integer().notNull() }, (t) => [check("batch_guard_ck", sql`${t.ok} = 1`)]);
+
+/* ───────────── AI agent ─────────────
+   Provider keys are stored only as AES-GCM ciphertext; the key that opens them is a Worker secret. Provider prices and usage are integer micro-dollars; budgets are fils. */
+export const ai_connections = sqliteTable("ai_connections", {
+  ...mk(), provider: text().notNull(), // openai | anthropic | gemini | workers_ai | brave | instagram | tiktok
+  account: text(), external_id: text(), credential: text(), credential_hint: text(), refresh_credential: text(), client_id: text(), client_credential: text(), scopes: text(),
+  status: text().notNull().default("not_connected"), // not_connected | untested | connected | error | expired
+  expires_at: integer(), last_tested_at: integer(), last_error: text(), connected_by: text(), enabled: flag(1),
+}, (t) => [uniqueIndex("aicon_uq").on(t.provider, t.account)]);
+export const ai_oauth_states = sqliteTable("ai_oauth_states", { id: id(), created_at: ts(), connection_id: fk(() => ai_connections.id).notNull(), user_id: fk(() => users.id).notNull(), redirect_uri: text().notNull(), expires_at: integer().notNull(), used_at: integer() });
+export const ai_models = sqliteTable("ai_models", {
+  ...mk(), provider: text().notNull(), model: text().notNull(), label: text().notNull(), kind: text().notNull(), // text | image | video | voice
+  caps: text().notNull().default("{}"), price: text(), price_source: text(), price_checked_on: text(), tier: text().notNull().default("balanced"), // economy | balanced | quality
+  enabled: flag(1), available: flag(0), // available: the provider listed it for this account
+  discovered_at: integer(),
+}, (t) => [uniqueIndex("aimodel_uq").on(t.provider, t.model), check("aimodel_ck", sql`${t.kind} in ('text','image','video','voice') and ${t.tier} in ('economy','balanced','quality')`)]);
+export const ai_conversations = sqliteTable("ai_conversations", {
+  ...mk(), user_id: fk(() => users.id).notNull(), title: text().notNull(), model: text(), web: flag(0), summary: text(), summary_upto: integer(), assumptions: text().notNull().default("{}"), archived_at: integer(),
+}, (t) => [index("aiconv_user_ix").on(t.user_id, t.updated_at)]);
+export const ai_messages = sqliteTable("ai_messages", {
+  id: id(), created_at: ts(), conversation_id: text().notNull().references(() => ai_conversations.id, { onDelete: "cascade" }), role: text().notNull(), body: text().notNull().default(""), blocks: text().notNull().default("[]"), attachments: text().notNull().default("[]"), task_id: text(), provider: text(), model: text(),
+}, (t) => [index("aimsg_conv_ix").on(t.conversation_id, t.created_at), check("aimsg_ck", sql`${t.role} in ('user','assistant')`)]);
+export const ai_tasks = sqliteTable("ai_tasks", {
+  ...mk(), user_id: fk(() => users.id).notNull(), conversation_id: text().notNull().references(() => ai_conversations.id, { onDelete: "cascade" }), message_id: text(), goal: text().notNull(), kind: text().notNull().default("general"), language: text().notNull().default("ar"),
+  provider: text(), model: text(), requested_model: text(), web: flag(0), status: text().notNull().default("created"), plan: text().notNull().default("[]"), transcript: text().notNull().default("[]"), draft: text().notNull().default(""),
+  steps: num(), max_steps: num(12), spend_cap_micros: integer(), est_micros: num(), cost_micros: num(), error: text(), result: text(), cancel_requested: flag(0), lease_until: integer(), attempts: num(), started_at: integer(), finished_at: integer(), idempotency_key: text().notNull(), retry_of: text(),
+}, (t) => [uniqueIndex("aitask_idem_uq").on(t.idempotency_key), index("aitask_user_ix").on(t.user_id, t.created_at), index("aitask_status_ix").on(t.status, t.lease_until), index("aitask_conv_ix").on(t.conversation_id),
+  check("aitask_ck", sql`${t.status} in ('created','planning','running','waiting_approval','executing','verifying','completed','failed','cancelled')`)]);
+export const ai_task_steps = sqliteTable("ai_task_steps", { id: id(), at: ts(), task_id: text().notNull().references(() => ai_tasks.id, { onDelete: "cascade" }), kind: text().notNull(), label: text().notNull(), status: text().notNull().default("done"), detail: text(), finished_at: integer() }, (t) => [index("aistep_ix").on(t.task_id, t.at)]);
+export const ai_tool_calls = sqliteTable("ai_tool_calls", {
+  id: id(), at: ts(), task_id: text().notNull().references(() => ai_tasks.id, { onDelete: "cascade" }), user_id: text().notNull(), call_id: text().notNull(), tool: text().notNull(), risk: text().notNull(), input: text().notNull(), output: text(), status: text().notNull().default("running"), error: text(), finished_at: integer(),
+}, (t) => [uniqueIndex("aicall_uq").on(t.task_id, t.call_id), index("aicall_tool_ix").on(t.tool, t.at)]);
+export const ai_artifacts = sqliteTable("ai_artifacts", {
+  id: id(), created_at: ts(), user_id: fk(() => users.id).notNull(), conversation_id: text().references(() => ai_conversations.id, { onDelete: "set null" }), task_id: text(), kind: text().notNull(), title: text().notNull(), media_id: fk(() => media_assets.id), body: text(), permission: text(),
+}, (t) => [index("aiart_user_ix").on(t.user_id, t.created_at)]);
+export const ai_approvals = sqliteTable("ai_approvals", {
+  ...mk(), action: text().notNull(), task_id: text(), conversation_id: text(), requested_by: fk(() => users.id).notNull(), reason: text(), payload: text().notNull(), payload_hash: text().notNull(), preview: text().notNull(),
+  status: text().notNull().default("pending"), // pending | approved | rejected | cancelled | expired | superseded | invalidated | executing | executed | failed
+  expires_at: integer().notNull(), decided_by: text(), decided_at: integer(), note: text(), approved_hash: text(), executed_at: integer(), result: text(), supersedes_id: text(),
+}, (t) => [index("aiapp_status_ix").on(t.status, t.created_at), index("aiapp_task_ix").on(t.task_id)]);
+/** Every request, decision and execution, append-only. */
+export const ai_approval_events = sqliteTable("ai_approval_events", { id: id(), at: ts(), approval_id: text().notNull(), kind: text().notNull(), actor_id: text(), payload_hash: text().notNull(), note: text() }, (t) => [index("aiappev_ix").on(t.approval_id, t.at)]);
+export const ai_usage = sqliteTable("ai_usage", {
+  id: id(), at: ts(), day: text().notNull(), key: text().notNull(), user_id: text(), task_id: text(), conversation_id: text(), provider: text().notNull(), model: text().notNull(), feature: text().notNull(), // chat | image | video | voice | research | whatsapp
+  status: text().notNull().default("reserved"), // reserved | settled | released | failed
+  est_micros: integer(), cost_micros: integer(), estimated: flag(0), aed_rate_e4: integer().notNull(), input_tokens: num(), cached_tokens: num(), output_tokens: num(), units: real(), approval_id: text(), settled_at: integer(),
+}, (t) => [uniqueIndex("aiuse_key_uq").on(t.key), index("aiuse_day_ix").on(t.day), index("aiuse_task_ix").on(t.task_id), check("aiuse_ck", sql`${t.status} in ('reserved','settled','released','failed')`)]);
+export const ai_budgets = sqliteTable("ai_budgets", {
+  ...mk(), scope: text().notNull(), scope_id: text().notNull().default(""), limit_minor: integer().notNull(), warn_bp: num(8000), hard: flag(1), active: flag(1), updated_by: text(),
+}, (t) => [uniqueIndex("aibud_uq").on(t.scope, t.scope_id), check("aibud_ck", sql`${t.scope} in ('monthly','daily','provider','model','user','task','image','video','voice','whatsapp','research') and ${t.limit_minor} >= 0 and ${t.warn_bp} between 0 and 10000`)]);
+export const ai_memory_categories = sqliteTable("ai_memory_categories", { id: id(), enabled: flag(1) });
+export const ai_memories = sqliteTable("ai_memories", {
+  ...mk(), category: fk(() => ai_memory_categories.id).notNull(), title: text().notNull(), body: text().notNull(), source: text().notNull().default("owner"), // owner | agent
+  source_ref: text(), status: text().notNull().default("approved"), version: num(1), created_by: text(), approved_by: text(), approved_at: integer(),
+}, (t) => [index("aimem_ix").on(t.status, t.category), check("aimem_ck", sql`${t.status} in ('proposed','approved','rejected','deleted')`)]);
+export const ai_memory_revisions = sqliteTable("ai_memory_revisions", { id: id(), at: ts(), memory_id: fk(() => ai_memories.id).notNull(), version: integer().notNull(), title: text().notNull(), body: text().notNull(), status: text().notNull(), actor_id: text() }, (t) => [index("aimemrev_ix").on(t.memory_id, t.at)]);
+export const kb_documents = sqliteTable("kb_documents", {
+  ...mk(), title: text().notNull(), filename: text().notNull(), mime: text().notNull(), media_id: fk(() => media_assets.id), sha256: text().notNull(), version: num(1), replaces_id: text(), status: text().notNull().default("indexed"), // indexed | failed | replaced | deleted
+  permission: text(), chunks: num(), chars: num(), retain_until: text(), uploaded_by: text(), error: text(),
+}, (t) => [index("kbdoc_ix").on(t.status, t.created_at)]);
+export const kb_chunks = sqliteTable("kb_chunks", { id: id(), document_id: text().notNull().references(() => kb_documents.id, { onDelete: "cascade" }), seq: integer().notNull(), locator: text().notNull(), body: text().notNull(), folded: text().notNull() }, (t) => [index("kbchunk_ix").on(t.document_id, t.seq)]);
+export const creative_projects = sqliteTable("creative_projects", {
+  ...mk(), user_id: fk(() => users.id).notNull(), conversation_id: text(), task_id: text(), kind: text().notNull(), title: text().notNull(), format: text().notNull().default("post"), content: text().notNull().default("{}"), version: num(1), current_asset_id: text(), archived_at: integer(),
+}, (t) => [index("crea_ix").on(t.archived_at, t.updated_at), check("crea_ck", sql`${t.kind} in ('image','video','caption','calendar','brief')`)]);
+export const creative_assets = sqliteTable("creative_assets", {
+  id: id(), created_at: ts(), project_id: text().notNull().references(() => creative_projects.id, { onDelete: "cascade" }), project_version: integer().notNull(), kind: text().notNull(), // image | background | video | clip | voice | subtitles
+  media_id: fk(() => media_assets.id).notNull(), origin: text().notNull(), // composed | provider | browser | upload
+  provider: text(), model: text(), prompt: text(), width: integer(), height: integer(), duration_ms: integer(), checks: text(), created_by: text(),
+}, (t) => [index("creasset_ix").on(t.project_id, t.created_at)]);
+export const media_jobs = sqliteTable("media_jobs", {
+  ...mk(), project_id: text().notNull().references(() => creative_projects.id, { onDelete: "cascade" }), user_id: text().notNull(), approval_id: text(), kind: text().notNull(), provider: text().notNull(), model: text().notNull(), status: text().notNull().default("queued"), // queued | submitted | done | failed | cancelled | unknown
+  request: text().notNull(), provider_job_id: text(), usage_key: text().notNull(), attempts: num(), error: text(), asset_id: text(), finished_at: integer(),
+}, (t) => [uniqueIndex("mediajob_uq").on(t.usage_key), index("mediajob_ix").on(t.status, t.updated_at)]);
+export const social_publications = sqliteTable("social_publications", {
+  ...mk(), approval_id: text().notNull(), connection_id: fk(() => ai_connections.id).notNull(), asset_id: fk(() => creative_assets.id).notNull(), project_id: text().notNull(), caption: text().notNull(), options: text().notNull().default("{}"), status: text().notNull().default("queued"), // queued | processing | published | failed | unknown
+  container_id: text(), provider_ref: text(), permalink: text(), response: text(), error: text(), attempts: num(), published_at: integer(),
+}, (t) => [uniqueIndex("socpub_app_uq").on(t.approval_id), index("socpub_ix").on(t.status, t.updated_at)]);
+export const ai_campaigns = sqliteTable("ai_campaigns", {
+  ...mk(), user_id: fk(() => users.id).notNull(), task_id: text(), conversation_id: text(), name: text().notNull(), segment: text().notNull(), template_ar: fk(() => message_templates.id), template_en: fk(() => message_templates.id), status: text().notNull().default("draft"), // draft | approved | sending | sent | cancelled
+  version: num(1), eligible: num(), excluded: text().notNull().default("{}"), est_cost_micros: integer(), campaign_id: fk(() => campaigns.id), finished_at: integer(),
+}, (t) => [index("aicamp_ix").on(t.status, t.created_at)]);
+export const ai_campaign_recipients = sqliteTable("ai_campaign_recipients", {
+  campaign_id: text().notNull().references(() => ai_campaigns.id, { onDelete: "cascade" }), customer_id: fk(() => customers.id).notNull(), language: text().notNull(), template_id: text().notNull(), body: text().notNull(), status: text().notNull().default("planned"), // planned | queued | skipped
+  skip_reason: text(), message_id: text(), at: integer(),
+}, (t) => [primaryKey({ columns: [t.campaign_id, t.customer_id] })]);
+/** Security, connection, budget and tool events of the agent: ids and codes only, append-only. */
+export const ai_events = sqliteTable("ai_events", { id: id(), at: ts(), user_id: text(), task_id: text(), kind: text().notNull(), severity: text().notNull().default("info"), code: text().notNull(), detail: text() }, (t) => [index("aiev_ix").on(t.at), index("aiev_kind_ix").on(t.kind, t.at)]);

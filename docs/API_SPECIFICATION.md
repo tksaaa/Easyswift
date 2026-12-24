@@ -11,9 +11,78 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 - Money is whole fils (1 AED = 100). Times are Unix milliseconds. Days are `YYYY-MM-DD` in Asia/Dubai.
 - Errors look like `{ "error": "code", "detail": …, "correlation_id": "…" }`. 401 not signed in, 403 not allowed, 404 not found, 409 conflict, 422 invalid fields, 429 slow down.
 
-## Endpoints (296)
+## Endpoints (361)
 
 "session" means any signed-in person. "public" means no session; those endpoints protect themselves in other ways (signature, one-time token, rate limit).
+
+### ai
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/ai/conversations` | ai.use + flag `ai_assistant` | My conversations |
+| GET | `/api/ai/conversations/:id` | ai.use + flag `ai_assistant` | One conversation with its messages and the current task |
+| PATCH | `/api/ai/conversations/:id` | ai.use + flag `ai_assistant` | Rename, archive, or change the model and web research |
+| DELETE | `/api/ai/conversations/:id` | ai.use + flag `ai_assistant` | Delete a conversation and its files. Costs and approvals stay on record |
+| PUT | `/api/ai/conversations/:id/assumptions` | ai.use + flag `ai_assistant` | Save the owner's own cost assumptions for this conversation |
+| GET | `/api/ai/conversations/:id/export` | ai.use + flag `ai_assistant` | The conversation as a Markdown file |
+| POST | `/api/ai/attachments` | ai.use + flag `ai_assistant` | Attach a file to the next message (raw body) |
+| POST | `/api/ai/messages` | ai.use + flag `ai_assistant` | Send a message. This is the only way a task starts |
+| GET | `/api/ai/tasks` | ai.use + flag `ai_assistant` | My tasks |
+| GET | `/api/ai/tasks/:id` | ai.use + flag `ai_assistant` | One task: steps, tools, costs and approvals |
+| GET | `/api/ai/tasks/:id/stream` | ai.use + flag `ai_assistant` | Live progress as server-sent events. Ends after 50 seconds; the page connects again |
+| POST | `/api/ai/tasks/:id/cancel` | ai.use + flag `ai_assistant` | Stop a task |
+| POST | `/api/ai/tasks/:id/retry` | ai.use + flag `ai_assistant` | Run a failed or stopped request again as a new task |
+| GET | `/api/ai/artifacts` | ai.use + flag `ai_assistant` | Files the agent made for me |
+| GET | `/api/ai/tools` | ai.use + flag `ai_assistant` | Every tool with its permission, risk, approval and cost rules |
+| GET | `/api/ai/overview` | ai.use + flag `ai_assistant` | What the workspace needs to start: models, readiness and open approvals |
+| GET | `/api/ai/approvals` | ai.use + flag `ai_assistant` | Requests waiting for a decision, and past ones |
+| GET | `/api/ai/approvals/:id` | ai.use + flag `ai_assistant` | One request with its exact content and history |
+| POST | `/api/ai/approvals/:id/decide` | ai.use + flag `ai_assistant` | Approve or reject exactly what is on the card. The hash must match it |
+| POST | `/api/ai/approvals/:id/cancel` | ai.use + flag `ai_assistant` | Withdraw a request |
+| PATCH | `/api/ai/approvals/:id` | ai.use + flag `ai_assistant` | Change a request. This makes a new one; the old approval is void |
+| GET | `/api/ai/memory` | ai.use + flag `ai_assistant` | Project memory |
+| POST | `/api/ai/memory` | ai.use + flag `ai_assistant` | Add a memory. The owner's is approved at once, anyone else's waits |
+| PATCH | `/api/ai/memory/:id` | ai.manage + flag `ai_assistant` | Edit, approve or reject a memory |
+| DELETE | `/api/ai/memory/:id` | ai.manage + flag `ai_assistant` | Delete a memory |
+| GET | `/api/ai/memory/:id/history` | ai.use + flag `ai_assistant` | Earlier versions of a memory |
+| PUT | `/api/ai/memory-categories/:id` | ai.manage + flag `ai_assistant` | Use or ignore a memory category |
+| GET | `/api/ai/documents` | ai.use + flag `ai_assistant` | Knowledge base documents |
+| POST | `/api/ai/documents` | ai.manage + flag `ai_assistant` | Add a document or a new version (raw body) |
+| PATCH | `/api/ai/documents/:id` | ai.manage + flag `ai_assistant` | Rename a document, limit who can use it, or set when it is deleted |
+| DELETE | `/api/ai/documents/:id` | ai.manage + flag `ai_assistant` | Delete a document, its text and its file |
+| GET | `/api/ai/documents/search` | ai.use + flag `ai_assistant` | Search the documents |
+| GET | `/api/ai/projects` | ai.use + flag `ai_assistant` | Creative projects |
+| GET | `/api/ai/offers` | ai.use + flag `ai_assistant` | Services and plans an advert may mention |
+| POST | `/api/ai/projects` | ai.use + flag `ai_assistant` | Start a creative project, filled in from the price list |
+| GET | `/api/ai/projects/:id` | ai.use + flag `ai_assistant` | One project with its files, jobs, posts and checks |
+| PATCH | `/api/ai/projects/:id` | ai.use + flag `ai_assistant` | Save changes as a new version |
+| POST | `/api/ai/projects/:id/copy` | ai.use + flag `ai_assistant` | Copy a project as a variant |
+| POST | `/api/ai/projects/:id/archive` | ai.use + flag `ai_assistant` | Archive or bring back a project |
+| POST | `/api/ai/projects/:id/compose` | ai.use + flag `ai_assistant` | Draw the advert again from the current text |
+| POST | `/api/ai/projects/:id/subtitles` | ai.use + flag `ai_assistant` | Write a subtitle file from the scenes |
+| POST | `/api/ai/projects/:id/assets` | ai.use + flag `ai_assistant` | Add a finished file (raw body) |
+| POST | `/api/ai/projects/:id/media` | ai.use + flag `ai_assistant` | Ask a connected provider for a picture, clip or voice. Costs need approval |
+| POST | `/api/ai/media-jobs/:id/cancel` | ai.use + flag `ai_assistant` | Cancel a job that has not started |
+| POST | `/api/ai/projects/:id/publish` | ai.use + flag `ai_assistant` | Ask for approval to publish. Nothing is posted by this call |
+| GET | `/api/ai/tiktok-options` | ai.use + flag `ai_assistant` | Who may see a TikTok post, as the account allows it now |
+| GET | `/api/ai/publications` | ai.use + flag `ai_assistant` | Posts and their results |
+| GET | `/api/ai/campaigns` | ai.use + flag `ai_assistant` | WhatsApp campaigns made with the agent |
+| GET | `/api/ai/campaigns/:id` | ai.use + flag `ai_assistant` | Campaign result: sent, delivered, read, answered and booked |
+| GET | `/api/ai/connections` | ai.use + flag `ai_assistant` | Connected accounts. Keys are never returned |
+| PUT | `/api/ai/connections/:id/key` | ai.manage + flag `ai_assistant` | Store or replace a provider key after testing it |
+| PUT | `/api/ai/connections/:id/app` | ai.manage + flag `ai_assistant` | Store the app id and secret for signing in to a social account |
+| POST | `/api/ai/connections/:id/authorize` | ai.manage + flag `ai_assistant` | Start signing in on the network's own page |
+| POST | `/api/ai/oauth` | ai.manage + flag `ai_assistant` | Finish signing in |
+| POST | `/api/ai/connections/:id/test` | ai.manage + flag `ai_assistant` | Test a connection |
+| PUT | `/api/ai/connections/:id/enabled` | ai.manage + flag `ai_assistant` | Switch a connection on or off |
+| DELETE | `/api/ai/connections/:id` | ai.manage + flag `ai_assistant` | Disconnect and delete the stored key |
+| GET | `/api/ai/models` | ai.use + flag `ai_assistant` | Models, abilities and prices |
+| PUT | `/api/ai/models` | ai.manage + flag `ai_assistant` | Allow a model, or set its tier and price |
+| GET | `/api/ai/usage` | ai.use + flag `ai_assistant` | Costs by day, provider, model, person, task and kind |
+| GET | `/api/ai/usage/csv` | ai.manage + flag `ai_assistant` | Cost records as CSV |
+| PUT | `/api/ai/budgets` | ai.manage + flag `ai_assistant` | Set a budget |
+| DELETE | `/api/ai/budgets/:id` | ai.manage + flag `ai_assistant` | Remove a budget |
+| GET | `/api/ai/events` | ai.use + flag `ai_assistant` | What the agent did, was refused, and who decided |
 
 ### analytics
 
@@ -247,7 +316,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | GET | `/api/orders` | orders.read | Orders with filters, search, sorting and paging |
 | GET | `/api/orders/export.csv` | data.export | Filtered orders as CSV |
 | GET | `/api/orders/counts` | orders.read | Order count per status |
-| GET | `/api/orders/map` | orders.read | Every located order in range as map points |
+| GET | `/api/orders/map` | orders.read | Located orders in stable pages with a count of unlocated visits |
 | GET | `/api/orders/calendar` | orders.read | Scheduled orders and closures between two days |
 | POST | `/api/orders/quote` | orders.read | Price a selection without saving |
 | POST | `/api/orders` | orders.write | Create an order draft |
@@ -286,6 +355,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
 | GET | `/api/public/brand/logo-en.png` | public | The English logo, or the Arabic one while it is missing |
+| GET | `/api/public/media/:token` | public | One creative file through a signed link that expires |
 
 ### reconciliation
 

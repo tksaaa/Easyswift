@@ -12,6 +12,8 @@
 | 7 | AI help, forecast, subscriptions, loyalty, marketing, stock, imports | Built. Commercial features start switched off |
 | 8 | Hardening | Done locally. No outside security test |
 | 9 | Deployment files and guides | Done. Nothing deployed |
+| 10 | Business rules: several cars, area rule, service vehicles, travel fee, VAT, package, Excel | Done. Al Amrah boundary waits for the owner |
+| 11 | AI agent, creative studio, approvals, budgets, social publishing | Built, tested with stand-ins. Live accounts wait for the owner |
 
 ## Next, in order
 
@@ -20,11 +22,13 @@
 3. Import of existing customers and orders on staging, then production.
 4. Two weeks with one crew beside the present way of working.
 5. Public site.
+6. One AI provider with a small budget on staging, then web search, then one approved post.
 
 ## Later, if needed
 
 - Online card payment, after a contract with a provider
 - Emailing reports and alerts
+- Keeping the tap time of steps recorded without a connection
 - Importing chat history through coexistence
 - Official district boundaries
 - Copying photos to a second place

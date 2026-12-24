@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FEATURE_FLAGS, FLAG_DEFAULTS, PERMISSIONS, ROLE_PERMISSIONS, ROLES } from "@easyswift/shared/access";
+import { APPROVAL_STATUSES, BUDGET_SCOPES, MEMORY_CATEGORIES, TASK_STATUSES } from "@easyswift/shared/ai";
 import { extractBooking, extractedStart } from "@easyswift/shared/extract";
 import { approxTravel, areaKm2, bbox, CORRIDOR_VIEW, fuelCostMinor, geometryError, haversine, inUae, nearestDistrict, parseMapLink, pointInGeometry, resolveZone, validCoords, type Geometry } from "@easyswift/shared/geo";
-import { DICTIONARY, t } from "@easyswift/shared/i18n";
+import { actionKeys, DICTIONARY, t } from "@easyswift/shared/i18n";
 import { batchOrders, csvCell, fillDays, forecastDaily, parseAed, parseCsv, segmentsOf, toCsv } from "@easyswift/shared/insight";
 import { canTransition, computeTotals, FIELD_NEXT, nextStatuses, ORDER_STATUSES, overrideStatuses, paymentStatus, slotsFor, STATUS_COLOR } from "@easyswift/shared/orders";
 import { maskPhone, normalizePhone } from "@easyswift/shared/phone";
@@ -115,8 +116,20 @@ describe("definitions", () => {
   });
   it("defines every text the screens ask for", () => {
     const missing = new Set<string>(), walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? walk(`${d}/${x.name}`) : /\.tsx?$/.test(x.name) ? [`${d}/${x.name}`] : []));
-    for (const f of walk("apps/web/src")) for (const m of readFileSync(f, "utf8").matchAll(/"((?:u|m|k|f|r|o|e|ord|nav|dash|h|live|dis|rt|wa|cus|grow|geo|ev|z|wf|fin|an|ac|inv|adm|int|fd|en|dat|ic|tm|role|perm|pr)\.[a-z_][a-z0-9_]*)"/g)) if (!/\.(read|write)$/.test(m[1]!) && !(m[1]! in DICTIONARY)) missing.add(`${f}: ${m[1]}`);
+    for (const f of walk("apps/web/src")) for (const m of readFileSync(f, "utf8").matchAll(/"((?:u|m|k|f|r|o|e|ord|nav|dash|h|live|dis|rt|wa|cus|grow|geo|ev|z|wf|fin|an|ac|inv|adm|int|fd|en|dat|ic|tm|role|perm|pr|agt)\.[a-z_][a-z0-9_]*)"/g)) if (!/\.(read|write)$/.test(m[1]!) && !(m[1]! in DICTIONARY)) missing.add(`${f}: ${m[1]}`);
     expect([...missing]).toEqual([]);
+  });
+  it("has words for every code the agent can show", () => {
+    const dir = "apps/worker/src/ai", src = [...readdirSync(dir).map((f) => `${dir}/${f}`), "apps/worker/src/routes/ai.ts"].map((f) => readFileSync(f, "utf8")).join("\n"), all = (r: RegExp) => [...new Set([...src.matchAll(r)].map((m) => m[1]!))], missing: string[] = [];
+    const need = (p: string, l: readonly string[]) => { expect(l.length).toBeGreaterThan(2); for (const x of l) if (!(p + x in DICTIONARY)) missing.push(p + x); };
+    need("e.", [...all(/\b(?:bad|conflict)\("([a-z_]+)"/g), ...all(/ApiError\(\d+, ?"([a-z_]+)"/g)]); need("agt.tool_", all(/^tool\("([a-z_]+)"/gm)); need("agt.act_", all(/register\("([a-z_.]+)"/g).map((x) => x.replaceAll(".", "_"))); need("agt.ev_", all(/event\([^,]+, "[a-z]+", "([a-z_]+)"/g));
+    need("agt.cat_", MEMORY_CATEGORIES); need("perm.", PERMISSIONS); need("agt.scope_", BUDGET_SCOPES); need("agt.st_", [...TASK_STATUSES, ...APPROVAL_STATUSES]); need("agt.claim_", all(/code: "([a-z_]+)"/g).filter((x) => /unverified$|^(testimonial|area_claim|guarantee)$/.test(x)));
+    expect(missing).toEqual([]);
+  });
+  it("has words for every action in the activity log", () => {
+    const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${d}/${f.name}`) : [`${d}/${f.name}`])), src = files("apps/worker/src").map((f) => readFileSync(f, "utf8")).join("\n");
+    const codes = [...src.matchAll(/audit\([\w{][^"`]*?"([a-z_.]+)"(?: : "([a-z_.]+)")?/g)].flatMap((m) => [m[1]!, m[2] ?? ""]).filter((x) => /\.\w/.test(x)), built = [...["consume", "allocate", "return", "adjust", "waste"].map((x) => `stock.${x}`), ...["approve", "reject"].map((x) => `ai.approval.${x}`), ...["review", "exception"].map((x) => `order.area_${x}`), ...["washing", "done", "skip"].map((x) => `order.vehicle_${x}`), ...Object.values(RESOURCES).flatMap((r) => ["create", "update", r.remove].filter((x) => x !== "none").map((x) => `${r.name}.${x}`))];
+    expect(codes.length).toBeGreaterThan(80); expect([...new Set([...codes, ...built])].filter((x) => !actionKeys(x))).toEqual([]);
   });
   it("keeps least privilege in the default roles", () => {
     for (const r of ROLES) for (const p of ROLE_PERMISSIONS[r]) expect(PERMISSIONS).toContain(p); expect(ROLE_PERMISSIONS.employee).toEqual(["team.portal"]); for (const r of ["dispatcher", "customer_support", "analyst", "operations_manager"] as const) expect(ROLE_PERMISSIONS[r].some((p) => p.startsWith("finance."))).toBe(false); expect(ROLES.filter((r) => ROLE_PERMISSIONS[r].includes("data.erase"))).toEqual(["owner"]);
@@ -125,4 +138,10 @@ describe("definitions", () => {
   it("validates records from one definition", () => {
     const s = resourceSchema(RESOURCES.vehicles!); expect(s.safeParse({ customer_id: "c", make: " " }).success).toBe(false); expect(s.safeParse({ customer_id: "c", make: "Kia", evil: 1 }).success).toBe(false); expect(s.parse({ customer_id: "c", make: " Kia ", active: true })).toMatchObject({ make: "Kia", active: 1 }); expect(resourceSchema(RESOURCES.inventory_items!).safeParse({ name_en: "a", name_ar: "b", stock: 5 }).success).toBe(false); expect(resourceSchema(RESOURCES.vehicles!, true).parse({ color: "" })).toEqual({ color: null });
   });
+});
+
+it("rejects corrupted interface translations", () => {
+  for (const [key, values] of Object.entries(DICTIONARY)) {
+    for (const value of values) expect(value, key).not.toMatch(/\?{3,}|\uFFFD/);
+  }
 });

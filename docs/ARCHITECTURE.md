@@ -5,7 +5,8 @@
  Customer ── public site ─────────────────┤
  Staff ───── Cloudflare Access ── app ────┼── one Worker (Hono) ── D1  records
  Crew ────── Cloudflare Access ── team ───┘        │   │   └───── R2  photos, PDFs, backups
-                                                   │   └───────── Queue ── same Worker, background
+                                                   │   ├───────── Queue ── same Worker, background
+                                                   │   └───────── AI queue ── agent tasks, one at a time ── providers
                                                    └── Cron: 5 min, hourly, nightly
 ```
 
@@ -20,6 +21,8 @@
 | Calendar as rows of 15-minute slots | The primary key `(resource, slot)` makes a double booking impossible, even at the same instant | Times are effectively rounded to a quarter hour for conflicts |
 | Permissions declared with each route | An endpoint cannot be added without one | A little ceremony |
 | Adapters for WhatsApp, routing, geocoding, AI, payments | Full local testing; providers can change | The live path still needs a live test |
+| Agent tasks have their own queue | A long AI task cannot delay a WhatsApp message; it survives a closed browser | A second queue |
+| Posters drawn in the Worker, simple videos in the browser | Free, exact Arabic text, no provider needed | 2.5 MB of WebAssembly (0.95 MB compressed); the video needs an open tab |
 | Own login behind Cloudflare Access | Two independent gates; roles belong to the business | Staff sign in twice on a new device |
 
 ## Request path
@@ -42,6 +45,7 @@
 | `apps/worker/src/routes` | Endpoints: input and permission only |
 | `apps/worker/src/services` | Business operations and SQL |
 | `apps/worker/src/adapters` | Outside services |
+| `apps/worker/src/ai` | The agent: engine, tools, providers, budgets, approvals, creative work |
 | `apps/worker/src/site` | Public site |
 | `apps/web/src` | Dashboard, and `team/` for the crew portal |
 
@@ -61,5 +65,7 @@
 | D1 writes | One at a time per database | Plenty for one business; not for a national platform |
 | Free plan CPU | 10 ms per request | Password hashing needs more, so production needs Workers Paid |
 | Segments and duplicates | Computed over all customers on request | Move to a nightly table beyond tens of thousands of customers |
+
+The agent is described in [AI_AGENT_ARCHITECTURE.md](AI_AGENT_ARCHITECTURE.md).
 
 Figures measured with synthetic data are in [TESTING_STRATEGY.md](TESTING_STRATEGY.md). They describe a local machine, not Cloudflare's network.

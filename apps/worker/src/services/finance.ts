@@ -13,7 +13,7 @@ export const devProvider: PaymentProvider = { name: "dev", capture: async (i) =>
 export interface PaymentInput { order_id?: string; subscription_id?: string; amount_minor: number; method: string; received_at?: number; reference?: string | null; note?: string | null }
 export async function recordPayment(c: Ctx, i: PaymentInput, key: string): Promise<{ id: string; duplicate?: boolean }> {
   const prior = await one(c.env, "SELECT id,order_id,subscription_id,amount_minor,method FROM payments WHERE idempotency_key=?", key);
-  if (prior) { if (prior.amount_minor !== i.amount_minor || prior.method !== i.method || (prior.order_id ?? undefined) !== (i.order_id ?? undefined)) throw conflict("idempotency_mismatch"); return { id: prior.id, duplicate: true }; }
+  if (prior) { if (prior.amount_minor !== i.amount_minor || prior.method !== i.method || (prior.order_id ?? undefined) !== i.order_id || (prior.subscription_id ?? undefined) !== i.subscription_id) throw conflict("idempotency_mismatch"); return { id: prior.id, duplicate: true }; }
   if (!!i.order_id === !!i.subscription_id) throw bad("payment_target");
   const s = await getSettings(c.env); if (!s.payment_methods.includes(i.method)) throw bad("payment_method_disabled");
   const when = i.received_at ?? c.now; if (when > c.now + 60_000) throw bad("payment_in_future");
@@ -22,17 +22,28 @@ export async function recordPayment(c: Ctx, i: PaymentInput, key: string): Promi
   if (i.order_id) {
     const o = await one(c.env, "SELECT * FROM orders WHERE id=?", i.order_id); if (!o) throw notFound();
     if (["draft", "pending_confirmation", "cancelled"].includes(o.status)) throw conflict("order_not_payable");
-    await guarded(c.env, [closed], [insert(c.env, "payments", { id, created_at: c.now, order_id: o.id, customer_id: o.customer_id, amount_minor: i.amount_minor, method: i.method, received_at: when, reference: i.reference, note: i.note, idempotency_key: key, recorded_by: c.actor.id }),
+    await guarded(c.env, [closed, guard(c.env, "SELECT 1 FROM orders WHERE id=? AND status NOT IN ('draft','pending_confirmation','cancelled')", o.id)], [insert(c.env, "payments", { id, created_at: c.now, order_id: o.id, customer_id: o.customer_id, amount_minor: i.amount_minor, method: i.method, received_at: when, reference: i.reference, note: i.note, idempotency_key: key, recorded_by: c.actor.id }),
       st(c.env, "UPDATE orders SET paid_minor=paid_minor+?, payment_method=? WHERE id=?", i.amount_minor, i.method, o.id), syncStatus(c, o.id), ledger(c, "payment", id, o.id, i.amount_minor, i.method), audit(c, "payment.record", "order", o.id, { ref: o.ref, amount_minor: i.amount_minor, method: i.method })]);
   } else {
     const sub = await one(c.env, "SELECT * FROM subscriptions WHERE id=?", i.subscription_id!); if (!sub) throw notFound(); if (sub.status === "cancelled") throw conflict("subscription_cancelled");
-    await guarded(c.env, [closed], [insert(c.env, "payments", { id, created_at: c.now, subscription_id: sub.id, customer_id: sub.customer_id, amount_minor: i.amount_minor, method: i.method, received_at: when, reference: i.reference, note: i.note, idempotency_key: key, recorded_by: c.actor.id }),
-      st(c.env, "UPDATE subscriptions SET paid_minor=paid_minor+?, updated_at=? WHERE id=?", i.amount_minor, c.now, sub.id), ledger(c, "payment", id, null, i.amount_minor, i.method), audit(c, "payment.record", "subscription", sub.id, { amount_minor: i.amount_minor, method: i.method })]);
+    await guarded(c.env, [closed, guard(c.env, "SELECT 1 FROM subscriptions WHERE id=? AND status<>'cancelled'", sub.id)],
+      subscriptionPayment(c, sub, i, id, when, key));
   }
   return { id };
 }
+/** The import path places these writes in the same batch as the new subscription. */
+export function subscriptionPayment(c: Ctx, sub: { id: string; customer_id: string } | Row, i: PaymentInput, id: string, when: number, key: string) {
+  return [
+    insert(c.env, "payments", { id, created_at: c.now, subscription_id: sub.id, customer_id: sub.customer_id,
+      amount_minor: i.amount_minor, method: i.method, received_at: when, reference: i.reference, note: i.note,
+      idempotency_key: key, recorded_by: c.actor.id }),
+    st(c.env, "UPDATE subscriptions SET paid_minor=paid_minor+?, updated_at=? WHERE id=?", i.amount_minor, c.now, sub.id),
+    ledger(c, "payment", id, null, i.amount_minor, i.method),
+    audit(c, "payment.record", "subscription", sub.id, { amount_minor: i.amount_minor, method: i.method }),
+  ];
+}
 const ledger = (c: Ctx, kind: string, source_id: string, order_id: string | null, amount_minor: number, method: string | null, note?: string) => insert(c.env, "financial_transactions", { id: uid("ftx"), at: c.now, kind, source_id, order_id, amount_minor, method, actor_id: c.actor.id, note });
-const openDay = async (c: Ctx, day: string, method: string) => { if (await one(c.env, "SELECT 1 x FROM reconciliations WHERE day=? AND method=?", day, method)) throw conflict("day_closed"); };
+export const openDay = async (c: Ctx, day: string, method: string) => { if (await one(c.env, "SELECT 1 x FROM reconciliations WHERE day=? AND method=?", day, method)) throw conflict("day_closed"); };
 
 export async function refund(c: Ctx, paymentId: string, amount: number, reason: string, key: string): Promise<{ id: string; duplicate?: boolean }> {
   const prior = await one(c.env, "SELECT id,payment_id,amount_minor FROM refunds WHERE idempotency_key=?", key);

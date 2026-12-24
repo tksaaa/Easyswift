@@ -7,6 +7,8 @@ The owner sets these in Settings › Privacy. A nightly job applies them.
 | Customers, orders, payments, ledger, audit | Kept | — |
 | WhatsApp message text | Kept (0 = no limit) | `retain_message_days` |
 | Photos and WhatsApp media | Kept (0 = no limit) | `retain_media_days` |
+| Agent conversations and results | Kept (0 = no limit) | `retain_ai_days` |
+| Agent costs, approvals and actions | Kept | — |
 | Raw webhook content | Removed one day after processing | fixed |
 | Webhook record without content | 30 days | `retain_webhook_days` |
 | Backups | 30 days | `retain_backup_days` |

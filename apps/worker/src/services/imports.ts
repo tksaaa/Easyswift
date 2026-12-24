@@ -1,12 +1,11 @@
 import { parseAed, parseCsv } from "@easyswift/shared/insight";
-import { paymentStatus } from "@easyswift/shared/orders";
 import { normalizePhone } from "@easyswift/shared/phone";
 import { validCoords } from "@easyswift/shared/geo";
 import { addDays, at, dayOf } from "@easyswift/shared/time";
 import { IMPORTS, parseDay, type ImportKind } from "@easyswift/shared/imports";
-import { all, ApiError, audit, bad, batch, conflict, insert, nextNumber, notFound, one, sha256, st, uid, update, type Ctx, type Row } from "../lib";
+import { all, ApiError, audit, bad, batch, conflict, guard, guarded, insert, nextNumber, notFound, one, sha256, st, uid, update, type Ctx, type Row } from "../lib";
 import { locate } from "./geo";
-import { recordExpense, recordPayment } from "./finance";
+import { openDay, recordExpense, recordPayment, subscriptionPayment } from "./finance";
 import { getSettings } from "./settings";
 
 interface Checked { line: number; data: Row; errors: string[]; duplicate: boolean }
@@ -35,7 +34,8 @@ export async function check(c: Ctx, kind: ImportKind, csv: string, mapping: Reco
         case "plan": put(r.plans.get(lower(raw))); break; case "vehicle": put(d.customer_phone ? r.car(d.customer_phone, raw) : null); break;
         case "status": put({ completed: "completed", مكتمل: "completed", مكتملة: "completed", "تم": "completed", done: "completed", canceled: "cancelled", ملغية: "cancelled", cancelled: "cancelled", ملغي: "cancelled", confirmed: "confirmed", مؤكد: "confirmed" }[lower(raw)]); break; case "method": put({ cash: "cash", نقد: "cash", نقدا: "cash", card: "card", بطاقة: "card", transfer: "bank_transfer", bank_transfer: "bank_transfer", تحويل: "bank_transfer" }[lower(raw)]); break; default: put(raw); }
     }
-    if (d.lat != null && !validCoords(d.lat, d.lng)) errors.push("lat:invalid");
+    if ((d.lat != null || d.lng != null) && (d.lat == null || d.lng == null || !validCoords(d.lat, d.lng))) errors.push("lat:invalid");
+    if (kind === "subscriptions" && d.starts_on && d.starts_on > dayOf(c.now)) errors.push("starts_on:future");
     if ((kind === "orders" && d.status === "completed" && d.date > dayOf(c.now)) || (["payments", "expenses"].includes(kind) && d.date > dayOf(c.now))) errors.push("date:future");
     const key = kind === "customers" ? `c:${d.phone}` : `imp:${kind}:${(await sha256(JSON.stringify([kind, d.external_ref ?? def.map((f) => d[f.key] ?? null)]))).slice(0, 32)}`; d._key = key;
     const duplicate = seen.has(key); seen.add(key);
@@ -64,14 +64,28 @@ async function write(c: Ctx, kind: ImportKind, d: Row): Promise<string> {
     case "subscriptions": {
       const p = (await one(e, "SELECT * FROM subscription_plans WHERE id=?", d.plan))!, used = Math.min(p.credits, d.used ?? 0), ends = d.starts_on ? addDays(d.starts_on, p.valid_days - 1) : "", id = uid("sub"), s = await getSettings(e); if ((d.used ?? 0) > p.credits) throw bad("no_credits_left"); if (!d.starts_on && used) throw bad("subscription_start_missing"); if ((d.paid ?? 0) > p.price_minor) throw bad("overpayment");
       const status = !d.starts_on ? "pending" : used >= p.credits ? "redeemed" : ends < dayOf(c.now) ? "expired" : "active";
-      await batch(e, [insert(e, "subscriptions", { id, created_at: d.starts_on ? at(d.starts_on, "12:00") : c.now, customer_id: d.customer_phone, plan_id: p.id, status, starts_on: d.starts_on ?? "", expires_on: ends, activated_at: d.starts_on ? at(d.starts_on, "12:00") : null, valid_days: p.valid_days, credits_total: p.credits, credits_used: used, opening_used: used, price_minor: p.price_minor, vat_bp: s.vat_enabled ? s.vat_bp : 0, import_key: d._key }), insert(e, "subscription_vehicles", { subscription_id: id, vehicle_id: d.vehicle }), audit(c, "subscription.import", "subscription", id)]);
-      if (d.paid) await recordPayment(c, { subscription_id: id, amount_minor: d.paid, method: d.method ?? "cash", received_at: d.starts_on ? at(d.starts_on, "12:00") : c.now, note: "import" }, d._key); return id;
+      const method = d.method ?? "cash", when = d.starts_on ? Math.min(c.now, at(d.starts_on, "12:00")) : c.now;
+      const checks = [];
+      if (d.paid) {
+        if (!s.payment_methods.includes(method)) throw bad("payment_method_disabled");
+        await openDay(c, dayOf(when), method);
+        checks.push(guard(e, "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM reconciliations WHERE day=? AND method=?)", dayOf(when), method));
+      }
+      const payment = d.paid ? subscriptionPayment(c, { id, customer_id: d.customer_phone },
+        { amount_minor: d.paid, method, note: "import" }, uid("pay"), when, d._key) : [];
+      await guarded(e, checks, [insert(e, "subscriptions", { id, created_at: when, customer_id: d.customer_phone, plan_id: p.id, status, starts_on: d.starts_on ?? "", expires_on: ends, activated_at: d.starts_on ? when : null, valid_days: p.valid_days, credits_total: p.credits, credits_used: used, opening_used: used, price_minor: p.price_minor, vat_bp: s.vat_enabled ? s.vat_bp : 0, import_key: d._key }), insert(e, "subscription_vehicles", { subscription_id: id, vehicle_id: d.vehicle }), audit(c, "subscription.import", "subscription", id), ...payment]);
+      return id;
     }
     case "expenses": return (await recordExpense(c, { category_id: d.category, amount_minor: d.amount, spent_on: d.date, description: d.description, method: d.method ?? "cash" }, d._key)).id;
     case "payments": {
       const o = await one(e, "SELECT * FROM orders WHERE ref=? OR idempotency_key=?", d.order_ref, `imp:orders:${(await sha256(JSON.stringify(["orders", d.order_ref]))).slice(0, 32)}`); if (!o) throw bad("order_not_found"); if (o.status === "cancelled") throw conflict("order_not_payable");
-      const id = uid("pay"), paid = o.paid_minor + d.amount;
-      await batch(e, [insert(e, "payments", { id, created_at: c.now, order_id: o.id, customer_id: o.customer_id, amount_minor: d.amount, method: d.method, received_at: at(d.date, "12:00"), reference: d.reference, idempotency_key: d._key, recorded_by: c.actor.id }), update(e, "orders", o.id, { paid_minor: paid, payment_status: paymentStatus(o.total_minor, paid, o.refunded_minor) }), insert(e, "financial_transactions", { id: uid("ftx"), at: c.now, kind: "payment", source_id: id, order_id: o.id, amount_minor: d.amount, method: d.method, actor_id: c.actor.id, note: "import" })]); return id;
+      // An imported payment must obey the same close-of-day and concurrency
+      // rules as a payment at the desk. The spreadsheet has a day, no time.
+      const payment = await recordPayment(c, {
+        order_id: o.id, amount_minor: d.amount, method: d.method, reference: d.reference,
+        received_at: Math.min(c.now, at(d.date, "12:00")), note: "import",
+      }, d._key);
+      return payment.id;
     }
     case "orders": {
       const id = uid("ord"), start = at(d.date, d.time ?? "12:00"), s = (await one(e, "SELECT * FROM services WHERE id=?", d.service))!, loc = await locate(c, d), standard = (await getSettings(e)).standard_wash_min as number, end = start + (s.duration_min || standard) * 60_000, status = d.status as string;

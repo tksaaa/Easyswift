@@ -47,10 +47,14 @@ Chart colours were checked for colour-blind separation. A series keeps its colou
 
 ## Type and space
 
-- IBM Plex Sans and IBM Plex Sans Arabic, 400, 600 and 700, served from our own files (OFL licence).
+- Inter for Latin and IBM Plex Sans Arabic for Arabic, served from our own files (OFL licence).
 - Body 15 px. Numbers use equal widths, so columns line up.
 - Radius 6 px for fields and 8 px for panels. Depth comes from borders, not shadows.
 
 ## Components
 
-`apps/web/src/components`: `ui` (buttons, badges, dialogs, states), `form`, `data-table`, `charts`, `map`, `range`, `resource` (list and form for a record type), `theme`.
+`apps/web/src/components`: `ui` (buttons, badges, dialogs, states), `form`, `data-table`, `charts`, `map`, `range`, `resource` (list and form for a record type), `theme`, `agent-bits` (messages, plans, approval cards, cost and source labels).
+
+## Customer artwork
+
+Posters and videos use the original logo file on its own background. Arabic is drawn with the same font. An English version of the logo was not supplied, so none is used.

@@ -11,11 +11,11 @@
 @theme inline {
   --font-sans: Inter, Plex, system-ui, sans-serif;
   --color-bg: var(--bg); --color-panel: var(--panel); --color-sunk: var(--sunk); --color-line: var(--line); --color-ink: var(--ink); --color-mute: var(--mute);
-  --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-tint: var(--tint); --color-gold: #edbf69; --color-nav: var(--nav);
+  --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-tint: var(--tint); --color-gold: #f5bd50; --color-nav: var(--nav);
   --color-good: var(--good); --color-warn: var(--warn); --color-bad: var(--bad); --color-bad-tint: var(--bad-tint); --color-warn-tint: var(--warn-tint); --color-good-tint: var(--good-tint);
 }
 :root {
-  --bg: #f5f7fb; --panel: #fff; --sunk: #eef2f9; --line: #dbe2ee; --ink: #182230; --mute: #55627a; --brand: #35559e; --brand-ink: #2c4a8d; --tint: #e8eefa; --nav: #35559e;
+  --bg: #f5f7fb; --panel: #fff; --sunk: #eef2f9; --line: #dbe2ee; --ink: #182230; --mute: #55627a; --brand: #29529a; --brand-ink: #2c4a8d; --tint: #e8eefa; --nav: #172f59;
   --good: #187a41; --warn: #8f5b00; --bad: #b92f2f; --bad-tint: #fdeceb; --warn-tint: #fdf3dd; --good-tint: #e5f5ec;
   --c1: #3a62bd; --c2: #e08a1e; --c3: #8b5bd6; --c4: #0e9c86; --c5: #c79a00; --c6: #cf4f8c; --seq: 58, 98, 189;
   color-scheme: light;
@@ -60,3 +60,17 @@
 [data-theme="dark"] .maplibregl-ctrl-group button span { filter: invert(1); }
 .maplibregl-map { font-family: inherit !important; }
 .recharts-surface:focus, .recharts-wrapper *:focus:not(:focus-visible) { outline: none; }
+
+/* Operational summary uses the same four palettes as the shell. */
+.dispatch-summary { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; padding:1rem 1.25rem; background:var(--panel); border:1px solid var(--line); border-inline-start:4px solid var(--brand); border-radius:.5rem }
+.dispatch-summary dl { display:grid; flex:1 1 30rem; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem }
+.dispatch-summary dl div { border-inline-start:1px solid var(--line); padding-inline-start:1rem }
+.dispatch-summary dt { color:var(--mute); font-size:.875rem }
+.dispatch-summary dd { font-weight:700; font-size:1.25rem }
+.dispatch-summary .attention dd { color:var(--warn) }
+.metrics summary::before { content:"+"; font-size:1.35rem }
+.metrics[open] summary::before { content:"−" }
+@media(max-width:40rem) { .dispatch-summary dl { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media print { .metrics::details-content { content-visibility:visible } }
+nav :focus-visible { outline-color:currentColor }
+@media(pointer:coarse) { button:not([role="switch"]):not(.maplibregl-ctrl-group button):not([class*="size-"]) { min-block-size:2.75rem } }

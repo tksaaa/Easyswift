@@ -10,6 +10,8 @@ People and coding agents follow the same rules. Resume work from [docs/IMPLEMENT
 - Invent prices, services, reviews, customer counts, zone boundaries, statistics or test results.
 - Redraw, recolour or distort the logo in `apps/web/public/brand`.
 - Disable a test, a TypeScript error or a security check to make something pass.
+- Give the AI agent a tool that sends, publishes, spends or changes business records without going through the approval service, or that can do more than the person who asked.
+- Start agent work from a schedule. A person starts every task.
 - Add another hosting or database provider, or a paid service, without the owner's approval.
 
 ## Conventions
@@ -24,6 +26,7 @@ People and coding agents follow the same rules. Resume work from [docs/IMPLEMENT
 - **Layout** uses logical CSS (`ms-`, `pe-`, `start`, `end`), so it works in both directions.
 - **Colours** come from the theme variables in `apps/web/src/styles.css` and `apps/web/public/site.css`. Check all four themes.
 - **Logs and notifications** carry ids and counts, never names, phones, addresses or message text.
+- **Agent tools** are declared in `apps/worker/src/ai`, with a permission, a risk level and a schema. Provider calls hold budget first. See [docs/AI_SECURITY.md](docs/AI_SECURITY.md).
 - **Database changes**: edit `packages/database/src/schema.ts`, run `npm run db:generate`, never edit an applied migration.
 
 ## Before you commit

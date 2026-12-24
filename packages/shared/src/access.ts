@@ -29,5 +29,5 @@ export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 /** Internal tools start on; anything that messages customers or changes commercial terms starts off. */
 export const FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   subscriptions: false, loyalty: false, referrals: false, marketing_automation: false, booking_reminders: false,
-  ai_assistant: false, ai_whatsapp: false, forecasting: true, scheduled_reports: true, report_delivery: false, inventory: true, recurring_bookings: true,
+  ai_assistant: true, ai_whatsapp: false, forecasting: true, scheduled_reports: true, report_delivery: false, inventory: true, recurring_bookings: true,
 };
