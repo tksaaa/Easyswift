@@ -3,7 +3,7 @@ import { ORDER_STATUSES, PAYMENT_METHODS } from "@easyswift/shared/orders";
 import { toCsv } from "@easyswift/shared/insight";
 import { DAY, dayStart } from "@easyswift/shared/time";
 import { day, id, idem, pageQ, router } from "../http";
-import { all, audit, bad, insert, one, rateLimit, uid } from "../lib";
+import { all, audit, bad, insert, one, rateLimit, readLimited, uid } from "../lib";
 import { settle } from "../services/progress";
 import { assignMany, compareRoutes, estimateTravel, plans, recommend, savePlan } from "../services/dispatch";
 import { storeMedia } from "../services/media";
@@ -50,7 +50,7 @@ r.get("/orders/:id/travel-fee", { perm: "orders.read", summary: "What the trip c
 r.put("/orders/:id/travel-fee", { perm: "orders.travel_fee", summary: "Set the travel fee of one booking, with a reason", body: z.object({ amount_minor: fils, reason: why, version: z.number().int().optional() }) }, (c, { param, body }) => setTravelFee(c, param("id"), body));
 r.post("/orders/:id/vehicles/:car", { perm: "orders.write", summary: "Start or finish washing one car", body: z.object({ to: z.enum(["washing", "done"]) }) }, (c, { param, body }) => moveCar(c, param("id"), param("car"), body.to));
 r.post("/orders/:id/vehicles/:car/skip", { perm: "orders.write", summary: "Take a car off the visit, with a reason", body: z.object({ reason: why }) }, (c, { param, body }) => skipCar(c, param("id"), param("car"), body.reason));
-r.post("/orders/:id/media", { perm: "orders.write", summary: "Upload a before or after photo (raw image body)", query: z.object({ kind: z.enum(["before", "after"]) }) }, async (c, { param, query, http }) => { await rateLimit(c.env, "media:" + c.actor.id, 60, 600_000, c.now); if (!(await one(c.env, "SELECT 1 x FROM orders WHERE id=?", param("id")))) throw bad("order_not_found"); if (Number(http.req.header("content-length") ?? 0) > 8_000_000) throw bad("file_too_large"); return { id: await storeMedia(c, await http.req.arrayBuffer(), query.kind, { order_id: param("id") }) }; });
+r.post("/orders/:id/media", { perm: "orders.write", summary: "Upload a before or after photo (raw image body)", query: z.object({ kind: z.enum(["before", "after"]) }) }, async (c, { param, query, http }) => { await rateLimit(c.env, "media:" + c.actor.id, 60, 600_000, c.now); if (!(await one(c.env, "SELECT 1 x FROM orders WHERE id=?", param("id")))) throw bad("order_not_found"); return { id: await storeMedia(c, (await readLimited(http.req.raw, 8_000_000)).buffer, query.kind, { order_id: param("id") }) }; });
 
 r.get("/dispatch", { perm: "dispatch.write", summary: "Unassigned orders with ranked suggestions and nearby groups", query: z.object({ day }) }, (c, { query }) => recommend(c, query.day));
 r.post("/dispatch/assign", { perm: "dispatch.write", summary: "Apply chosen suggestions after dispatcher confirmation", body: z.object({ items: z.array(z.object({ order_id: id, employee_id: id.nullable().optional(), team_id: id.nullable().optional() })).min(1).max(40), source: z.enum(["suggestion", "batch", "manual"]).default("manual") }) }, async (c, { body }) => ({ results: await assignMany(c, body.items, body.source) }));

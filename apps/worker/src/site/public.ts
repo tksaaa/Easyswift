@@ -2,10 +2,10 @@
  * resources are deployed. No sign-in, staff API, cron or queue handlers. The one write is a priced basket. */
 import { Hono } from "hono";
 import type { App } from "../http";
-import { ApiError, SYSTEM } from "../lib";
+import { ApiError, readLimited, SYSTEM } from "../lib";
 import { saveBasket } from "../services/baskets";
 import { siteAsset } from "./asset";
-import { secure } from "../headers";
+import { plainHttp, secure } from "../headers";
 import { site } from "./site";
 
 const storefront = new Hono<App>();
@@ -13,23 +13,23 @@ const files = /^\/(?:brand\/[a-z0-9-]+\.(?:png|webp)|fonts\/[a-z0-9-]+\.woff2|si
 storefront.use("*", async (c, next) => {
   const url = new URL(c.req.url);
   const { PUBLIC_HOST, WWW_HOST } = c.env;
-  if (!PUBLIC_HOST || !c.env.DB || !c.env.ASSETS || c.env.APP_ENV !== "production") return c.text("Unavailable", 503);
+  if (!PUBLIC_HOST || !c.env.DB || !c.env.ASSETS || c.env.APP_ENV !== "production") return secure(c, c.text("Unavailable", 503), "site");
   if (url.hostname === WWW_HOST) {
     url.host = PUBLIC_HOST;
     url.protocol = "https:";
     url.port = "";
-    return c.redirect(url.toString(), 301);
+    return secure(c, c.redirect(url.toString(), 301), "site");
   }
-  if (url.hostname !== PUBLIC_HOST) return c.notFound();
+  if (url.hostname !== PUBLIC_HOST) return secure(c, c.text("Not found", 404), "site");
+  const http = plainHttp(c, url); if (http) return secure(c, http, "site");
   await next();
   c.res = await secure(c, c.res, "site");
 });
 /** The only write the storefront offers. It prices a basket and keeps it for a few days under a reference; no booking or customer is created. */
 storefront.post("/api/public/basket", async (c) => {
   if (c.req.header("origin") !== `https://${c.env.PUBLIC_HOST}` || c.req.header("x-requested-with") !== "easyswift") return c.json({ error: "csrf" }, 403);
-  const raw = await c.req.text(); if (raw.length > 20_000) return c.json({ error: "validation" }, 413);
-  try { return c.json(await saveBasket({ env: c.env, actor: SYSTEM, cid: crypto.randomUUID(), now: Date.now() }, JSON.parse(raw), c.req.header("cf-connecting-ip") ?? "unknown"), 200, { "cache-control": "no-store" }); }
-  catch (e) { if (e instanceof SyntaxError) return c.json({ error: "invalid_json" }, 400); if (e instanceof ApiError) return c.json({ error: e.code }, e.status as 400); throw e; }
+  try { const raw = new TextDecoder().decode(await readLimited(c.req.raw, 20_000)); return c.json(await saveBasket({ env: c.env, actor: SYSTEM, cid: crypto.randomUUID(), now: Date.now() }, JSON.parse(raw), c.req.header("cf-connecting-ip") ?? "unknown"), 200, { "cache-control": "no-store" }); }
+  catch (e) { if (e instanceof SyntaxError) return c.json({ error: "invalid_json" }, 400); if (e instanceof ApiError) return c.json({ error: e.code }, e.status as 400, e.status === 429 ? { "retry-after": String((e.detail as { retry_after: number }).retry_after) } : {}); throw e; }
 });
 storefront.get("*", async (c) => {
   const path = new URL(c.req.url).pathname;

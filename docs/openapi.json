@@ -139,7 +139,8 @@
         },
         "required": [
          "enabled"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -399,7 +400,8 @@
          "email",
          "name",
          "roles"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -481,7 +483,8 @@
          "active": {
           "type": "boolean"
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -654,7 +657,8 @@
          "name_en",
          "name_ar",
          "permissions"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -769,7 +773,8 @@
          "name_en",
          "name_ar",
          "permissions"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -977,7 +982,7 @@
     "tags": [
      "system"
     ],
-    "x-permission": "system.read",
+    "x-permission": "settings.write",
     "parameters": [],
     "requestBody": {
      "required": true,
@@ -1000,7 +1005,8 @@
         "required": [
          "kind",
          "id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -1193,7 +1199,8 @@
         "required": [
          "kind",
          "csv"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -1350,7 +1357,8 @@
         "required": [
          "kind",
          "csv"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -1615,7 +1623,8 @@
          "archived": {
           "type": "boolean"
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -1901,7 +1910,8 @@
         },
         "required": [
          "text"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -2511,7 +2521,8 @@
         "required": [
          "decision",
          "hash"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -2726,7 +2737,8 @@
          "category",
          "title",
          "body"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -2825,7 +2837,8 @@
         },
         "required": [
          "version"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -2962,7 +2975,8 @@
         },
         "required": [
          "enabled"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -3145,7 +3159,8 @@
            }
           ]
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -3604,7 +3619,8 @@
         "required": [
          "kind",
          "title"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -3957,7 +3973,8 @@
         },
         "required": [
          "version"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -4056,7 +4073,8 @@
         },
         "required": [
          "archived"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -4159,7 +4177,8 @@
         },
         "required": [
          "language"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -4337,7 +4356,8 @@
         "required": [
          "kind",
          "prompt"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -4466,7 +4486,8 @@
         },
         "required": [
          "connection_id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -4691,7 +4712,8 @@
         },
         "required": [
          "key"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -4758,7 +4780,8 @@
         "required": [
          "client_id",
          "client_secret"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -4856,7 +4879,8 @@
         "required": [
          "state",
          "code"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -4955,7 +4979,8 @@
         },
         "required": [
          "enabled"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -5117,7 +5142,8 @@
         },
         "required": [
          "id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -5289,7 +5315,8 @@
         "required": [
          "scope",
          "limit_minor"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -5562,7 +5589,8 @@
         },
         "required": [
          "text"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -5619,7 +5647,8 @@
         "required": [
          "lat",
          "lng"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -5760,7 +5789,8 @@
          "code",
          "name_en",
          "name_ar"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -5834,7 +5864,8 @@
          "code",
          "name_en",
          "name_ar"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -5928,7 +5959,8 @@
         "required": [
          "a",
          "b"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -6073,7 +6105,8 @@
           "minimum": 0,
           "maximum": 10000000
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -6241,7 +6274,8 @@
          "teams",
          "employees",
          "unavailable"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -7308,7 +7342,8 @@
         },
         "required": [
          "question"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -7443,7 +7478,8 @@
          "email",
          "name",
          "password"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -7494,7 +7530,8 @@
         "required": [
          "email",
          "password"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -7603,7 +7640,8 @@
            "en"
           ]
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -7659,7 +7697,8 @@
         "required": [
          "current",
          "next"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -7879,7 +7918,8 @@
         },
         "required": [
          "id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -7980,7 +8020,8 @@
         "required": [
          "category",
          "enabled"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -8204,7 +8245,8 @@
         "required": [
          "name",
          "phone"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -8321,7 +8363,8 @@
         "required": [
          "keep_id",
          "drop_id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -8470,7 +8513,8 @@
            "none"
           ]
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -8530,7 +8574,8 @@
         },
         "required": [
          "body"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -8597,7 +8642,8 @@
            "written"
           ]
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -8695,7 +8741,8 @@
         },
         "required": [
          "confirm"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -8866,7 +8913,7 @@
          },
          "received_at": {
           "type": "integer",
-          "minimum": -9007199254740991,
+          "minimum": 1577836800000,
           "maximum": 9007199254740991
          },
          "reference": {
@@ -8895,7 +8942,8 @@
         "required": [
          "amount_minor",
          "method"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -8961,7 +9009,8 @@
         "required": [
          "amount_minor",
          "reason"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -9522,7 +9571,8 @@
          "category_id",
          "amount_minor",
          "spent_on"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -9582,7 +9632,8 @@
         },
         "required": [
          "reason"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -9699,7 +9750,8 @@
         "required": [
          "method",
          "counted_minor"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -9858,7 +9910,8 @@
         },
         "required": [
          "order_id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -9909,7 +9962,8 @@
        "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {},
+        "additionalProperties": false
        }
       }
      }
@@ -10028,7 +10082,8 @@
         },
         "required": [
          "kind"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -10295,7 +10350,8 @@
          "customer_id",
          "plan_id",
          "vehicle_ids"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -10436,7 +10492,8 @@
         },
         "required": [
          "reason"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -10597,7 +10654,8 @@
         },
         "required": [
          "reward_id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -10664,7 +10722,8 @@
         "required": [
          "points",
          "note"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -10751,7 +10810,8 @@
         "required": [
          "code",
          "customer_id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -10811,7 +10871,8 @@
         },
         "required": [
          "confirm"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -10982,7 +11043,8 @@
          "item_id",
          "kind",
          "qty"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -11076,7 +11138,8 @@
          "qty",
          "total_minor",
          "purchased_on"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -11404,7 +11467,8 @@
         },
         "required": [
          "method"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -11461,7 +11525,8 @@
           "minimum": 1500000000000,
           "maximum": 4000000000000
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -11528,7 +11593,8 @@
           "minimum": 1,
           "maximum": 20
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -11660,7 +11726,8 @@
         },
         "required": [
          "action"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -12288,7 +12355,8 @@
          "allow_duplicate": {
           "type": "boolean"
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -13102,7 +13170,8 @@
         },
         "required": [
          "items"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -13436,7 +13505,8 @@
         },
         "required": [
          "version"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -13519,7 +13589,8 @@
         },
         "required": [
          "to"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -13587,7 +13658,8 @@
         },
         "required": [
          "start"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -13671,7 +13743,8 @@
          "force": {
           "type": "boolean"
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -13731,7 +13804,8 @@
         },
         "required": [
          "body"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -13797,7 +13871,8 @@
         },
         "required": [
          "subscription_id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -13913,7 +13988,8 @@
         "required": [
          "value",
          "reason"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -13981,7 +14057,8 @@
         },
         "required": [
          "reason"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -14089,7 +14166,8 @@
         "required": [
          "amount_minor",
          "reason"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -14159,7 +14237,8 @@
         },
         "required": [
          "to"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -14227,7 +14306,8 @@
         },
         "required": [
          "reason"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -14413,7 +14493,8 @@
         },
         "required": [
          "items"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -14643,7 +14724,8 @@
         "required": [
          "day",
          "order_ids"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -25618,7 +25700,8 @@
         },
         "required": [
          "to"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -25688,7 +25771,8 @@
         },
         "required": [
          "to"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -25798,7 +25882,8 @@
         },
         "required": [
          "body"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -25867,7 +25952,8 @@
         "required": [
          "severity",
          "body"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -25936,7 +26022,8 @@
         "required": [
          "amount_minor",
          "method"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -26067,7 +26154,8 @@
         },
         "required": [
          "action"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -26200,7 +26288,8 @@
          "check_in_at",
          "check_out_at",
          "reason"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -26332,7 +26421,8 @@
         },
         "required": [
          "customer_id"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -26450,7 +26540,8 @@
            }
           ]
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -26558,7 +26649,8 @@
            "maxLength": 500
           }
          }
-        }
+        },
+        "additionalProperties": false
        }
       }
      }
@@ -26618,7 +26710,8 @@
         },
         "required": [
          "body"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }
@@ -26803,7 +26896,8 @@
         },
         "required": [
          "from"
-        ]
+        ],
+        "additionalProperties": false
        }
       }
      }

@@ -5,7 +5,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 export interface Sheet { name: string; rows: string[][] }
-export const XLSX_LIMITS = { bytes: 8_000_000, unpacked: 60_000_000, sheets: 30, rows: 20_000, columns: 100 };
+export const XLSX_LIMITS = { bytes: 8_000_000, unpacked: 30_000_000, sheets: 30, rows: 20_000, columns: 100 };
 export class XlsxError extends Error { constructor(public code: "xlsx_invalid" | "file_too_large") { super(code); } }
 
 const unesc = (s: string) => s.replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (_, e: string) => (e[0] === "#" ? String.fromCodePoint(Number(e[1]?.toLowerCase() === "x" ? "0" + e.slice(1) : e.slice(1)) || 32) : ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" } as Record<string, string>)[e.toLowerCase()]!)).replace(/_x([0-9A-F]{4})_/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
@@ -20,13 +20,13 @@ function serial(n: number, epoch1904: boolean): string {
   const iso = d.toISOString(), day = iso.slice(0, 10), time = iso.slice(11, 16); return n < 1 ? time : time === "00:00" ? day : `${day} ${time}`;
 }
 
-export function readXlsx(bytes: Uint8Array): Sheet[] {
+/** Anything a broken or hostile file throws becomes one clear answer. */
+export function readXlsx(bytes: Uint8Array): Sheet[] { try { return parse(bytes); } catch (e) { throw e instanceof XlsxError ? e : new XlsxError("xlsx_invalid"); } }
+function parse(bytes: Uint8Array): Sheet[] {
   if (bytes.byteLength > XLSX_LIMITS.bytes) throw new XlsxError("file_too_large");
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new XlsxError("xlsx_invalid");
-  let total = 0, files: Record<string, Uint8Array>;
-  try {
-    files = unzipSync(bytes, { filter: (f) => { if (!/^xl\/(workbook\.xml|sharedStrings\.xml|styles\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/i.test(f.name)) return false; total += f.originalSize; if (total > XLSX_LIMITS.unpacked) throw new XlsxError("file_too_large"); return true; } });
-  } catch (e) { throw e instanceof XlsxError ? e : new XlsxError("xlsx_invalid"); }
+  let total = 0;
+  const files = unzipSync(bytes, { filter: (f) => { if (!/^xl\/(workbook\.xml|sharedStrings\.xml|styles\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/i.test(f.name)) return false; total += f.originalSize; if (total > XLSX_LIMITS.unpacked) throw new XlsxError("file_too_large"); return true; } });
   const xml = (p: string) => { const k = Object.keys(files).find((x) => x.toLowerCase() === p.toLowerCase()); return k ? strFromU8(files[k]!) : ""; }, book = xml("xl/workbook.xml"); if (!book) throw new XlsxError("xlsx_invalid");
   const shared = [...xml("xl/sharedStrings.xml").matchAll(/<(?:x:)?si\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:x:)?si>)/g)].map((m) => texts(m[1] ?? "")), styles = xml("xl/styles.xml");
   const custom = new Map([...styles.matchAll(/<(?:x:)?numFmt\b([^>]*)>/g)].map((m) => [Number(attr(m[1]!, "numFmtId")), attr(m[1]!, "formatCode") ?? ""])), xfs = styles.match(/<(?:x:)?cellXfs\b[\s\S]*?<\/(?:x:)?cellXfs>/)?.[0] ?? "";

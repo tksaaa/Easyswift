@@ -44,6 +44,8 @@ Also tested: no budget, two tasks racing for the last money, a provider that fai
 
 ## WhatsApp-first work
 
+`tests/integration/security.test.ts` tries to break in: every role on every endpoint outside its rights, sessions, limits, other origins, hostile text and files, webhooks and money. `tests/unit/security.test.ts` guards the settings, the workflows and the build. Results: [security/SECURITY_TEST_RESULTS.md](security/SECURITY_TEST_RESULTS.md).
+
 `tests/integration/automation.test.ts` runs the owner's scenarios: one conversation to one booking, an agreed arrival time, two bookings that both fit, a payment claimed by a customer, a payment stated by staff, a repeated message, an edited website message, a used request number, and old chats that must not create work. `tests/e2e/operations.spec.ts` repeats the main journey in a browser with two people signed in. Every WhatsApp event is invented and signed by the test.
 
 ## Failure cases covered

@@ -3,7 +3,7 @@
 | # | Threat | Defence | What remains |
 |---|---|---|---|
 | 1 | Guessing staff passwords | Access first, then limits and slow hashing | Weak Access settings. Require a second factor |
-| 2 | Stolen session | Protected cookie, 12-hour limit, session bound to the Access identity | A thief using the unlocked device |
+| 2 | Stolen session | Protected cookie, 12 hours idle and 7 days at most, session bound to the Access identity | A thief using the unlocked device |
 | 3 | A crew member browsing customers | Own orders only, details removed after the job | Screenshots during a job |
 | 4 | Forged WhatsApp webhook | HMAC signature, constant-time comparison | A leaked app secret. Rotate it |
 | 5 | Repeated webhook or button press | Unique keys in the database | None known |
@@ -18,7 +18,7 @@
 | 14 | Test tools active in production | The Worker refuses to start | None known |
 | 15 | Compromised dependency | Lock file, scan, few packages | A new attack before it is published |
 | 16 | Losing the Cloudflare account | Time Travel, backups | Backups sit in the same account. Copy them elsewhere monthly |
-| 17 | Flood of requests | Cloudflare protection, per-account limits | Cost. Set a billing alert |
+| 17 | Flood of requests | Cloudflare protection, limits per person and address | Cost. Set a billing alert |
 | 18 | A web page, file or message that gives the agent orders | Outside text is marked as data; tools check rights again; risky actions wait for approval | A person approving without reading |
 | 19 | A runaway AI bill | Budget held before each call, step limits, no budget means no spending | Prices changed by a provider. Set a limit in its console too |
 | 20 | Stolen provider keys | Encrypted, key kept outside the database, never displayed | Someone with access to the Cloudflare account |

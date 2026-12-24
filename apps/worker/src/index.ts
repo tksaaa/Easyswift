@@ -1,5 +1,5 @@
 import { siteAsset } from "./site/asset";
-import { secure } from "./headers";
+import { plainHttp, secure } from "./headers";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { COOKIE, readSession, verifyAccess } from "./auth";
@@ -33,20 +33,21 @@ app.use("*", async (c, next) => {
   const url = new URL(c.req.url), cid = /^[\w-]{8,64}$/.test(c.req.header("x-correlation-id") ?? "") ? c.req.header("x-correlation-id")! : crypto.randomUUID(), t0 = Date.now();
   c.set("ctx", { env: c.env, actor: SYSTEM, cid, now: t0 } satisfies Ctx);
   const errors = configErrors(c.env);
-  if (errors.length) { log("error", "unsafe_configuration", { missing: errors }); return c.json({ error: "service_not_configured" }, 503); } // names go to the log only
+  if (errors.length) { log("error", "unsafe_configuration", { missing: errors }); return secure(c, c.json({ error: "service_not_configured" }, 503), "api"); } // names go to the log only
   const area = areaOf(c.env, url.hostname), p = url.pathname;
-  if (!area) return c.text("Not found", 404);
-  if (area === "site" && c.env.WWW_HOST === url.hostname && c.env.PUBLIC_HOST) { url.hostname = c.env.PUBLIC_HOST; return c.redirect(url.toString(), 301); }
+  if (!area) return secure(c, c.text("Not found", 404), "api");
+  const http = plainHttp(c, url); if (http) return secure(c, http, "api");
+  if (area === "site" && c.env.WWW_HOST === url.hostname && c.env.PUBLIC_HOST) { url.hostname = c.env.PUBLIC_HOST; return secure(c, c.redirect(url.toString(), 301), "site"); }
   const api = p.startsWith("/api/"), hook = p.startsWith("/api/webhooks/"), pub = p.startsWith("/api/public/");
   const allowed = area === "all" || (area === "api" && (hook || pub)) || (area === "site" && (pub || (!api && !/^\/(app|team)(\/|$)/.test(p)))) || (area === "app" && !hook && !p.startsWith("/team")) || (area === "team" && !hook && !p.startsWith("/app"));
-  if (!allowed) return c.json({ error: "not_found" }, 404);
+  if (!allowed) return secure(c, c.json({ error: "not_found" }, 404), "api");
   // Webhooks cannot pass an interactive login; they are authenticated by signature instead.
   let accessEmail: string | null = null;
   if ((area === "app" || area === "team") && !pub) accessEmail = await verifyAccess(c.env, c.req.header("cf-access-jwt-assertion"), t0);
   if (api && !hook) {
     if (!["GET", "HEAD"].includes(c.req.method)) {
-      const o = c.req.header("origin"); // same-origin only, plus a header no cross-site form can add
-      if ((o && o.replace(/^https?:\/\//, "") !== url.host) || c.req.header("x-requested-with") !== "easyswift") throw new ApiError(403, "csrf");
+      const o = c.req.header("origin"), from = c.req.header("sec-fetch-site"); // same-origin only, plus a header no cross-site form can add
+      if ((o && o !== url.origin) || (from && !["same-origin", "none"].includes(from)) || c.req.header("x-requested-with") !== "easyswift") throw new ApiError(403, "csrf");
     }
     const s = await readSession(c.env, getCookie(c, isLive(c.env) ? `__Host-${COOKIE}` : COOKIE), t0);
     if (s) {
@@ -68,6 +69,7 @@ async function meter(c: C, ms: number) {
 app.onError(async (raw, c) => {
   const e = dbError(raw), ctx = c.get("ctx");
   const res = e instanceof ApiError ? c.json({ error: e.code, detail: e.detail, correlation_id: ctx?.cid }, e.status as 400) : c.json({ error: "internal", correlation_id: ctx?.cid }, 500);
+  if (e instanceof ApiError && e.status === 429) res.headers.set("retry-after", String((e.detail as { retry_after?: number })?.retry_after ?? 60));
   if (!(e instanceof ApiError)) log("error", "unhandled", { cid: ctx?.cid, error: e instanceof Error ? e.message.slice(0, 300) : "unknown", stack: isLive(c.env) ? undefined : (e as Error)?.stack });
   return secure(c, res, "api");
 });
@@ -87,7 +89,7 @@ app.get("/app", shell); app.get("/app/*", shell); app.get("/team", shell); app.g
 app.get("*", async (c) => {
   const area = areaOf(c.env, new URL(c.req.url).hostname), path = new URL(c.req.url).pathname;
   if (/\.\w{2,12}$/.test(path) && !["/sitemap.xml", "/robots.txt"].includes(path)) { const r = await siteAsset(c); return secure(c, r, "site"); }
-  if (area === "app" || area === "team") return path === "/" ? c.redirect(`/${area}`) : c.text("Not found", 404);
+  if (area === "app" || area === "team") return secure(c, path === "/" ? c.redirect(`/${area}`) : c.text("Not found", 404), "app");
   return secure(c, await site(c), "site");
 });
 

@@ -19,7 +19,7 @@ The nightly backup leaves out sessions, counters and caches, and removes passwor
 
 ## Drill
 
-`npm run test:restore` takes a backup of the local test server, builds a new database from the migrations, loads the backup, and compares row counts, checksums and references. It also checks that protected tables still refuse deletion. The last result is in [FINAL_IMPLEMENTATION_REPORT.md](FINAL_IMPLEMENTATION_REPORT.md). **A restore on Cloudflare itself has not been tested.** Do it on staging before launch, then every three months.
+`npm run test:restore` takes a backup of the local test server, builds a new database from the migrations, loads the backup, and compares row counts, checksums and references. It also checks that protected tables still refuse deletion. The drill of 24 December 2026 is in [security/BACKUP_RECOVERY_AUDIT.md](security/BACKUP_RECOVERY_AUDIT.md). An earlier result is in [FINAL_IMPLEMENTATION_REPORT.md](FINAL_IMPLEMENTATION_REPORT.md). **A restore on Cloudflare itself has not been tested.** Do it on staging before launch, then every three months.
 
 ## Wrong change or deletion, database still there
 

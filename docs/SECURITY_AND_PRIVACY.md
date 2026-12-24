@@ -1,19 +1,20 @@
 # Security and privacy
 
-No outside security test and no legal review has been done.
+No outside security test and no legal review has been done. The audit of 24 December 2026 is in [security/MASTER_SECURITY_AUDIT.md](security/MASTER_SECURITY_AUDIT.md).
 
 ## Controls
 
 | Area | Control |
 |---|---|
 | Entry | Cloudflare Access in front of the app and team hosts. The Worker verifies the token itself |
-| Sign-in | PBKDF2-SHA-256, 100,000 rounds (the most the platform allows), 16-byte salt. Same answer and time for unknown users. Limits per address and per account |
-| Session | Random token, only its hash is stored. `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-` prefix. 12 hours from last use. Changing a password ends the others |
+| Sign-in | scrypt (N=16384, r=8, p=5), 16-byte salt. Older PBKDF2 hashes are replaced at the next sign-in. Same answer and time for unknown users. Limits per address and per account |
+| Session | Random token, only its hash is stored. `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-` prefix. 12 hours from last use, 7 days at most. Changing a password ends all of them and gives this device a new one |
 | Permissions | 39 permissions in 8 roles, checked on the server for every endpoint. Nobody can grant more than they hold |
 | Own records | A crew member reaches only their own orders. Customer details disappear when the job is done |
 | Input | A schema for every body; unknown fields are refused. SQL always uses parameters |
-| Browser | Strict content policy with no inline scripts, no framing, HSTS in live environments |
-| Cross-site writes | Origin check plus a custom header |
+| Browser | Strict content policy with no inline scripts, no framing, HSTS for each host in live environments, http moved to https |
+| Cross-site writes | Exact origin, the browser's own report of the calling site, and a custom header |
+| Limits | Per person for changes, exports, searches and live connections; per address where nobody is signed in. [Table](security/RATE_LIMITING_AUDIT.md) |
 | Webhook | Signature before reading, unique event keys |
 | Files | Type from the content, size limits, private bucket, permission on each download |
 | CSV | Cells that a spreadsheet would run are made harmless |
@@ -66,5 +67,5 @@ UAE Federal Decree-Law 45 of 2021 covers personal data, including sending it abr
 ## Known gaps
 
 - No second factor of its own. Turn it on in Cloudflare Access.
-- `style-src` allows inline styles, because the map and charts need them.
+- The office's `style-src` allows inline styles, because its menus and the map need them. The public site allows none.
 - Limits on sign-in attempts are stored in D1. Large floods should be stopped by Cloudflare's own rules.

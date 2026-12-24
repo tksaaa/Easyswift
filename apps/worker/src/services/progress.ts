@@ -53,7 +53,7 @@ const planDue = (c: Ctx, id: string) => one<{ id: string; due: number }>(c.env, 
 /** Closes a washed booking that owes nothing and issues its documents. Safe to call after every change. */
 export async function settle(c: Ctx, id: string, payment?: string): Promise<Row> {
   let o = await getOrder(c, id);
-  if (o.status === "quality_check" && o.paid_minor >= o.total_minor && !(await planDue(c, id))) { await transition(c, id, "completed"); o = await getOrder(c, id); }
+  if (o.status === "quality_check" && o.paid_minor - o.refunded_minor >= o.total_minor && !(await planDue(c, id))) { await transition(c, id, "completed"); o = await getOrder(c, id); }
   if (payment) await enqueue(c, "documents", { order_id: id, payment_id: payment }, `docs:${payment}`);
   if (stageOf(o as never) === "completed" && o.total_minor > 0) await enqueue(c, "documents", { order_id: id }, `docs:${id}`);
   return o;

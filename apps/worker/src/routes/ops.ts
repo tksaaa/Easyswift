@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PAYMENT_METHODS } from "@easyswift/shared/orders";
+import { STILL } from "../auth";
 import { day, id, idem, router } from "../http";
 import { one, type Ctx } from "../lib";
 import { saveBasket } from "../services/baskets";
@@ -20,17 +21,18 @@ r.get("/ops/exceptions", { perm: "orders.read", summary: "Questions waiting for 
 r.post("/ops/exceptions/:id", { perm: "orders.write", summary: "Accept or dismiss a question", body: z.object({ action: z.enum(["accept", "dismiss"]) }) }, (c, { param, body }) => decideException(c, param("id"), body.action));
 
 /* Live updates. Triggers raise one number whenever a booking, payment or question changes; this stream reports the number and nothing else.
-   It ends by itself before the per-request query limit, and the browser opens the next one, which checks the session again. */
+   It ends by itself before the per-request query limit, and at once when the reader is signed out, disabled or loses the permission. */
 const EVERY = 1_200, POLLS = 38;
-export function liveStream(c: Ctx, every = EVERY, max = POLLS) {
+export function liveStream(c: Ctx, session: string | null, every = EVERY, max = POLLS) {
   const enc = new TextEncoder(); let sent = -1, polls = 0, gone = false;
-  const read = async () => (await one<{ revision: number; changed_at: number }>(c.env, "SELECT revision,changed_at FROM live_state WHERE id=1"))!;
+  const read = async () => (await one<{ revision: number; changed_at: number; allowed: number }>(c.env, `SELECT revision,changed_at,EXISTS(${STILL}) allowed FROM live_state WHERE id=1`, "orders.read", session, Date.now()))!;
   return new ReadableStream<Uint8Array>({
     async pull(s) {
       for (let quiet = 0; !gone; quiet++) {
         if (polls) await new Promise((ok) => setTimeout(ok, every));
         if (gone) return; if (polls++ >= max) { s.close(); return; }
         let v; try { v = await read(); } catch { s.close(); return; } // the browser reconnects and starts from the current state
+        if (!v.allowed) { s.close(); return; }
         if (v.revision !== sent) { sent = v.revision; s.enqueue(enc.encode(`${polls === 1 ? "retry: 400\n" : ""}id: ${v.revision}\ndata: ${JSON.stringify({ revision: v.revision, changed_at: v.changed_at })}\n\n`)); return; }
         if (quiet >= 7) { s.enqueue(enc.encode(": ok\n\n")); return; }
       }
@@ -38,6 +40,6 @@ export function liveStream(c: Ctx, every = EVERY, max = POLLS) {
     cancel() { gone = true; },
   }, { highWaterMark: 0 });
 }
-r.get("/live", { perm: "orders.read", summary: "Server-sent events: a revision number that rises with every change" }, (c) => new Response(liveStream(c), { headers: { "content-type": "text/event-stream", "cache-control": "no-store, no-transform", "x-accel-buffering": "no" } }));
+r.get("/live", { perm: "orders.read", summary: "Server-sent events: a revision number that rises with every change" }, (c, { http }) => new Response(liveStream(c, http.get("session")), { headers: { "content-type": "text/event-stream", "cache-control": "no-store, no-transform", "x-accel-buffering": "no" } }));
 
 r.post("/public/basket", { perm: "public", summary: "Price a website basket and prepare its WhatsApp message. Nothing is booked until that message arrives", body: z.unknown() }, (c, { body, http }) => saveBasket(c, body, http.req.header("cf-connecting-ip") ?? "local"));

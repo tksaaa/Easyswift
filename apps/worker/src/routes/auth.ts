@@ -1,10 +1,10 @@
 import { deleteCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { NOTIFICATION_CATEGORIES } from "@easyswift/shared/notifications";
-import { COOKIE, createSession, createUser, hashPassword, SESSION_MS, verifyPassword } from "../auth";
+import { COOKIE, createSession, createUser, hashPassword, outdated, SESSION_MS, verifyPassword } from "../auth";
 import { isLive } from "../env";
 import { id, pageQ, router, type C } from "../http";
-import { all, ApiError, audit, bad, batch, insert, one, rateLimit, run, sha256, st, timingSafeEqual, type Ctx } from "../lib";
+import { all, ApiError, audit, bad, batch, insert, log, one, rateLimit, run, sha256, st, timingSafeEqual, type Ctx } from "../lib";
 import { listNotifications, markRead, notify } from "../services/notify";
 import { flags, getSettings } from "../services/settings";
 
@@ -38,6 +38,8 @@ r.post("/auth/login", { perm: "public", summary: "Sign in", body: z.object({ ema
   const u = await one(c.env, "SELECT id,password_hash,active FROM users WHERE email=?", email), ok = await verifyPassword(body.password, u?.password_hash ?? null);
   if (!ok || !u?.active) { await audit(c, "auth.login_failed", "user", u?.id ?? null).run(); throw new ApiError(401, "invalid_credentials"); }
   await run(c.env, "DELETE FROM rate_limits WHERE key=?", "login:" + (await sha256(email))); await audit({ ...c, actor: { ...c.actor, id: u.id } }, "auth.login", "user", u.id).run(); await give(c, http, u.id);
+  // afterwards, so that a slow rehash can never stand between a person and their work
+  if (outdated(u.password_hash)) http.executionCtx.waitUntil(hashPassword(body.password).then((h) => run(c.env, "UPDATE users SET password_hash=? WHERE id=? AND password_hash=?", h, u.id, u.password_hash)).catch(() => log("warn", "rehash_failed", { cid: c.cid })));
 });
 r.post("/auth/logout", { perm: "session", summary: "Sign out" }, async (c, { http }) => { await run(c.env, "DELETE FROM sessions WHERE id=?", http.get("session")); deleteCookie(http, cookieName(http), { path: "/", secure: isLive(c.env) }); });
 r.get("/auth/me", { perm: "session", summary: "Current user, permissions, flags and display settings" }, async (c) => {
@@ -48,7 +50,8 @@ r.patch("/auth/me", { perm: "session", summary: "Change own name or language", b
 r.post("/auth/password", { perm: "session", summary: "Change own password and sign out other devices", body: z.object({ current: z.string().max(200), next: password }) }, async (c, { body, http }) => {
   await rateLimit(c.env, "pw:" + c.actor.id, 8, 900_000, c.now);
   const u = await one(c.env, "SELECT password_hash FROM users WHERE id=?", c.actor.id); if (!(await verifyPassword(body.current, u!.password_hash))) throw bad("wrong_password"); if (body.current === body.next) throw bad("password_unchanged");
-  await batch(c.env, [st(c.env, "UPDATE users SET password_hash=?, must_change_password=0, updated_at=? WHERE id=?", await hashPassword(body.next), c.now, c.actor.id), st(c.env, "DELETE FROM sessions WHERE user_id=? AND id<>?", c.actor.id, http.get("session")), audit(c, "auth.password", "user", c.actor.id)]);
+  await batch(c.env, [st(c.env, "UPDATE users SET password_hash=?, must_change_password=0, updated_at=? WHERE id=?", await hashPassword(body.next), c.now, c.actor.id), st(c.env, "DELETE FROM sessions WHERE user_id=?", c.actor.id), audit(c, "auth.password", "user", c.actor.id)]);
+  await give(c, http, c.actor.id!); // this device goes on with a new session
   await notify(c, { category: "security", user_id: c.actor.id!, params: { kind: "password_changed" } });
 });
 r.get("/auth/sessions", { perm: "session", summary: "Own signed-in devices" }, async (c, { http }) => ({ rows: (await all(c.env, "SELECT substr(id,1,12) id,created_at,last_seen_at,user_agent,id=? current FROM sessions WHERE user_id=? AND expires_at>? ORDER BY last_seen_at DESC", http.get("session"), c.actor.id, c.now)) }));

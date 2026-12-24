@@ -142,7 +142,7 @@ describe("website orders", () => {
 describe("live updates, history and contacts", () => {
   it("M: two open sessions are both told about a new event", async () => {
     const second = await signIn("operations_manager"), dec = new TextDecoder();
-    const open = () => liveStream(sys(), 40, 200).getReader(); // the same stream the endpoint returns; the browser test covers it over HTTP
+    const session = (await rows("SELECT id FROM sessions WHERE user_id=?", w.owner.userId))[0]!.id as string, open = () => liveStream(sys(), session, 40, 200).getReader(); // the same stream the endpoint returns; the browser test covers it over HTTP
     const next = async (x: ReadableStreamDefaultReader<Uint8Array>) => { for (;;) { const m = /data: (.+)/.exec(dec.decode((await x.read()).value)); if (m) return (JSON.parse(m[1]!) as { revision: number }).revision; } };
     const a = open(), b = open(), from = [await next(a), await next(b)]; const p = phone(); await customer(p, "ابي غسيل خارجي لسيارة صالون");
     const to = [await next(a), await next(b)]; expect(to[0]).toBeGreaterThan(from[0]!); expect(to[1]).toBeGreaterThan(from[1]!); await a.cancel(); await b.cancel(); await new Promise((r) => setTimeout(r, 100)); const id = (await only(p)).id; for (const c of [w.owner, second]) expect(await card(id, c)).toMatchObject({ stage: "open" });

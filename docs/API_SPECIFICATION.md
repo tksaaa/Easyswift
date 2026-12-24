@@ -598,7 +598,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
 | GET | `/api/system/health` | system.read | System health |
-| POST | `/api/system/retry` | system.read | Retry a failed background item |
+| POST | `/api/system/retry` | settings.write | Retry a failed background item |
 | POST | `/api/system/backup` | settings.write | Start a backup now |
 | GET | `/api/system/backups` | system.read | Backups on file |
 

@@ -3,22 +3,20 @@ import { z } from "zod";
 import { sign, verifySignature } from "../adapters/whatsapp";
 import { isLive } from "../env";
 import { id, idem, pageQ, router, type App } from "../http";
-import { all, type Ctx, log, ApiError, audit, bad, batch, insert, like, notFound, one, rateLimit, run, st, timingSafeEqual, uid } from "../lib";
+import { all, type Ctx, log, ApiError, audit, bad, batch, insert, like, notFound, one, rateLimit, readLimited, run, st, timingSafeEqual, uid } from "../lib";
 import { assistConversation } from "../services/ai";
 import { onStaff } from "../services/automation";
 import { acceptWebhook, queueMessage, windowOpen } from "../services/whatsapp";
 
 export const webhooks = new Hono<App>();
 /** Meta's subscription handshake. */
-webhooks.get("/webhooks/whatsapp", (c) => {
+webhooks.get("/webhooks/whatsapp", async (c) => {
   const q = c.req.query(), t = c.env.WHATSAPP_VERIFY_TOKEN;
-  if (q["hub.mode"] !== "subscribe" || !t || !timingSafeEqual(q["hub.verify_token"] ?? "", t)) throw new ApiError(403, "forbidden");
+  if (q["hub.mode"] !== "subscribe" || !t || !timingSafeEqual(q["hub.verify_token"] ?? "", t)) { await rateLimit(c.env, "badverify:" + (c.req.header("cf-connecting-ip") ?? "local"), 20, 600_000); throw new ApiError(403, "forbidden"); }
   return c.text(q["hub.challenge"] ?? "");
 });
 webhooks.post("/webhooks/whatsapp", async (c) => {
-  if (Number(c.req.header("content-length") ?? 0) > 3_000_000) throw new ApiError(413, "file_too_large");
-  const raw = await c.req.text(); // the signature covers these exact bytes, so nothing is parsed before it is checked
-  if (raw.length > 3_000_000) throw new ApiError(413, "file_too_large");
+  const raw = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await readLimited(c.req.raw, 3_000_000)); // the signature covers these exact bytes, so nothing is parsed before it is checked
   if (!(await verifySignature(c.env.WHATSAPP_APP_SECRET, raw, c.req.header("x-hub-signature-256")))) { await rateLimit(c.env, "badsig:" + (c.req.header("cf-connecting-ip") ?? "local"), 60, 60_000); throw new ApiError(401, "bad_signature"); }
   let body: unknown; try { body = JSON.parse(raw); } catch { throw new ApiError(400, "invalid_json"); }
   return c.json({ received: await acceptWebhook(c.get("ctx"), body) }); // 200 only after the events are stored

@@ -25,7 +25,7 @@ describe("sign-in", () => {
     ok(await go(mail)); expect((await go(mail)).body.error).toBe("setup_done"); expect((await client().post("/auth/login", { email: mail, password: "a-new-long-password" })).status).toBe(200);
   });
   it("ends every other session when the password changes", async () => {
-    const a = await signIn("analyst"), b = client((await login(await emailOf(a))).split(";")[0]); ok(await b.get("/auth/me")); ok(await a.post("/auth/password", { current: PASSWORD, next: "another-long-password" })); expect((await b.get("/auth/me")).status).toBe(401); ok(await a.get("/auth/me"));
+    const a = await signIn("analyst"), b = client((await login(await emailOf(a))).split(";")[0]); ok(await b.get("/auth/me")); const r = await a.post("/auth/password", { current: PASSWORD, next: "another-long-password" }); ok(r); expect((await b.get("/auth/me")).status).toBe(401); ok(await client(r.headers.get("set-cookie")!.split(";")[0]).get("/auth/me")); // this device continues with a new session
   });
 });
 

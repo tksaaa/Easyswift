@@ -1,21 +1,26 @@
+import { scrypt } from "node:crypto";
 import type { Env } from "./env";
 import { all, ApiError, batch, insert, one, run, sha256, st, timingSafeEqual, uid, type Actor } from "./lib";
 
-const ITER = 100_000; // the most PBKDF2 rounds the Workers runtime accepts
-export const SESSION_MS = 12 * 3600_000, COOKIE = "es_session";
+/** Twelve hours without use, and seven days in any case. */
+export const SESSION_MS = 12 * 3600_000, SESSION_MAX_MS = 7 * 86400_000, COOKIE = "es_session";
 const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer)));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-async function derive(pw: string, salt: Uint8Array, iterations: number) {
+/* scrypt with OWASP's 16 MB setting (N=2^14, r=8, p=5), which fits a Worker's memory. Hashes made earlier with PBKDF2 still open and are replaced at the next sign-in. */
+const N = 16_384, R = 8, P = 5;
+const stretch = (pw: string, salt: Uint8Array, n: number, r: number, p: number) => new Promise<string>((ok, no) => scrypt(pw, salt, 32, { N: n, r, p, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? no(e) : ok(b64(k)))));
+async function pbkdf2(pw: string, salt: Uint8Array, iterations: number) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
   return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations }, k, 256));
 }
-export async function hashPassword(pw: string) { const salt = crypto.getRandomValues(new Uint8Array(16)); return `pbkdf2$${ITER}$${b64(salt)}$${await derive(pw, salt, ITER)}`; }
-const DUMMY = `pbkdf2$${ITER}$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`;
+export async function hashPassword(pw: string) { const salt = crypto.getRandomValues(new Uint8Array(16)); return `scrypt$${N}$${R}$${P}$${b64(salt)}$${await stretch(pw, salt, N, R, P)}`; }
+const DUMMY = `scrypt$${N}$${R}$${P}$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`;
 export async function verifyPassword(pw: string, stored: string | null) {
-  const [, it, salt, hash] = (stored ?? DUMMY).split("$"); // unknown users cost the same time as known ones
-  const ok = timingSafeEqual(await derive(pw, unb64(salt!), Number(it)), hash!);
-  return ok && !!stored;
+  const [kind, ...x] = (stored ?? DUMMY).split("$"); // unknown users cost the same time as known ones
+  const [got, want] = kind === "scrypt" ? [await stretch(pw, unb64(x[3]!), Number(x[0]), Number(x[1]), Number(x[2])), x[4]!] : [await pbkdf2(pw, unb64(x[1]!), Number(x[0])), x[2]!];
+  return timingSafeEqual(got, want) && !!stored;
 }
+export const outdated = (stored: string) => !stored.startsWith(`scrypt$${N}$${R}$${P}$`);
 export const randomToken = (n = 32) => b64(crypto.getRandomValues(new Uint8Array(n))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 
 export type UserActor = Actor & { email: string; locale: string; must_change_password: number };
@@ -32,12 +37,14 @@ export async function createSession(env: Env, userId: string, ua: string | undef
 }
 export async function readSession(env: Env, token: string | undefined, now: number) {
   if (!token || token.length > 100) return null;
-  const s = await one<{ id: string; user_id: string; last_seen_at: number }>(env, "SELECT id,user_id,last_seen_at FROM sessions WHERE id=? AND expires_at>?", await sha256(token), now);
+  const s = await one<{ id: string; user_id: string; last_seen_at: number }>(env, "SELECT id,user_id,last_seen_at FROM sessions WHERE id=? AND expires_at>? AND created_at>?", await sha256(token), now, now - SESSION_MAX_MS);
   if (!s) return null;
   if (now - s.last_seen_at > 5 * 60_000) await run(env, "UPDATE sessions SET last_seen_at=?, expires_at=? WHERE id=?", now, now + SESSION_MS, s.id);
   const actor = await loadActor(env, s.user_id);
   return actor && { session: s.id, actor };
 }
+/** For a connection that stays open: still signed in, still employed, still allowed. */
+export const STILL = "SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id AND u.active=1 JOIN user_roles r ON r.user_id=u.id JOIN role_permissions p ON p.role_id=r.role_id AND p.permission_id=?1 WHERE s.id=?2 AND s.expires_at>?3 AND s.created_at>?3-" + SESSION_MAX_MS;
 
 /* Cloudflare Access: verify the assertion ourselves instead of trusting that the request came through Access. */
 type Jwk = JsonWebKey & { kid: string };

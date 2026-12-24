@@ -71,6 +71,13 @@ export const like = (q: string) => `%${q.replace(/[\\%_]/g, (m) => "\\" + m)}%`;
 
 /** Fixed-window limiter in D1: exact enough for sign-in and public forms, and shared by every isolate. */
 export async function rateLimit(env: Env, key: string, limit: number, windowMs: number, now = Date.now()) {
-  const r = await one<{ count: number }>(env, "INSERT INTO rate_limits (key,count,reset_at) VALUES (?1,1,?2) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN reset_at<=?3 THEN 1 ELSE count+1 END, reset_at=CASE WHEN reset_at<=?3 THEN ?2 ELSE reset_at END RETURNING count", key, now + windowMs, now);
-  if (r!.count > limit) throw new ApiError(429, "too_many_requests");
+  const r = await one<{ count: number; reset_at: number }>(env, "INSERT INTO rate_limits (key,count,reset_at) VALUES (?1,1,?2) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN reset_at<=?3 THEN 1 ELSE count+1 END, reset_at=CASE WHEN reset_at<=?3 THEN ?2 ELSE reset_at END RETURNING count,reset_at", key, now + windowMs, now);
+  if (r!.count > limit) throw new ApiError(429, "too_many_requests", { retry_after: Math.max(1, Math.ceil((r!.reset_at - now) / 1000)) });
+}
+/** Reads a request or reply body and stops at the limit, whatever length its sender declared. */
+export async function readLimited(m: { body: ReadableStream | null; headers: Headers }, max: number): Promise<Uint8Array<ArrayBuffer>> {
+  const big = () => new ApiError(413, "file_too_large"); if (Number(m.headers.get("content-length") ?? 0) > max) throw big(); if (!m.body) return new Uint8Array(0);
+  const r = m.body.getReader() as ReadableStreamDefaultReader<Uint8Array>, parts: Uint8Array[] = []; let n = 0;
+  for (;;) { const { value, done } = await r.read(); if (done) break; n += value.byteLength; if (n > max) { await r.cancel(); throw big(); } parts.push(value); }
+  const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.byteLength; } return out;
 }

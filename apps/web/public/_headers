@@ -1,0 +1,13 @@
+# Files Cloudflare serves without running the Worker. Every other response gets its headers from apps/worker/src/headers.ts.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-origin
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Robots-Tag: noindex
+/brand/*
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000

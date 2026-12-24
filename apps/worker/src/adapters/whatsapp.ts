@@ -1,5 +1,5 @@
 import type { Env } from "../env";
-import { timingSafeEqual } from "../lib";
+import { readLimited, timingSafeEqual } from "../lib";
 
 export interface Outgoing { to: string; type: "text" | "template" | "document"; body?: string; template?: { name: string; language: string; params: string[] }; document?: { bytes: ArrayBuffer; filename: string; mime: string } }
 export type SendResult = { ok: true; provider_id: string } | { ok: false; retry: boolean; code: string };
@@ -34,7 +34,7 @@ export function metaAdapter(env: Env, f: typeof fetch = fetch): WhatsAppAdapter 
       const r = await call(id); if (!r.ok) return null;
       const d = (await r.json()) as { url: string; mime_type: string; file_size: number }, u = new URL(d.url);
       if (u.protocol !== "https:" || !/(^|\.)(fbsbx\.com|facebook\.com|whatsapp\.net)$/.test(u.hostname) || d.file_size > 16_000_000) return null;
-      const b = await f(u, { headers: auth, redirect: "manual", signal: AbortSignal.timeout(20_000) }); return b.ok ? { bytes: await b.arrayBuffer(), mime: d.mime_type } : null;
+      const b = await f(u, { headers: auth, redirect: "manual", signal: AbortSignal.timeout(20_000) }); return b.ok ? { bytes: (await readLimited(b, 16_000_000)).buffer, mime: d.mime_type } : null;
     },
     async health() { try { const r = await call(`${env.WHATSAPP_PHONE_NUMBER_ID}?fields=quality_rating,verified_name`); return { ok: r.ok, detail: r.ok ? "reachable" : `http_${r.status}` }; } catch { return { ok: false, detail: "unreachable" }; } },
   };

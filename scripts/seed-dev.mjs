@@ -100,7 +100,7 @@ for (const sample of samples) {
   for (;;) {
     const task = await call("GET", `/ai/tasks/${sample.task_id}`);
     if (task.status === "completed") break;
-    if (!["created", "planning", "running"].includes(task.status) || Date.now() >= until) throw new Error(`Local analyst stopped at ${task.status} for ${sample.task_id}`);
+    if (!["created", "planning", "running", "verifying"].includes(task.status) || Date.now() >= until) throw new Error(`Local analyst stopped at ${task.status} for ${sample.task_id}`);
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   ai.push(`c/${sample.conversation_id}`);

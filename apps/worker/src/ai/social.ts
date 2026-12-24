@@ -1,5 +1,5 @@
 import { mediaProblems } from "@easyswift/shared/ai";
-import { all, ApiError, bad, batch, insert, one, run, uid, update, type Ctx, type Row } from "../lib";
+import { all, ApiError, bad, batch, insert, one, run, timingSafeEqual, uid, update, type Ctx, type Row } from "../lib";
 import type { Env } from "../env";
 import { loadActor } from "../auth";
 import { register, type Check } from "./approvals";
@@ -54,7 +54,7 @@ register("social.publish", {
 const link = async (env: Env, media: string) => `https://${env.PUBLIC_HOST}/api/public/media/${await signLink(env, media, Date.now() + 3600_000)}`;
 /** Opens a signed link. Anything wrong looks the same as a missing file. */
 export async function openLink(env: Env, token: string): Promise<{ bytes: R2ObjectBody; mime: string } | null> {
-  const [media, exp] = token.split("."); if (!media || !exp || !env.CREDENTIALS_KEY || Number(exp) < Date.now() || (await signLink(env, media, Number(exp))) !== token) return null;
+  const [media, exp] = token.split("."); if (!media || !exp || !env.CREDENTIALS_KEY || Number(exp) < Date.now() || !timingSafeEqual(await signLink(env, media, Number(exp)), token)) return null;
   const m = await one(env, "SELECT r2_key,mime FROM media_assets WHERE id=? AND kind='ai_creative' AND deleted_at IS NULL", media), o = m && (await env.MEDIA.get(m.r2_key)); return o ? { bytes: o, mime: m!.mime } : null;
 }
 let sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

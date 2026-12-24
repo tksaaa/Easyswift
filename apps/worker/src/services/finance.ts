@@ -61,7 +61,7 @@ export async function refund(c: Ctx, paymentId: string, amount: number, reason: 
 }
 
 export async function recordExpense(c: Ctx, i: Row, key: string): Promise<{ id: string; duplicate?: boolean }> {
-  const prior = await one(c.env, "SELECT id FROM expenses WHERE idempotency_key=?", key); if (prior) return { id: prior.id, duplicate: true };
+  const prior = await one(c.env, "SELECT id,amount_minor,category_id,spent_on FROM expenses WHERE idempotency_key=?", key); if (prior) { if (prior.amount_minor !== i.amount_minor || prior.category_id !== i.category_id || prior.spent_on !== i.spent_on) throw conflict("idempotency_mismatch"); return { id: prior.id, duplicate: true }; }
   const id = uid("exp"); let zone = i.zone_id ?? null, district = i.district_id ?? null;
   if (i.order_id) { const o = await one(c.env, "SELECT zone_id,district_id FROM orders WHERE id=?", i.order_id); if (!o) throw notFound(); zone ??= o.zone_id; district ??= o.district_id; }
   await batch(c.env, [insert(c.env, "expenses", { id, ...i, zone_id: zone, district_id: district, recorded_by: c.actor.id, idempotency_key: key }), ledger(c, "expense", id, i.order_id ?? null, -i.amount_minor, i.method), audit(c, "expense.record", "expense", id, { amount_minor: i.amount_minor, category: i.category_id })]);
@@ -122,9 +122,9 @@ export async function issueInvoice(c: Ctx, i: { order_id: string; kind: "invoice
 }
 /** A receipt for each payment, and one invoice when the service is done and settled. The invoice names a tax number only when the owner has entered it. */
 export async function issueDocuments(c: Ctx, order: string, payment?: string) {
-  const o = await one(c.env, "SELECT o.status,o.total_minor,o.paid_minor,c.language FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?", order); if (!o) return { issued: 0 };
+  const o = await one(c.env, "SELECT o.status,o.total_minor,o.paid_minor,o.refunded_minor,c.language FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?", order); if (!o) return { issued: 0 };
   const language = o.language === "en" ? "en" as const : "ar" as const, once = async (auto_key: string, i: { kind: "invoice" | "receipt"; payment_id?: string }) => { if (await one(c.env, "SELECT 1 x FROM invoices WHERE auto_key=?", auto_key)) return 0; await issueInvoice(c, { order_id: order, language, ...i, auto_key }); return 1; };
   let issued = 0; if (payment) return { issued: await once(`receipt:${payment}`, { kind: "receipt", payment_id: payment }) }; // one job, one document, so two jobs never race for a number
-  if (o.status === "completed" && o.total_minor > 0 && o.paid_minor >= o.total_minor) issued += await once(`invoice:${order}`, { kind: "invoice" });
+  if (o.status === "completed" && o.total_minor > 0 && o.paid_minor - o.refunded_minor >= o.total_minor) issued += await once(`invoice:${order}`, { kind: "invoice" });
   return { issued };
 }
