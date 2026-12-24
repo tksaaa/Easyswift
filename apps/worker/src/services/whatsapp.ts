@@ -114,7 +114,13 @@ async function applyEcho(c: Ctx, m: WaMessage) {
 /* ── Sending ── */
 export interface SendInput { text?: string; template_id?: string; params?: string[]; media_id?: string; filename?: string; order_id?: string; marketing?: boolean }
 export async function queueMessage(c: Ctx, convId: string, i: SendInput, key: string): Promise<{ id: string; duplicate?: boolean }> {
-  const prior = await one(c.env, "SELECT id FROM messages WHERE idempotency_key=?", key); if (prior) return { id: prior.id, duplicate: true };
+  const existing = async () => {
+    const row = await one(c.env, "SELECT id,conversation_id FROM messages WHERE idempotency_key=?", key);
+    if (row && row.conversation_id !== convId) throw conflict("duplicate_request");
+    return row;
+  };
+  const prior = await existing();
+  if (prior) return { id: prior.id, duplicate: true };
   if (!whatsapp(c.env)) throw new ApiError(503, "whatsapp_not_connected");
   const v = await one(c.env, "SELECT v.*,c.opted_out,c.marketing_consent,c.status customer_status FROM conversations v JOIN customers c ON c.id=v.customer_id WHERE v.id=?", convId); if (!v) throw notFound();
   const tpl = i.template_id ? await one(c.env, "SELECT * FROM message_templates WHERE id=? AND active=1", i.template_id) : null;
@@ -127,8 +133,18 @@ export async function queueMessage(c: Ctx, convId: string, i: SendInput, key: st
   const params = i.params ?? [], needed = tpl ? new Set(tpl.body.match(/\{\{\d+\}\}/g) ?? []).size : 0;
   if (tpl && params.length !== needed) throw bad("template_params", { expected: needed });
   const body = tpl ? tpl.body.replace(/\{\{(\d+)\}\}/g, (_: string, n: string) => params[Number(n) - 1] ?? "") : (i.text ?? null), id = uid("msg");
-  await batch(c.env, [insert(c.env, "messages", { id, created_at: c.now, conversation_id: convId, direction: "out", type: tpl ? "template" : i.media_id ? "document" : "text", body, payload: JSON.stringify({ params, filename: i.filename }), template_id: tpl?.id, media_id: i.media_id, status: "queued", idempotency_key: key, author_id: c.actor.id, order_id: i.order_id }),
-    st(c.env, "UPDATE conversations SET last_message_at=?, last_preview=?, unread=0, updated_at=? WHERE id=?", c.now, (body ?? "[document]").slice(0, 120), c.now, convId), audit(c, "whatsapp.send", "conversation", convId, { type: tpl ? "template" : "message" })]);
+  try {
+    await batch(c.env, [insert(c.env, "messages", { id, created_at: c.now, conversation_id: convId, direction: "out", type: tpl ? "template" : i.media_id ? "document" : "text", body, payload: JSON.stringify({ params, filename: i.filename }), template_id: tpl?.id, media_id: i.media_id, status: "queued", idempotency_key: key, author_id: c.actor.id, order_id: i.order_id }),
+      st(c.env, "UPDATE conversations SET last_message_at=?, last_preview=?, unread=0, updated_at=? WHERE id=?", c.now, (body ?? "[document]").slice(0, 120), c.now, convId), audit(c, "whatsapp.send", "conversation", convId, { type: tpl ? "template" : "message" })]);
+  } catch (error) {
+    // Another consumer can win between the read and the atomic batch.
+    // Return its receipt so a retry cannot mark a queued recipient skipped.
+    if (error instanceof ApiError && error.code === "duplicate_request") {
+      const winner = await existing();
+      if (winner) return { id: winner.id, duplicate: true };
+    }
+    throw error;
+  }
   try { await c.env.JOBS.send({ kind: "wa_send", id }); } catch { log("warn", "queue_unavailable", { cid: c.cid }); }
   return { id };
 }

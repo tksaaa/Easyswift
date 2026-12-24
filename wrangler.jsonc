@@ -10,7 +10,7 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "easyswift-dev-media" }, { "binding": "BACKUPS", "bucket_name": "easyswift-dev-backups" }],
   "queues": {
     "producers": [{ "binding": "JOBS", "queue": "easyswift-dev-jobs" }, { "binding": "AI_JOBS", "queue": "easyswift-dev-ai" }],
-    "consumers": [{ "queue": "easyswift-dev-jobs", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 5, "dead_letter_queue": "easyswift-dev-dlq" }, { "queue": "easyswift-dev-ai", "max_batch_size": 1, "max_batch_timeout": 0, "max_retries": 3, "dead_letter_queue": "easyswift-dev-dlq" }, { "queue": "easyswift-dev-dlq", "max_batch_size": 10, "max_batch_timeout": 5 }]
+    "consumers": [{ "queue": "easyswift-dev-jobs", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 5, "dead_letter_queue": "easyswift-dev-dlq" }, { "queue": "easyswift-dev-ai", "max_batch_size": 4, "max_batch_timeout": 1, "max_retries": 3, "dead_letter_queue": "easyswift-dev-dlq" }, { "queue": "easyswift-dev-dlq", "max_batch_size": 10, "max_batch_timeout": 5 }]
   },
   "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "30 20 * * *"] },
   "observability": { "enabled": true },
