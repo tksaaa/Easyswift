@@ -14,11 +14,19 @@ const cookieName = (c: C) => (isLive(c.env) ? `__Host-${COOKIE}` : COOKIE);
 const give = async (c: Ctx, h: C, user: string) => setCookie(h, cookieName(h), await createSession(c.env, user, h.req.header("user-agent"), c.now), { httpOnly: true, secure: isLive(c.env), sameSite: "Strict", path: "/", maxAge: SESSION_MS / 1000 });
 const ip = (h: C) => h.req.header("cf-connecting-ip") ?? "local";
 
-r.get("/auth/status", { perm: "public", summary: "Whether first-owner setup is still open" }, async (c) => ({ needs_setup: !(await one(c.env, "SELECT 1 x FROM users LIMIT 1")), environment: isLive(c.env) ? "live" : "development" }));
-r.post("/auth/setup", { perm: "public", summary: "Create the first owner. Works once, with the deployment's setup token", body: z.object({ token: z.string().min(1).max(200), email: z.email(), name: z.string().trim().min(2).max(120), password }) }, async (c, { body, http }) => {
+/** Open while no owner has a password: a new system, or one restored from a backup, which never holds password hashes. */
+const setupOpen = async (c: Ctx) => !(await one(c.env, "SELECT 1 x FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='owner' WHERE u.active=1 AND u.password_hash IS NOT NULL LIMIT 1"));
+r.get("/auth/status", { perm: "public", summary: "Whether first-owner setup is still open" }, async (c) => ({ needs_setup: await setupOpen(c), environment: isLive(c.env) ? "live" : "development" }));
+r.post("/auth/setup", { perm: "public", summary: "Create the first owner, or give a restored owner a new password. Needs the deployment's setup token", body: z.object({ token: z.string().min(1).max(200), email: z.email(), name: z.string().trim().min(2).max(120), password }) }, async (c, { body, http }) => {
   await rateLimit(c.env, "setup:" + ip(http), 5, 900_000, c.now);
-  if (await one(c.env, "SELECT 1 x FROM users LIMIT 1")) throw new ApiError(409, "setup_done");
+  if (!(await setupOpen(c))) throw new ApiError(409, "setup_done");
   if (!c.env.BOOTSTRAP_TOKEN || c.env.BOOTSTRAP_TOKEN.length < 24 || !timingSafeEqual(await sha256(body.token), await sha256(c.env.BOOTSTRAP_TOKEN))) throw new ApiError(403, "setup_token_invalid");
+  if (await one(c.env, "SELECT 1 x FROM users LIMIT 1")) {
+    const o = await one<{ id: string }>(c.env, "SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='owner' WHERE u.active=1 AND u.email=?", body.email.toLowerCase()); if (!o) throw new ApiError(403, "setup_owner_unknown");
+    // only the first of two attempts finds the hash still empty
+    if (!(await run(c.env, "UPDATE users SET password_hash=?, must_change_password=0, updated_at=? WHERE id=? AND password_hash IS NULL", await hashPassword(body.password), c.now, o.id))) throw new ApiError(409, "setup_done");
+    await audit(c, "auth.recover", "user", o.id).run(); return give(c, http, o.id);
+  }
   // the counter row is a one-time latch: two simultaneous attempts cannot both create an owner
   await insert(c.env, "counters", { key: "bootstrap", value: 1 }).run().catch(() => { throw new ApiError(409, "setup_done"); });
   const uid = await createUser(c.env, { ...body, roles: ["owner"], mustChange: false });

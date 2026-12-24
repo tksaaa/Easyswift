@@ -17,6 +17,12 @@ describe("sign-in", () => {
     const t = () => client().post("/auth/login", { email: "nobody@example.test", password: "x" }), first = await t(); expect([first.status, first.body.error]).toEqual([401, "invalid_credentials"]); let last = 0; for (let i = 0; i < 9; i++) last = (await t()).status; expect(last).toBe(429);
   });
   it("creates the first owner only once", async () => { expect((await client().post("/auth/setup", { token: "test-bootstrap-token-0123456789", email: "x@example.test", name: "Xx", password: PASSWORD })).body.error).toBe("setup_done"); });
+  it("lets the owner back in after a restore, which holds no passwords, and only with the token and the owner's address", async () => {
+    const mail = await emailOf(w.owner), go = (email: string, token = "test-bootstrap-token-0123456789") => client().post("/auth/setup", { token, email, name: "Owner", password: "a-new-long-password" });
+    await E.DB.prepare("UPDATE users SET password_hash=NULL").run(); expect((await client().get("/auth/status")).body.needs_setup).toBe(true);
+    expect((await go(mail, "wrong-token-wrong-token-wrong")).body.error).toBe("setup_token_invalid"); expect((await go("stranger@example.test")).body.error).toBe("setup_owner_unknown");
+    ok(await go(mail)); expect((await go(mail)).body.error).toBe("setup_done"); expect((await client().post("/auth/login", { email: mail, password: "a-new-long-password" })).status).toBe(200);
+  });
   it("ends every other session when the password changes", async () => {
     const a = await signIn("analyst"), b = client((await login(await emailOf(a))).split(";")[0]); ok(await b.get("/auth/me")); ok(await a.post("/auth/password", { current: PASSWORD, next: "another-long-password" })); expect((await b.get("/auth/me")).status).toBe(401); ok(await a.get("/auth/me"));
   });
