@@ -130,6 +130,20 @@ describe("website orders", () => {
     const r = ok(await basket({ lines: [full] })), p = phone(); await customer(p, r.message.replace("55 درهم", "20 درهم")); const o = await only(p); expect(o.total_minor).toBe(5500); expect(await kinds(o.id)).toEqual(["message_edited"]);
     const q = phone(); await customer(q, "السلام عليكم رقم الطلب: ES-ZZZZZ"); expect(await count("SELECT COUNT(*) n FROM order_exceptions x JOIN conversations v ON v.id=x.conversation_id WHERE x.kind='reference_unknown' AND v.phone=?", "+" + q)).toBe(1);
   });
+  it("keeps first-wash extras separate from the subscription and charges only the chosen quantity", async () => {
+    const plan = { plan_id: "plan_month_suv", qty: 1 };
+    const add = (qty: number, service_id = "svc_engine") => basket({ plans: [{ ...plan, addons: [{ service_id, qty }] }] });
+    expect((await add(2)).status).toBe(422);
+    expect((await add(1, "svc_full")).body.error).toBe("service_not_found");
+    const r = ok(await add(1));
+    expect(r.total_minor).toBe(19500);
+    expect(r.message).toContain("تنظيف المحرك × 1");
+    const p = phone(); await customer(p, r.message); await customer(p, pin(INSIDE));
+    const o = await only(p);
+    expect(await kinds(o.id)).not.toContain("price_changed");
+    ok(await w.owner.post(`/ops/orders/${o.id}/plans`));
+    expect(await card(o.id)).toMatchObject({ subscription: "covered", total_minor: 1500, plan_due_minor: 18000 });
+  });
   it("N: a plan bought on the website is opened, paid once and used once", async () => {
     const r = ok(await basket({ plans: [{ plan_id: "plan_month_sedan", qty: 1 }] })); expect(r.total_minor).toBe(15000); const p = phone(); await customer(p, r.message); await customer(p, pin(INSIDE)); const o = await only(p); expect((await card(o.id)).subscription).toBe("requested");
     ok(await w.owner.post(`/ops/orders/${o.id}/plans`)); expect((await w.owner.post(`/ops/orders/${o.id}/plans`)).body.error).toBe("nothing_to_do"); expect(await card(o.id)).toMatchObject({ subscription: "covered", total_minor: 0, plan_due_minor: 15000 });

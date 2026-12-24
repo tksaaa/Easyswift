@@ -19,7 +19,16 @@ export async function priceBasket(c: Ctx, b: Basket): Promise<Priced> {
     lines.push({ name: { ar: main!.name_ar, en: main!.name_en }, category: { ar: cat.name_ar, en: cat.name_en }, qty: l.qty, unit_minor: main!.unit_minor, addons: extra.map((x) => ({ name: { ar: x.name_ar, en: x.name_en }, qty: x.qty, unit_minor: x.unit_minor })), total_minor: [main!, ...extra].reduce((n, x) => n + x.total_minor, 0) });
   }
   const plans: Priced["plans"] = [];
-  for (const p of b.plans) { const x = await one(c.env, "SELECT * FROM subscription_plans WHERE id=? AND active=1", p.plan_id); if (!x) throw bad("plan_not_found"); plans.push({ name: { ar: x.name_ar, en: x.name_en }, qty: p.qty, credits: x.credits, unit_minor: x.price_minor, total_minor: x.price_minor * p.qty }); }
+  for (const p of b.plans) {
+    const x = await one(c.env, "SELECT * FROM subscription_plans WHERE id=? AND active=1", p.plan_id);
+    if (!x) throw bad("plan_not_found");
+    if (p.addons.some((a) => shown.get(a.service_id) !== "addon")) throw bad("service_not_found");
+    // A plan covers the main wash. Extras belong to this visit, once per selected car.
+    const extras = p.addons.length ? await priceItems(c, p.addons, x.vehicle_category_id, day) : [];
+    raw.push(...extras.map((a) => ({ unit_minor: a.unit_minor as number, qty: a.qty as number, taxable: !!a.taxable })));
+    plans.push({ name: { ar: x.name_ar, en: x.name_en }, qty: p.qty, credits: x.credits, unit_minor: x.price_minor, total_minor: x.price_minor * p.qty,
+      addons: extras.map((a) => ({ name: { ar: a.name_ar, en: a.name_en }, qty: a.qty, unit_minor: a.unit_minor })) });
+  }
   const t = computeTotals({ lines: raw, travel_fee_minor: 0, vat_bp: s.vat_enabled ? s.vat_bp : 0, prices_include_vat: s.prices_include_vat });
   return { lines, plans, cars: b.lines.reduce((n, l) => n + l.qty, 0) + b.plans.reduce((n, p) => n + p.qty, 0), total_minor: t.total_minor, plans_minor: plans.reduce((n, p) => n + p.total_minor, 0), vat_included: s.vat_enabled && s.prices_include_vat };
 }

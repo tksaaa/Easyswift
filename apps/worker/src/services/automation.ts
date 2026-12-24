@@ -162,13 +162,20 @@ async function fromWebsite(c: Ctx, m: Incoming, ref: string, text: string): Prom
     return "done";
   }
   const b = JSON.parse(i.basket) as Basket, vehicles: (CarInput & { plan?: string })[] = b.lines.flatMap((l) => Array.from({ length: l.qty }, (_, n) => ({ vehicle_category_id: l.category_id, items: [{ service_id: l.service_id, qty: 1 }, ...l.addons.filter((a) => n < a.qty).map((a) => ({ service_id: a.service_id, qty: 1 }))] })));
-  for (const p of b.plans) { const x = await one(c.env, "SELECT service_id,vehicle_category_id FROM subscription_plans WHERE id=?", p.plan_id); for (let n = 0; n < p.qty; n++) vehicles.push({ vehicle_category_id: x?.vehicle_category_id ?? null, items: x?.service_id ? [{ service_id: x.service_id, qty: 1 }] : [], plan: p.plan_id }); }
+  for (const p of b.plans) {
+    const x = await one(c.env, "SELECT service_id,vehicle_category_id FROM subscription_plans WHERE id=?", p.plan_id);
+    for (let n = 0; n < p.qty; n++) {
+      // Previously issued references have no plan extras.
+      const extras = (p.addons ?? []).filter((a) => n < a.qty).map((a) => ({ service_id: a.service_id, qty: 1 }));
+      vehicles.push({ vehicle_category_id: x?.vehicle_category_id ?? null, items: x?.service_id ? [{ service_id: x.service_id, qty: 1 }, ...extras] : [], plan: p.plan_id });
+    }
+  }
   // Prices come from the catalogue again, at this moment. The basket only says what was chosen.
   const made = await priced(vehicles, (v) => createOrder(c, { customer_id: m.cust.id, conversation_id: m.conv.id, source: "website", vehicles: v }, `web:${i.id}`));
   await batch(c.env, [st(c.env, "UPDATE booking_intents SET status='used',used_at=?,order_id=?,message_id=? WHERE id=? AND status='open'", c.now, made.id, m.message_id, i.id), update(c.env, "orders", made.id, { intent_ref: ref }),
     ...vehicles.map((v, n) => (v.plan ? st(c.env, "UPDATE order_vehicles SET requested_plan_id=? WHERE order_id=? AND position=?", v.plan, made.id, n + 1) : null))]);
   // The subscription cars are quoted by their plan, so their single-wash price is left out of the comparison.
-  const o = (await current(c, made.id))!, share = (await one(c.env, "SELECT COALESCE(SUM(subtotal_minor),0) n FROM order_vehicles WHERE order_id=? AND requested_plan_id IS NOT NULL", o.id))!.n as number, now = o.total_minor - share, edited = changedLines(i.message, text);
+  const o = (await current(c, made.id))!, share = (await one(c.env, "SELECT COALESCE(SUM(i.total_minor),0) n FROM order_vehicles v JOIN order_items i ON i.order_vehicle_id=v.id WHERE v.order_id=? AND v.requested_plan_id IS NOT NULL AND i.kind<>'addon'", o.id))!.n as number, now = o.total_minor - share, edited = changedLines(i.message, text);
   await batch(c.env, [evidence(c, m, { action: "website_order", rule: "reference", basis: "confirmed", confidence: 100, order_id: o.id, extracted: { ref, cars: i.cars, quoted_minor: i.total_minor }, after: snap(o), result: "applied" }),
     now !== i.total_minor && raise(c, m, { kind: "price_changed", order_id: o.id, detail: { quoted_minor: i.total_minor, now_minor: now }, key: `price:${o.id}` }),
     edited.length > 0 && raise(c, m, { kind: "message_edited", order_id: o.id, detail: { lines: edited.slice(0, 6) }, key: `edited:${o.id}` })]);

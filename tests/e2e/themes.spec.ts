@@ -87,3 +87,38 @@ test("a fresh visit, reload and history return start at the top while section li
   await page.goBack();
   await atTop();
 });
+
+test("tapping a price selects that car, with editable extras on washes and monthly plans", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 730 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.goto("/services?preview=1");
+  const pick = page.locator("dialog.pick");
+  const prices = (id: string) => page.locator(".service").filter({ has: page.locator(`[data-item="${id}"]`) }).locator(".prices button");
+  await prices("svc_full").last().tap();
+  await expect(pick.getByRole("radio", { name: /فورويل/ })).toBeChecked();
+  const extra = pick.locator(".extra-row").filter({ hasText: "تنظيف المحرك" });
+  await extra.tap();
+  await expect(pick.locator(".sum bdi")).toHaveText("65 درهم");
+  await pick.getByRole("radio", { name: /صالون/ }).tap();
+  await expect(pick.locator(".sum bdi")).toHaveText("60 درهم");
+  await extra.tap();
+  await expect(pick.locator(".sum bdi")).toHaveText("45 درهم");
+  await pick.locator(".sheet-foot button").tap();
+  await prices("plan-0").first().tap();
+  await expect(pick.getByRole("radio", { name: /صالون/ })).toBeChecked();
+  await extra.locator("button").tap();
+  await expect(pick.locator(".sum bdi")).toHaveText("165 درهم");
+  await pick.locator(".sheet-foot button").tap();
+  await page.reload();
+  await page.locator(".basket-bar").tap();
+  const drawer = page.locator("dialog.drawer");
+  await expect(drawer.locator(".sum bdi")).toHaveText("210 درهم");
+  await drawer.locator(".lines li").last().locator(".link").first().tap();
+  await expect(extra.locator("button")).toHaveAttribute("aria-pressed", "true");
+  await pick.getByRole("radio", { name: /فورويل/ }).tap();
+  await pick.locator(".sheet-foot button").tap();
+  await expect(drawer.locator(".sum bdi")).toHaveText("240 درهم");
+  await expect(drawer.locator(".lines li").last()).toContainText("تنظيف المحرك");
+  await expect(drawer.locator(".lines li").last()).toContainText("فورويل");
+  await ctx.close();
+});

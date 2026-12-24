@@ -41,6 +41,8 @@
 Home, Services, How it works, Coverage, About, Questions, Contact, Privacy, Terms, each in Arabic and English.
 
 - Ordering works like a restaurant menu: choose a wash, the car type, the number of cars and the extras (with the number of cars for each), then review the basket.
+- Each vehicle price opens the service with that category selected. The customer can switch category in the sheet and tap an extra to add or remove it. For several cars the extra starts at one and has its own quantity control.
+- Monthly subscriptions can include separately priced extras for the first wash. A credit covers only the main wash. Extras do not repeat on future visits.
 - The server prices the basket and gives it a request number. WhatsApp opens with the message ready. Nothing is booked until the customer sends it, and the page says so.
 - The basket on the phone holds ids and quantities only.
 - Without JavaScript the same WhatsApp links still work.

@@ -25,7 +25,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const item = x && M.items[x.i], max = item && item.plan ? 5 : MAX;
     if (!item || !M.cats.some((c) => c.id === x.c) || !priceIn(item.prices, x.c) || !(x.q >= 1)) return null;
     const q = Math.min(max, Math.floor(x.q)), a = {};
-    if (!item.plan) for (const y of M.addons) { const n = Math.floor((x.a || {})[y.id] || 0); if (n > 0 && priceIn(y.prices, x.c)) a[y.id] = Math.min(q, n); }
+    for (const y of M.addons) { const n = Math.floor((x.a || {})[y.id] || 0); if (n > 0 && priceIn(y.prices, x.c)) a[y.id] = Math.min(q, n); }
     return { i: x.i, c: x.c, q, a };
   };
   const read = () => { try { const l = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(l) ? l.map(sane).filter(Boolean) : []; } catch { return []; } };
@@ -53,7 +53,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const body = el("div", { class: "sheet-body" }), foot = el("div", { class: "sheet-foot" });
     const box = el("dialog", { class: `sheet ${kind}`, "aria-label": label }, el("button", { type: "button", class: "sheet-x", "aria-label": T.shut, onclick: () => box.close() }, "×"), body, foot);
     box.addEventListener("click", (e) => { if (e.target === box) box.close(); });
-    box.addEventListener("close", () => document.documentElement.classList.remove("held"));
+    box.addEventListener("close", () => document.documentElement.classList.toggle("held", !!document.querySelector("dialog.sheet[open]")));
     document.body.append(box);
     return {
       box,
@@ -71,21 +71,38 @@ document.addEventListener("DOMContentLoaded", function () {
     el("button", { type: "button", "data-k": k + "+", "aria-label": T.more, disabled: value >= max, onclick: () => change(value + 1) }, "+"));
 
   /* ── Choosing a service ── */
-  const picker = sheet("pick", T.choose); let now = null, at = -1;
-  function openItem(id, index = -1) {
+  const picker = sheet("pick", T.choose), heading = el("div", { class: "sheet-title" });
+  picker.box.querySelector(".sheet-body").before(heading);
+  let now = null, at = -1;
+  function openItem(id, index = -1, category = "") {
     const item = M.items[id]; at = index;
-    now = index >= 0 ? JSON.parse(JSON.stringify(basket[index])) : { i: id, c: M.cats.find((c) => priceIn(item.prices, c.id)).id, q: 1, a: {} };
+    now = index >= 0 ? JSON.parse(JSON.stringify(basket[index])) : { i: id, c: category || M.cats.find((c) => priceIn(item.prices, c.id)).id, q: 1, a: {} };
+    heading.replaceChildren(
+      el("img", { src: `/${item.img}.webp`, alt: "", width: 64, height: 64 }),
+      el("div", {}, el("h2", {}, item.name), item.note && el("p", {}, item.note)));
     picker.box.setAttribute("aria-label", item.name); drawItem(); picker.show();
   }
   function drawItem() {
-    const item = M.items[now.i], others = cars(basket) - (at >= 0 ? basket[at].q : 0), room = Math.min(item.plan ? 5 : MAX, MAX - others), set = (x) => { Object.assign(now, x); for (const k of Object.keys(now.a)) now.a[k] = Math.min(now.a[k], now.q); drawItem(); };
-    const cats = M.cats.filter((c) => priceIn(item.prices, c.id)), extras = item.plan ? [] : M.addons.filter((y) => priceIn(y.prices, now.c));
+    const item = M.items[now.i], others = cars(basket) - (at >= 0 ? basket[at].q : 0);
+    const room = Math.min(item.plan ? 5 : MAX, MAX - others);
+    const set = (change) => {
+      now = sane({ ...now, ...change });
+      drawItem();
+    };
+    const cats = M.cats.filter((c) => priceIn(item.prices, c.id));
+    const extras = M.addons.filter((y) => priceIn(y.prices, now.c));
+    const expanded = !!picker.box.querySelector("details[open]") && picker.box.open;
     picker.draw([
-      el("img", { src: `/${item.img}.webp`, alt: "", width: 840, height: 473 }),
-      el("div", { class: "sheet-text" }, el("h2", {}, item.name), item.note && el("p", {}, item.note), item.list.length > 1 ? el("ul", { class: "includes" }, item.list.map((x) => el("li", {}, x))) : item.list.length ? el("p", {}, item.list[0]) : null, item.terms && el("p", { class: "fine" }, item.terms)),
-      el("fieldset", { class: "types" }, el("legend", {}, T.type), cats.map((c) => el("label", {}, (() => { const r = el("input", { type: "radio", name: "type", value: c.id, "data-k": "c-" + c.id, onchange: () => set({ c: c.id }) }); r.checked = c.id === now.c; return r; })(), el("span", {}, c.name), el("bdi", {}, money(priceIn(item.prices, c.id).p))))),
+      item.list.length > 0 && el("details", { class: "sheet-list", open: expanded },
+        el("summary", {}, T.contents), el("ul", { class: "includes" }, item.list.map((x) => el("li", {}, x)))),
+      item.terms && el("p", { class: "fine" }, item.terms),
+      el("fieldset", { class: "types" }, el("legend", {}, T.type), cats.map((c) => {
+        const radio = el("input", { type: "radio", name: "type", value: c.id, "data-k": "c-" + c.id, onchange: () => set({ c: c.id }) });
+        radio.checked = c.id === now.c;
+        return el("label", { class: radio.checked ? "selected" : "" }, radio, el("span", {}, c.name), el("bdi", {}, money(priceIn(item.prices, c.id).p)));
+      })),
       el("div", { class: "row" }, el("b", {}, T.cars), stepper("q", T.cars, now.q, 1, Math.max(1, room), (q) => set({ q }))),
-      extras.length > 0 && el("section", { class: "extras" }, el("h3", {}, T.extras), now.q > 1 && el("p", { class: "fine" }, T.extras_note), extras.map((y) => {
+      extras.length > 0 && el("section", { class: "extras" }, el("h3", {}, T.extras), item.plan && el("p", { class: "fine" }, T.plan_extras), now.q > 1 && el("p", { class: "fine" }, T.extras_note), extras.map((y) => {
         const n = now.a[y.id] || 0, put = (v) => { const a = { ...now.a }; if (v > 0) a[y.id] = v; else delete a[y.id]; set({ a }); };
         return el("div", { class: "row extra-row" + (n ? " on" : "") }, el("span", {}, el("b", {}, y.name), el("bdi", {}, "+ " + money(priceIn(y.prices, now.c).p)), n > 0 && now.q > 1 && el("small", {}, say(T.of_cars, { n, m: now.q }))),
           n && now.q > 1 ? stepper("a-" + y.id, y.name, n, 0, now.q, put) : el("button", { type: "button", class: "toggle", "data-k": "a-" + y.id + "+", "aria-pressed": String(!!n), "aria-label": `${n ? T.remove : T.add}: ${y.name}`, onclick: () => put(n ? 0 : 1) }, n ? "✓" : "+"));
@@ -123,8 +140,9 @@ document.addEventListener("DOMContentLoaded", function () {
   async function send() {
     if (busy) return; busy = true; failed = ""; drawBasket(); const shown = total();
     try {
-      const lines = basket.filter((x) => !M.items[x.i].plan).map((x) => ({ service_id: x.i, category_id: x.c, qty: x.q, addons: Object.entries(x.a).map(([service_id, qty]) => ({ service_id, qty })) }));
-      const plans = basket.filter((x) => M.items[x.i].plan).map((x) => ({ plan_id: priceIn(M.items[x.i].prices, x.c).id, qty: x.q }));
+      const addons = (x) => Object.entries(x.a).map(([service_id, qty]) => ({ service_id, qty }));
+      const lines = basket.filter((x) => !M.items[x.i].plan).map((x) => ({ service_id: x.i, category_id: x.c, qty: x.q, addons: addons(x) }));
+      const plans = basket.filter((x) => M.items[x.i].plan).map((x) => ({ plan_id: priceIn(M.items[x.i].prices, x.c).id, qty: x.q, addons: addons(x) }));
       const r = await fetch("/api/public/basket", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "easyswift" }, body: JSON.stringify({ language: document.documentElement.lang, lines, plans }) });
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json(); sent = { ref: d.ref, url: d.url, total: d.total_minor, changed: d.total_minor !== shown };
@@ -135,7 +153,18 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   document.querySelectorAll("[data-item]").forEach((b) => {
-    if (!M.items[b.dataset.item]) return;
+    const item = M.items[b.dataset.item];
+    if (!item) return;
+    const card = b.closest(".service");
+    // Keep static prices and the direct WhatsApp link when scripting is unavailable.
+    for (const tile of card.querySelectorAll(".prices [data-cat]")) {
+      const category = tile.dataset.cat;
+      if (!category || !M.cats.some((c) => c.id === category) || !priceIn(item.prices, category)) continue;
+      const label = `${item.name} · ${catName(category)} · ${money(priceIn(item.prices, category).p)}`;
+      tile.querySelector("dd").append(el("button", { type: "button", "aria-label": label, "aria-haspopup": "dialog",
+        onclick: () => openItem(b.dataset.item, -1, category) }));
+      tile.classList.add("selectable");
+    }
     b.addEventListener("click", (e) => { e.preventDefault(); openItem(b.dataset.item); });
     b.setAttribute("role", "button"); b.setAttribute("aria-haspopup", "dialog"); b.addEventListener("keydown", (e) => { if (e.key === " ") { e.preventDefault(); openItem(b.dataset.item); } });
   });
