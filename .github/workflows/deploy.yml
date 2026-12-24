@@ -1,0 +1,65 @@
+name: Deploy
+# Never runs by itself. A person starts it, types the environment name again, and GitHub waits for the
+# reviewers set on that environment (Settings > Environments). See docs/CLOUDFLARE_DEPLOYMENT.md.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        required: true
+        options: [staging, production]
+      confirm:
+        description: Type the environment name again to confirm
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == inputs.environment
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    env:
+      TARGET: ${{ inputs.environment }}
+      D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+      PUBLIC_HOST: ${{ vars.PUBLIC_HOST }}
+      WWW_HOST: ${{ vars.WWW_HOST }}
+      APP_HOST: ${{ vars.APP_HOST }}
+      TEAM_HOST: ${{ vars.TEAM_HOST }}
+      API_HOST: ${{ vars.API_HOST }}
+      ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
+      ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+      WHATSAPP_ADAPTER: ${{ vars.WHATSAPP_ADAPTER }}
+      WHATSAPP_API_VERSION: ${{ vars.WHATSAPP_API_VERSION }}
+      AI_ADAPTER: ${{ vars.AI_ADAPTER }}
+      ROUTING_ADAPTER: ${{ vars.ROUTING_ADAPTER }}
+      ROUTING_URL: ${{ vars.ROUTING_URL }}
+      GEOCODING_ADAPTER: ${{ vars.GEOCODING_ADAPTER }}
+      GEOCODING_URL: ${{ vars.GEOCODING_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run scan:secrets && npm run typecheck && npm run lint && npm test
+      - run: npm run build:web
+      - run: node scripts/render-config.mjs "$TARGET"
+      - name: Note the point to return to if the migration goes wrong
+        run: npx wrangler d1 time-travel info DB --config "wrangler.$TARGET.jsonc"
+        env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}" }
+      - name: Apply database migrations
+        run: npx wrangler d1 migrations apply DB --remote --config "wrangler.$TARGET.jsonc"
+        env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}" }
+      - name: Deploy the Worker
+        run: npx wrangler deploy --config "wrangler.$TARGET.jsonc"
+        env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}" }
+      - name: The public site answers and private areas are closed
+        run: |
+          sleep 15
+          test "$(curl -s -o /dev/null -w '%{http_code}' "https://$PUBLIC_HOST/")" = 200
+          code="$(curl -s -o /dev/null -w '%{http_code}' "https://$APP_HOST/api/orders")"; echo "app without sign-in: $code"; case "$code" in 302|401|403) ;; *) exit 1;; esac

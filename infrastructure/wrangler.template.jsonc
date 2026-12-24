@@ -1,0 +1,33 @@
+{
+  // Template for staging and production. scripts/render-config.mjs fills it in and adds the custom domains.
+  // Secrets never go here: they are set with "wrangler secret put". See docs/CLOUDFLARE_DEPLOYMENT.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "easyswift-${ENVIRONMENT}",
+  "main": "apps/worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "dist/web", "binding": "ASSETS", "run_worker_first": ["/*", "!/assets/*", "!/brand/*"], "not_found_handling": "none" },
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf", "**/*.bin"], "fallthrough": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "easyswift-${ENVIRONMENT}", "database_id": "${D1_DATABASE_ID}", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "easyswift-${ENVIRONMENT}-media" }, { "binding": "BACKUPS", "bucket_name": "easyswift-${ENVIRONMENT}-backups" }],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "easyswift-${ENVIRONMENT}-jobs" }],
+    "consumers": [
+      { "queue": "easyswift-${ENVIRONMENT}-jobs", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 5, "dead_letter_queue": "easyswift-${ENVIRONMENT}-dlq" },
+      { "queue": "easyswift-${ENVIRONMENT}-dlq", "max_batch_size": 10, "max_batch_timeout": 5 }
+    ]
+  },
+  "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "30 20 * * *"] },
+  "observability": { "enabled": true },
+  "vars": {
+    "APP_ENV": "${ENVIRONMENT}",
+    "PUBLIC_HOST": "${PUBLIC_HOST}", "WWW_HOST": "${WWW_HOST}", "APP_HOST": "${APP_HOST}", "TEAM_HOST": "${TEAM_HOST}", "API_HOST": "${API_HOST}",
+    "ACCESS_TEAM_DOMAIN": "${ACCESS_TEAM_DOMAIN}", "ACCESS_AUD": "${ACCESS_AUD}",
+    "WHATSAPP_ADAPTER": "${WHATSAPP_ADAPTER}", "WHATSAPP_API_VERSION": "${WHATSAPP_API_VERSION}",
+    "AI_ADAPTER": "${AI_ADAPTER}",
+    "ROUTING_ADAPTER": "${ROUTING_ADAPTER}", "ROUTING_URL": "${ROUTING_URL}",
+    "GEOCODING_ADAPTER": "${GEOCODING_ADAPTER}", "GEOCODING_URL": "${GEOCODING_URL}"
+  }
+}
