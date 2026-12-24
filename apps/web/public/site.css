@@ -354,11 +354,17 @@ a.watch .ic,a.watch:hover{color:var(--beam)}
 .held{overflow:hidden}
 .sheet{width:min(34rem,100%);max-width:none;max-height:min(92dvh,50rem);margin:auto;padding:0;border:0;border-radius:1.5rem;background:var(--bg);color:var(--ink);box-shadow:0 24px 80px #0007;overflow:hidden}
 .sheet[open]{display:flex;flex-direction:column}
+/* Give the modal its own definite height. WebKit can collapse a flex:1 body
+   inside a fit-content dialog when only max-height is set. */
+.sheet.pick[open]{
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+ height:min(94vh,49rem);height:min(94dvh,49rem);max-height:none
+}
 .sheet::backdrop{background:#040c1ba8}
 .sheet.drawer{height:100dvh;max-height:none;margin-block:0;margin-inline:auto 0;border-radius:0;width:min(29rem,100%)}
 .sheet-x{position:absolute;z-index:2;inset-block-start:.8rem;inset-inline-end:.8rem;width:44px;height:44px;border-radius:50%;background:var(--bg);color:var(--ink);font-size:1.6rem;line-height:1;box-shadow:0 2px 12px #0003}
 .sheet-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1.4rem;display:grid;align-content:start;gap:1.2rem}
-.pick .sheet-body{padding:.8rem 1rem 1rem;gap:.85rem;grid-template-columns:minmax(0,1fr)}
+.pick .sheet-body{padding:.85rem 1rem 1rem;gap:.8rem;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;scroll-padding-block:1rem}
 .sheet-title{display:flex;align-items:center;gap:.8rem;flex:none;padding:.75rem 1rem;padding-inline-end:4.1rem;min-height:4.5rem;border-block-end:1px solid var(--line)}
 .sheet-title img{width:3rem;height:3rem;object-fit:cover;border-radius:.85rem}
 .sheet-title p{font-size:.92rem;color:var(--mute)}
@@ -371,25 +377,27 @@ a.watch .ic,a.watch:hover{color:var(--beam)}
 .fine{font-size:.88rem;line-height:1.6;color:var(--mute)}
 .types{min-inline-size:0;flex-wrap:wrap;border:0;margin:0;padding:0;display:flex;gap:.7rem}
 .types legend{font-weight:700;margin-block-end:.5rem;padding:0}
-.types label{flex:1 0 7.25rem;position:relative;display:grid;gap:.1rem;padding:.55rem .85rem;border:1.5px solid var(--line);border-radius:1rem;cursor:pointer}
+.types label{flex:1 0 7.25rem;position:relative;display:grid;line-height:1.45;gap:.12rem;padding:.6rem .85rem;border:1.5px solid var(--line);border-radius:1rem;cursor:pointer}
 .types input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-.types label::after{content:"";position:absolute;inset-inline-end:.65rem;inset-block-start:.75rem;width:1.1rem;height:1.1rem;border-radius:50%;border:1.5px solid var(--mute);pointer-events:none}
-.types .selected::after{background:var(--blue);border-color:var(--blue);box-shadow:inset 0 0 0 3px var(--bg)}
+.types label>span{font-weight:600;padding-inline-end:1.25rem}
+.types label::after{content:"";position:absolute;inset-inline-end:.7rem;inset-block-start:.72rem;width:1.25rem;height:1.25rem;border-radius:50%;border:1.5px solid var(--mute);pointer-events:none}
+.types .selected::after{background:var(--blue);border-color:var(--blue)}
+.types .selected::before{content:"";position:absolute;z-index:1;inset-inline-end:1.1rem;inset-block-start:.95rem;width:.45rem;height:.72rem;transform:rotate(45deg);border:solid var(--bg);border-width:0 2px 2px 0;pointer-events:none}
 .types label.selected{border-color:var(--blue);background:var(--tint);box-shadow:inset 0 0 0 1px var(--blue)}
 .types label:has(:focus-visible){outline:3px solid var(--blue);outline-offset:3px}
-.types bdi{font-weight:700;color:var(--navy)}
+.types bdi{font-weight:700;color:var(--navy);font-size:1.15rem}
 .row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 .stepper{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:3rem}
 .stepper button,.toggle{width:44px;height:44px;border-radius:50%;font-size:1.4rem;line-height:1;font-weight:600;color:var(--blue)}
 .stepper button:disabled{opacity:.35;cursor:default}
 .stepper output{min-width:1.8rem;text-align:center;font-weight:700}
-.extras{display:grid;gap:.55rem}
-.extra-row{position:relative;padding-block:.28rem;padding-inline:1rem .55rem;border:1.5px solid var(--line);border-radius:1rem}
+.extras{display:grid;gap:.45rem;grid-template-columns:minmax(0,1fr)}
+.extra-row{position:relative;padding-block:.18rem;padding-inline:.8rem .4rem;border:1.5px solid var(--line);border-radius:1rem}
 .extra-row.on{border-color:var(--blue);background:var(--tint)}
-.extra-row>span{display:flex;flex-wrap:wrap;gap:0 .8rem}
-.extra-row bdi{color:var(--mute)}
+.extra-row>span{display:flex;flex-wrap:wrap;gap:0 .55rem;align-items:center;line-height:1.45;font-size:.96em}
+.extra-row bdi{color:var(--mute);white-space:nowrap;font-size:.95em}
 .extra-row small{flex-basis:100%;color:var(--mute);font-size:.85rem}
-.toggle{border:1.5px solid var(--blue);flex-shrink:0}
+.toggle{border:1.5px solid var(--blue);flex-shrink:0;display:grid;place-items:center;background:var(--bg)}
 .toggle::after{content:"";position:absolute;inset:0;border-radius:1rem}
 .pick .extra-row{gap:.5rem}
 .sheet button,.types input{touch-action:manipulation}
@@ -397,6 +405,18 @@ a.watch .ic,a.watch:hover{color:var(--beam)}
 .toggle[aria-pressed=true]{background:var(--blue);color:var(--bg)}
 .sheet-foot{flex-shrink:0;border-block-start:1px solid var(--line);padding:1rem 1.4rem max(1rem,env(safe-area-inset-bottom));display:grid;gap:.6rem;background:var(--bg)}
 .sheet-foot .btn{width:100%}
+.pick .sheet-foot{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem 1rem;padding:.7rem 1rem max(.7rem,env(safe-area-inset-bottom))}
+.pick .sheet-foot .btn{flex:1 1 10rem;min-height:3.15rem;padding-inline:.75rem}
+.pick .sum{flex-direction:column;line-height:1.35}
+.pick .sum span{font-size:.85rem;color:var(--mute)}
+.pick .sum bdi{font-size:1.25rem}
+@media(max-height:30rem){
+ .sheet.pick[open]{height:100vh;height:100dvh;grid-template-rows:auto minmax(0,1fr) auto}
+ .pick .sheet-title{padding-block:.35rem;min-height:3.5rem}
+ .sheet-title img,.sheet-title p{display:none}
+ .pick .sheet-x{inset-block-start:.35rem}
+ .pick .sheet-foot{padding-block:.4rem max(.4rem,env(safe-area-inset-bottom))}
+}
 .sheet-foot .btn:disabled{opacity:.6;cursor:default}
 .sum{display:flex;align-items:baseline;justify-content:space-between;font-weight:700}
 .sum bdi{font-size:1.45rem;color:var(--navy)}

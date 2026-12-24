@@ -105,7 +105,7 @@ document.addEventListener("DOMContentLoaded", function () {
       extras.length > 0 && el("section", { class: "extras" }, el("h3", {}, T.extras), item.plan && el("p", { class: "fine" }, T.plan_extras), now.q > 1 && el("p", { class: "fine" }, T.extras_note), extras.map((y) => {
         const n = now.a[y.id] || 0, put = (v) => { const a = { ...now.a }; if (v > 0) a[y.id] = v; else delete a[y.id]; set({ a }); };
         return el("div", { class: "row extra-row" + (n ? " on" : "") }, el("span", {}, el("b", {}, y.name), el("bdi", {}, "+ " + money(priceIn(y.prices, now.c).p)), n > 0 && now.q > 1 && el("small", {}, say(T.of_cars, { n, m: now.q }))),
-          n && now.q > 1 ? stepper("a-" + y.id, y.name, n, 0, now.q, put) : el("button", { type: "button", class: "toggle", "data-k": "a-" + y.id + "+", "aria-pressed": String(!!n), "aria-label": `${n ? T.remove : T.add}: ${y.name}`, onclick: () => put(n ? 0 : 1) }, n ? "✓" : "+"));
+          n && now.q > 1 ? stepper("a-" + y.id, y.name, n, 0, now.q, put) : el("button", { type: "button", class: "toggle", "data-k": "a-" + y.id + "+", "aria-pressed": String(!!n), "aria-label": `${n ? T.remove : T.add}: ${y.name}`, onclick: () => put(n ? 0 : 1) }, n ? "−" : "+"));
       })),
     ], [el("p", { class: "sum", role: "status" }, el("span", {}, T.total), el("bdi", {}, money(lineTotal(now)))), el("button", { type: "button", class: "btn gold", disabled: room < 1, onclick: keep }, room < 1 ? say(T.full, { n: MAX }) : at >= 0 ? T.update : T.to_basket)]);
   }
