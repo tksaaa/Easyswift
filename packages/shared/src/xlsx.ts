@@ -49,7 +49,7 @@ export function readXlsx(bytes: Uint8Array): Sheet[] {
   });
 }
 
-const esc = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!); // eslint-disable-line no-control-regex -- these bytes are not allowed in XML
+const esc = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!);  
 const letters = (n: number): string => (n < 26 ? "" : letters(Math.floor(n / 26) - 1)) + String.fromCharCode(65 + (n % 26));
 /** Text is always written as text, so nothing in it can run as a formula when the file is opened. */
 export function writeXlsx(sheets: { name: string; rtl?: boolean; rows: (string | number | null)[][] }[]): Uint8Array {

@@ -196,6 +196,120 @@
     }
    }
   },
+  "/api/brand": {
+   "get": {
+    "summary": "Which official logo files exist",
+    "tags": [
+     "brand"
+    ],
+    "x-permission": "settings.read",
+    "parameters": [],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/brand/logo-en": {
+   "put": {
+    "summary": "Store the original English logo (raw PNG body). It is never altered",
+    "tags": [
+     "brand"
+    ],
+    "x-permission": "settings.write",
+    "parameters": [],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Remove the English logo",
+    "tags": [
+     "brand"
+    ],
+    "x-permission": "settings.write",
+    "parameters": [],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/brand/logo-en.png": {
+   "get": {
+    "summary": "The English logo, or the Arabic one while it is missing",
+    "tags": [
+     "public"
+    ],
+    "x-permission": "public",
+    "parameters": [],
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/users": {
    "get": {
     "summary": "Users",
@@ -521,6 +635,9 @@
             "growth.read",
             "growth.write",
             "ai.use",
+            "ai.approve",
+            "ai.manage",
+            "orders.travel_fee",
             "reports.read",
             "reports.write",
             "settings.read",
@@ -633,6 +750,9 @@
             "growth.read",
             "growth.write",
             "ai.use",
+            "ai.approve",
+            "ai.manage",
+            "orders.travel_fee",
             "reports.read",
             "reports.write",
             "settings.read",
@@ -1021,7 +1141,8 @@
            "employees",
            "orders",
            "payments",
-           "expenses"
+           "expenses",
+           "subscriptions"
           ]
          },
          "csv": {
@@ -1138,6 +1259,36 @@
     }
    }
   },
+  "/api/imports/read": {
+   "post": {
+    "summary": "Read an Excel workbook (raw body) and suggest which column is which",
+    "tags": [
+     "imports"
+    ],
+    "x-permission": "data.import",
+    "parameters": [],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/imports/preview": {
    "post": {
     "summary": "Validate a file without writing",
@@ -1164,7 +1315,8 @@
            "employees",
            "orders",
            "payments",
-           "expenses"
+           "expenses",
+           "subscriptions"
           ]
          },
          "csv": {
@@ -2110,6 +2262,111 @@
      "analytics"
     ],
     "x-permission": "dashboard.read",
+    "parameters": [
+     {
+      "name": "preset",
+      "in": "query",
+      "schema": {
+       "default": "last30",
+       "type": "string",
+       "enum": [
+        "today",
+        "yesterday",
+        "last7",
+        "last30",
+        "month",
+        "prev_month",
+        "quarter",
+        "year",
+        "custom"
+       ]
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/capacity": {
+   "get": {
+    "summary": "Cars each team can still take on a day",
+    "tags": [
+     "capacity"
+    ],
+    "x-permission": "orders.read",
+    "parameters": [
+     {
+      "name": "day",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/fleet/performance": {
+   "get": {
+    "summary": "What each service vehicle did, earned and cost",
+    "tags": [
+     "fleet"
+    ],
+    "x-permission": "workforce.read",
     "parameters": [
      {
       "name": "preset",
@@ -5224,6 +5481,18 @@
            }
           ]
          },
+         "fleet_vehicle_id": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
          "vehicle_label": {
           "anyOf": [
            {
@@ -5933,7 +6202,9 @@
       "schema": {
        "type": "string",
        "enum": [
+        "pending",
         "active",
+        "redeemed",
         "cancelled",
         "expired"
        ]
@@ -6005,17 +6276,12 @@
            "minLength": 1,
            "maxLength": 60
           }
-         },
-         "starts_on": {
-          "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
          }
         },
         "required": [
          "customer_id",
          "plan_id",
-         "vehicle_ids",
-         "starts_on"
+         "vehicle_ids"
         ]
        }
       }
@@ -6969,6 +7235,34 @@
       }
      },
      {
+      "name": "area",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 20
+      }
+     },
+     {
+      "name": "fleet",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "cars",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "multi",
+        "exception"
+       ]
+      }
+     },
+     {
       "name": "location",
       "in": "query",
       "schema": {
@@ -7057,6 +7351,79 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+         "vehicles": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 60
+            },
+            "vehicle_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 60
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "vehicle_category_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 60
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "label": {
+             "anyOf": [
+              {
+               "type": "string",
+               "maxLength": 120
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "items": {
+             "maxItems": 20,
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "service_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+               },
+               "qty": {
+                "default": 1,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+               }
+              },
+              "required": [
+               "service_id"
+              ]
+             }
+            }
+           }
+          }
+         },
          "vehicle_id": {
           "anyOf": [
            {
@@ -7402,6 +7769,34 @@
       }
      },
      {
+      "name": "area",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 20
+      }
+     },
+     {
+      "name": "fleet",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "cars",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "multi",
+        "exception"
+       ]
+      }
+     },
+     {
       "name": "location",
       "in": "query",
       "schema": {
@@ -7548,6 +7943,34 @@
       "schema": {
        "type": "string",
        "maxLength": 20
+      }
+     },
+     {
+      "name": "area",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 20
+      }
+     },
+     {
+      "name": "fleet",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "cars",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "multi",
+        "exception"
+       ]
       }
      },
      {
@@ -7700,6 +8123,34 @@
       }
      },
      {
+      "name": "area",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 20
+      }
+     },
+     {
+      "name": "fleet",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "cars",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "multi",
+        "exception"
+       ]
+      }
+     },
+     {
       "name": "location",
       "in": "query",
       "schema": {
@@ -7846,6 +8297,34 @@
       "schema": {
        "type": "string",
        "maxLength": 20
+      }
+     },
+     {
+      "name": "area",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 20
+      }
+     },
+     {
+      "name": "fleet",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "cars",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "multi",
+        "exception"
+       ]
       }
      },
      {
@@ -8060,6 +8539,79 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+         "vehicles": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 60
+            },
+            "vehicle_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 60
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "vehicle_category_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 60
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "label": {
+             "anyOf": [
+              {
+               "type": "string",
+               "maxLength": 120
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "items": {
+             "maxItems": 20,
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "service_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+               },
+               "qty": {
+                "default": 1,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+               }
+              },
+              "required": [
+               "service_id"
+              ]
+             }
+            }
+           }
+          }
+         },
          "vehicle_id": {
           "anyOf": [
            {
@@ -8556,7 +9108,7 @@
   },
   "/api/orders/{id}/credit": {
    "post": {
-    "summary": "Use a subscription credit for this order",
+    "summary": "Reserve a subscription wash for one car. It is used when that car has been washed",
     "tags": [
      "orders"
     ],
@@ -8584,10 +9136,445 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 60
+         },
+         "order_vehicle_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
          }
         },
         "required": [
          "subscription_id"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/orders/{id}/credit/{car}": {
+   "delete": {
+    "summary": "Give a reserved subscription wash back",
+    "tags": [
+     "orders"
+    ],
+    "x-permission": "orders.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "car",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/orders/{id}/area": {
+   "post": {
+    "summary": "State where a visit is when the map cannot tell, with a reason",
+    "tags": [
+     "orders"
+    ],
+    "x-permission": "orders.override",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "value": {
+          "type": "string",
+          "enum": [
+           "inside",
+           "outside",
+           "out_of_coverage"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "value",
+         "reason"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/orders/{id}/exception": {
+   "post": {
+    "summary": "Allow a visit with fewer cars than the area needs, or withdraw that",
+    "tags": [
+     "orders"
+    ],
+    "x-permission": "orders.override",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "value": {
+          "default": "allow",
+          "type": "string",
+          "enum": [
+           "allow",
+           "withdraw"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "reason"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/orders/{id}/travel-fee": {
+   "get": {
+    "summary": "What the trip costs, as a suggestion. It changes nothing",
+    "tags": [
+     "orders"
+    ],
+    "x-permission": "orders.read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "summary": "Set the travel fee of one booking, with a reason",
+    "tags": [
+     "orders"
+    ],
+    "x-permission": "orders.travel_fee",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "amount_minor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+         },
+         "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+         }
+        },
+        "required": [
+         "amount_minor",
+         "reason"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/orders/{id}/vehicles/{car}": {
+   "post": {
+    "summary": "Start or finish washing one car",
+    "tags": [
+     "orders"
+    ],
+    "x-permission": "orders.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "car",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "to": {
+          "type": "string",
+          "enum": [
+           "washing",
+           "done"
+          ]
+         }
+        },
+        "required": [
+         "to"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/orders/{id}/vehicles/{car}/skip": {
+   "post": {
+    "summary": "Take a car off the visit, with a reason",
+    "tags": [
+     "orders"
+    ],
+    "x-permission": "orders.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "car",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "reason"
         ]
        }
       }
@@ -12290,7 +13277,7 @@
            }
           ]
          },
-         "vehicle_label": {
+         "fleet_vehicle_id": {
           "anyOf": [
            {
             "type": "string",
@@ -12428,7 +13415,7 @@
            }
           ]
          },
-         "vehicle_label": {
+         "fleet_vehicle_id": {
           "anyOf": [
            {
             "type": "string",
@@ -12515,6 +13502,1370 @@
      "records"
     ],
     "x-permission": "workforce.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/records/fleet_vehicles": {
+   "get": {
+    "summary": "List fleet_vehicles",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.read",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "default": 50,
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 200
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "schema": {
+       "default": 0,
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 60
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Create fleet_vehicles",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.write",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "name_en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "name_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "plate": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "make": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "year": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 1980,
+            "maximum": 2100
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "active",
+           "maintenance",
+           "inactive"
+          ]
+         },
+         "registration_expires_on": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "insurance_expires_on": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "daily_capacity": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "odometer_km": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9000000000000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "fuel_l_per_100km": {
+          "anyOf": [
+           {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "next_maintenance_on": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "notes": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 4000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "name_en",
+         "name_ar",
+         "status"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/records/fleet_vehicles/{id}": {
+   "patch": {
+    "summary": "Edit fleet_vehicles",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "name_en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "name_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "plate": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "make": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "year": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 1980,
+            "maximum": 2100
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "active",
+           "maintenance",
+           "inactive"
+          ]
+         },
+         "registration_expires_on": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "insurance_expires_on": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "daily_capacity": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "odometer_km": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9000000000000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "fuel_l_per_100km": {
+          "anyOf": [
+           {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "next_maintenance_on": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "notes": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 4000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/records/fleet_maintenance": {
+   "get": {
+    "summary": "List fleet_maintenance",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.read",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "default": 50,
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 200
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "schema": {
+       "default": 0,
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      }
+     },
+     {
+      "name": "fleet_vehicle_id",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 60
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Create fleet_maintenance",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.write",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "fleet_vehicle_id": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "done_on": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "service",
+           "repair",
+           "inspection"
+          ]
+         },
+         "odometer_km": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9000000000000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "cost_minor": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9000000000000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "next_due_on": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "notes": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 4000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "fleet_vehicle_id",
+         "done_on",
+         "kind",
+         "cost_minor"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/records/fleet_maintenance/{id}": {
+   "patch": {
+    "summary": "Edit fleet_maintenance",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "fleet_vehicle_id": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "done_on": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "service",
+           "repair",
+           "inspection"
+          ]
+         },
+         "odometer_km": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9000000000000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "cost_minor": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9000000000000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "next_due_on": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "notes": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 4000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/records/work_breaks": {
+   "get": {
+    "summary": "List work_breaks",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.read",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "default": 50,
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 200
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "schema": {
+       "default": 0,
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      }
+     },
+     {
+      "name": "active",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 60
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Create work_breaks",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.write",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "team_id": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "start_time": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+         },
+         "end_time": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+         },
+         "active": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "type": "number",
+              "const": 0
+             },
+             {
+              "type": "number",
+              "const": 1
+             }
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "name",
+         "start_time",
+         "end_time"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/records/work_breaks/{id}": {
+   "patch": {
+    "summary": "Edit work_breaks",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "team_id": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "start_time": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+         },
+         "end_time": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+         },
+         "active": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "type": "number",
+              "const": 0
+             },
+             {
+              "type": "number",
+              "const": 1
+             }
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Delete work_breaks",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "workforce.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/records/geo_rules": {
+   "get": {
+    "summary": "List geo_rules",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "geo.read",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "default": 50,
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 200
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "schema": {
+       "default": 0,
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      }
+     },
+     {
+      "name": "active",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 60
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Create geo_rules",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "geo.write",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "name_en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "name_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "zone_id": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "min_inside": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+         },
+         "min_outside": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+         },
+         "effective_from": {
+          "type": "string"
+         },
+         "effective_to": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "allow_exceptions": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "type": "number",
+              "const": 0
+             },
+             {
+              "type": "number",
+              "const": 1
+             }
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "explanation_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+         },
+         "explanation_en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+         },
+         "active": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "type": "number",
+              "const": 0
+             },
+             {
+              "type": "number",
+              "const": 1
+             }
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "name_en",
+         "name_ar",
+         "zone_id",
+         "min_inside",
+         "min_outside",
+         "effective_from",
+         "explanation_ar",
+         "explanation_en"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/records/geo_rules/{id}": {
+   "patch": {
+    "summary": "Edit geo_rules",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "geo.write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "name_en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "name_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "zone_id": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "min_inside": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+         },
+         "min_outside": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+         },
+         "effective_from": {
+          "type": "string"
+         },
+         "effective_to": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "allow_exceptions": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "type": "number",
+              "const": 0
+             },
+             {
+              "type": "number",
+              "const": 1
+             }
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "explanation_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+         },
+         "explanation_en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+         },
+         "active": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "type": "number",
+              "const": 0
+             },
+             {
+              "type": "number",
+              "const": 1
+             }
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Deactivate geo_rules",
+    "tags": [
+     "records"
+    ],
+    "x-permission": "geo.write",
     "parameters": [
      {
       "name": "id",
@@ -16564,6 +18915,17 @@
            }
           ]
          },
+         "fleet_vehicle_id": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
          "purchased_on": {
           "type": [
            "string",
@@ -16684,6 +19046,17 @@
           ]
          },
          "team_id": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 300
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "fleet_vehicle_id": {
           "anyOf": [
            {
             "type": "string",
@@ -18589,6 +20962,76 @@
          },
          "checklist": {
           "type": "boolean"
+         }
+        },
+        "required": [
+         "to"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/team/orders/{id}/vehicles/{car}": {
+   "post": {
+    "summary": "Start or finish washing one car of my order",
+    "tags": [
+     "team"
+    ],
+    "x-permission": "team.portal",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "car",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "to": {
+          "type": "string",
+          "enum": [
+           "washing",
+           "done"
+          ]
          }
         },
         "required": [

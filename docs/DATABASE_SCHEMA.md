@@ -1,8 +1,8 @@
 # Database schema
 
-Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql).
+Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql).
 
-Cloudflare D1 (SQLite). 93 tables, 89 indexes, 20 triggers.
+Cloudflare D1 (SQLite). 101 tables, 99 indexes, 26 triggers.
 
 - Money columns end in `_minor` and hold whole fils. Percentages end in `_bp` and hold basis points.
 - Time columns hold Unix milliseconds; day columns (`day`, `*_on`) hold Dubai calendar days as text.
@@ -32,6 +32,12 @@ Cloudflare D1 (SQLite). 93 tables, 89 indexes, 20 triggers.
 | refunds | refunds_no_delete | before delete |
 | orders | orders_completed_money_frozen | before update of subtotal_minor, travel_fee_minor, discount_minor, tax_minor, total_minor, vat_bp |
 | order_items | order_items_frozen | before update |
+| order_items | order_items_frozen | before update |
+| subscriptions | subscriptions_credit_limit | before update of credits_used, credits_reserved |
+| travel_fee_decisions | travel_fee_decisions_no_update | before update |
+| travel_fee_decisions | travel_fee_decisions_no_delete | before delete |
+| order_rule_decisions | order_rule_decisions_no_update | before update |
+| order_rule_decisions | order_rule_decisions_no_delete | before delete |
 
 ## Tables
 
@@ -350,6 +356,7 @@ Checks: `"employees"."status" in ('active','on_leave','terminated')`.
 | serial | text |  |  |
 | status | text | yes |  |
 | team_id | text |  | teams.id |
+| fleet_vehicle_id | text |  | fleet_vehicles.id |
 | purchased_on | text |  |  |
 | cost_minor | integer | yes |  |
 | next_maintenance_on | text |  |  |
@@ -398,6 +405,7 @@ Indexes: expcat_code_uq (code) unique.
 | district_id | text |  | districts.id |
 | zone_id | text |  | zones.id |
 | vehicle_label | text |  |  |
+| fleet_vehicle_id | text |  | fleet_vehicles.id |
 | campaign_id | text |  | campaigns.id |
 | supplier_id | text |  | suppliers.id |
 | recorded_by | text |  |  |
@@ -434,6 +442,47 @@ Checks: `"expenses"."amount_minor" > 0`.
 
 Indexes: ft_source_uq (kind, source_id) unique; ft_at_ix (at).
 
+### fleet_maintenance
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| fleet_vehicle_id | text | yes | fleet_vehicles.id |
+| done_on | text | yes |  |
+| kind | text | yes |  |
+| odometer_km | integer |  |  |
+| cost_minor | integer | yes |  |
+| next_due_on | text |  |  |
+| notes | text |  |  |
+
+Indexes: fleet_maint_ix (fleet_vehicle_id, done_on).
+
+### fleet_vehicles
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| name_en | text | yes |  |
+| name_ar | text | yes |  |
+| plate | text |  |  |
+| make | text |  |  |
+| model | text |  |  |
+| year | integer |  |  |
+| registration_expires_on | text |  |  |
+| insurance_expires_on | text |  |  |
+| status | text | yes |  |
+| daily_capacity | integer |  |  |
+| odometer_km | integer |  |  |
+| fuel_l_per_100km | real |  |  |
+| next_maintenance_on | text |  |  |
+| notes | text |  |  |
+
+Checks: `"fleet_vehicles"."status" in ('active','maintenance','inactive')`.
+
 ### generated_reports
 
 | Column | Type | Required | Refers to |
@@ -463,6 +512,27 @@ Indexes: genrep_uq (dedupe_key) unique.
 | cancelled | integer | yes |  |
 | revenue_minor | integer | yes |  |
 | computed_at | integer | yes |  |
+
+### geo_rules
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| name_en | text | yes |  |
+| name_ar | text | yes |  |
+| zone_id | text | yes | zones.id |
+| min_inside | integer | yes |  |
+| min_outside | integer | yes |  |
+| effective_from | text | yes |  |
+| effective_to | text |  |  |
+| active | integer | yes |  |
+| allow_exceptions | integer | yes |  |
+| explanation_en | text | yes |  |
+| explanation_ar | text | yes |  |
+
+Checks: `"geo_rules"."min_inside" between 1 and 50 and "geo_rules"."min_outside" between 1 and 50`.
 
 ### idempotency_keys
 
@@ -754,6 +824,7 @@ Indexes: oasg_order_ix (order_id).
 
 | Column | Type | Required | Refers to |
 |---|---|:-:|---|
+| order_vehicle_id | text |  | order_vehicles.id |
 | id (key) | text | yes |  |
 | order_id | text | yes | orders.id |
 | service_id | text |  | services.id |
@@ -783,6 +854,23 @@ Checks: `"order_items"."qty" > 0 and "order_items"."unit_minor" >= 0 and "order_
 
 Indexes: onotes_order_ix (order_id).
 
+### order_rule_decisions
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| order_id | text | yes | orders.id |
+| kind | text | yes |  |
+| value | text | yes |  |
+| rule_id | text |  |  |
+| vehicle_count | integer | yes |  |
+| required_vehicles | integer | yes |  |
+| reason | text | yes |  |
+| actor_id | text |  |  |
+
+Indexes: rule_decision_order_ix (order_id, at); rule_decision_at_ix (at).
+
 ### order_status_history
 
 | Column | Type | Required | Refers to |
@@ -797,6 +885,32 @@ Indexes: onotes_order_ix (order_id).
 | override | integer | yes |  |
 
 Indexes: osh_order_ix (order_id, at).
+
+### order_vehicles
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| order_id | text | yes | orders.id |
+| position | integer | yes |  |
+| vehicle_id | text |  | vehicles.id |
+| vehicle_category_id | text |  | vehicle_categories.id |
+| label | text |  |  |
+| duration_min | integer | yes |  |
+| subtotal_minor | integer | yes |  |
+| status | text | yes |  |
+| started_at | integer |  |  |
+| finished_at | integer |  |  |
+| done_by | text |  |  |
+| skip_reason | text |  |  |
+| subscription_id | text |  | subscriptions.id |
+| covered_minor | integer | yes |  |
+| subscription_value_minor | integer | yes |  |
+
+Indexes: order_vehicles_order_ix (order_id, position); order_vehicles_vehicle_ix (vehicle_id).
+
+Checks: `"order_vehicles"."status" in ('pending','washing','done','skipped') and "order_vehicles"."duration_min" > 0`.
 
 ### orders
 
@@ -862,6 +976,15 @@ Indexes: osh_order_ix (order_id, at).
 | version | integer | yes |  |
 | rating | integer |  |  |
 | rating_comment | text |  |  |
+| vehicle_count | integer | yes |  |
+| fleet_vehicle_id | text |  | fleet_vehicles.id |
+| area_status | text | yes |  |
+| area_reviewed | integer | yes |  |
+| rule_id | text |  | geo_rules.id |
+| required_vehicles | integer | yes |  |
+| rule_exception | integer | yes |  |
+| travel_fee_set | integer | yes |  |
+| travel_vat | text |  |  |
 
 Indexes: orders_ref_uq (ref) unique; orders_idem_uq (idempotency_key) unique; orders_status_ix (status, scheduled_start); orders_sched_ix (scheduled_start); orders_created_ix (created_at); orders_customer_ix (customer_id, created_at); orders_zone_ix (zone_id, scheduled_start); orders_district_ix (district_id, scheduled_start); orders_emp_ix (employee_id, scheduled_start); orders_team_ix (team_id, scheduled_start); orders_completed_ix (completed_at); orders_day_ix (COALESCE("scheduled_start", "created_at")); orders_customer_done_ix (customer_id, completed_at); orders_h3_ix (h3).
 
@@ -1262,6 +1385,23 @@ Indexes: sm_idem_uq (idempotency_key) unique; sm_item_ix (item_id, at).
 
 Checks: `"subscription_plans"."credits" > 0 and "subscription_plans"."price_minor" >= 0 and "subscription_plans"."valid_days" > 0`.
 
+### subscription_reservations
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| subscription_id | text | yes | subscriptions.id |
+| order_id | text | yes | orders.id |
+| order_vehicle_id | text | yes | order_vehicles.id |
+| status | text | yes |  |
+| actor_id | text |  |  |
+
+Indexes: subs_hold_uq (order_vehicle_id) unique; subs_hold_sub_ix (subscription_id, status).
+
+Checks: `"subscription_reservations"."status" in ('held','consumed','released')`.
+
 ### subscription_usage
 
 | Column | Type | Required | Refers to |
@@ -1272,8 +1412,9 @@ Checks: `"subscription_plans"."credits" > 0 and "subscription_plans"."price_mino
 | order_id | text | yes | orders.id |
 | delta | integer | yes |  |
 | actor_id | text |  |  |
+| order_vehicle_id | text |  | order_vehicles.id |
 
-Indexes: subs_usage_uq (order_id, delta) unique.
+Indexes: subs_usage_vehicle_uq (order_vehicle_id, delta) unique; subs_usage_order_ix (order_id).
 
 ### subscription_vehicles
 
@@ -1294,6 +1435,13 @@ Indexes: subs_usage_uq (order_id, delta) unique.
 | status | text | yes |  |
 | starts_on | text | yes |  |
 | expires_on | text | yes |  |
+| valid_days | integer | yes |  |
+| credits_reserved | integer | yes |  |
+| opening_used | integer | yes |  |
+| activated_at | integer |  |  |
+| activated_by_order_id | text |  |  |
+| vat_bp | integer | yes |  |
+| import_key | text |  |  |
 | credits_total | integer | yes |  |
 | credits_used | integer | yes |  |
 | price_minor | integer | yes |  |
@@ -1301,7 +1449,7 @@ Indexes: subs_usage_uq (order_id, delta) unique.
 | renewed_from_id | text |  |  |
 | cancel_reason | text |  |  |
 
-Indexes: subs_customer_ix (customer_id); subs_renew_uq (renewed_from_id) unique.
+Indexes: subs_customer_ix (customer_id); subs_renew_uq (renewed_from_id) unique; subs_import_uq (import_key) unique.
 
 Checks: `"subscriptions"."credits_used" >= 0 and "subscriptions"."credits_used" <= "subscriptions"."credits_total"`; `"subscriptions"."paid_minor" >= 0 and "subscriptions"."paid_minor" <= "subscriptions"."price_minor"`.
 
@@ -1354,6 +1502,7 @@ Checks: `"team_stock"."qty" >= 0`.
 | daily_capacity | integer | yes |  |
 | available | integer | yes |  |
 | active | integer | yes |  |
+| fleet_vehicle_id | text |  | fleet_vehicles.id |
 
 ### travel_estimates
 
@@ -1365,6 +1514,22 @@ Checks: `"team_stock"."qty" >= 0`.
 | provider | text | yes |  |
 | approximate | integer | yes |  |
 | expires_at | integer | yes |  |
+
+### travel_fee_decisions
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| at | integer | yes |  |
+| order_id | text | yes | orders.id |
+| from_minor | integer | yes |  |
+| to_minor | integer | yes |  |
+| suggested_minor | integer |  |  |
+| vat_treatment | text | yes |  |
+| reason | text | yes |  |
+| actor_id | text |  |  |
+
+Indexes: travel_fee_order_ix (order_id, at).
 
 ### user_roles
 
@@ -1452,6 +1617,19 @@ Indexes: wh_key_uq (provider, event_key) unique; wh_status_ix (status, received_
 | active | integer | yes |  |
 
 Indexes: wa_acc_uq (phone_number_id) unique.
+
+### work_breaks
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| created_at | integer | yes |  |
+| updated_at | integer | yes |  |
+| name | text | yes |  |
+| team_id | text |  | teams.id |
+| start_time | text | yes |  |
+| end_time | text | yes |  |
+| active | integer | yes |  |
 
 ### zone_services
 

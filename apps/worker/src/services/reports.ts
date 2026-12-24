@@ -36,7 +36,7 @@ export const toReportCsv = (d: Awaited<ReturnType<typeof buildReport>>, l: Lang)
 
 export async function generateReport(c: Ctx, kind: ReportKind, l: Lang, o: { definition_id?: string; dedupe?: string } = {}) {
   if (o.dedupe) { const e = await one<{ id: string }>(c.env, "SELECT id FROM generated_reports WHERE dedupe_key=?", o.dedupe); if (e) return e.id; }
-  const r = reportRange(kind, c.now), d = await buildReport(c, kind, r), title = t(l, `report.${kind}`), pdf = await reportPdf(l, title, r.range.from === r.range.to ? r.range.from : `${r.range.from} - ${r.range.to}`, flat(d, l)), id = uid("rep"), media = uid("med"), key = `reports/${r.range.to}/${id}.pdf`;
+  const r = reportRange(kind, c.now), d = await buildReport(c, kind, r), title = t(l, `report.${kind}`), pdf = await reportPdf(l, title, r.range.from === r.range.to ? r.range.from : `${r.range.from} - ${r.range.to}`, flat(d, l), c.env), id = uid("rep"), media = uid("med"), key = `reports/${r.range.to}/${id}.pdf`;
   await c.env.MEDIA.put(key, pdf, { httpMetadata: { contentType: "application/pdf" } });
   await batch(c.env, [insert(c.env, "media_assets", { id: media, r2_key: key, mime: "application/pdf", size: pdf.byteLength, kind: "report", uploaded_by: c.actor.id }), insert(c.env, "generated_reports", { id, created_at: c.now, definition_id: o.definition_id, kind, language: l, period_from: r.range.from, period_to: r.range.to, data: JSON.stringify(d), media_id: media, dedupe_key: o.dedupe }), notice(c, { category: "summary", permission: "reports.read", params: { kind }, link: `/finance/reports`, dedupe: `rep:${id}` }), audit(c, "report.generate", "report", id, { kind })]);
   return id;

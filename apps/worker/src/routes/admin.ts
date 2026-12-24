@@ -6,8 +6,9 @@ import { readXlsx, XLSX_LIMITS, XlsxError } from "@easyswift/shared/xlsx";
 import { OWNER_FACTS } from "@easyswift/shared/settings";
 import { createUser, hashPassword, randomToken } from "../auth";
 import { id, pageQ, router } from "../http";
-import { all, ApiError, audit, bad, batch, conflict, insert, like, notFound, one, rateLimit, st, uid, update, type Ctx, type Row } from "../lib";
+import { all, ApiError, audit, bad, batch, conflict, insert, like, notFound, one, rateLimit, sha256, st, uid, update, type Ctx, type Row } from "../lib";
 import { normalizePhone } from "@easyswift/shared/phone";
+import { sniff } from "../services/media";
 import { integrations, systemHealth } from "../services/health";
 import { check, rollbackImport, runImport } from "../services/imports";
 import { enqueue, retryFailed } from "../services/jobs";
@@ -20,6 +21,13 @@ r.put("/settings", { perm: "settings.write", summary: "Save settings", body: z.r
 r.get("/flags", { perm: "settings.read", summary: "Feature flags" }, (c) => flags(c.env));
 r.put("/flags/:key", { perm: "settings.write", summary: "Turn a feature on or off", body: z.object({ enabled: z.boolean() }) }, async (c, { param, body }) => { if (!(FEATURE_FLAGS as readonly string[]).includes(param("key"))) throw notFound(); await batch(c.env, [st(c.env, "INSERT INTO feature_flags (key,enabled,updated_at,updated_by) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at,updated_by=excluded.updated_by", param("key"), body.enabled ? 1 : 0, c.now, c.actor.id), audit(c, "flag.set", "feature_flag", param("key"), body)]); });
 r.get("/integrations", { perm: "settings.read", summary: "Integration status" }, async (c) => ({ rows: integrations(c.env), checks: await all(c.env, "SELECT * FROM integration_health") }));
+
+/* ── Brand files: used exactly as uploaded. English screens fall back to the Arabic logo while no English original exists. ── */
+const LOGO_EN = "brand/logo-en.png";
+r.get("/brand", { perm: "settings.read", summary: "Which official logo files exist" }, async (c) => { const o = await c.env.MEDIA.head(LOGO_EN); return { logo_en: o ? { size: o.size, uploaded_at: o.uploaded.getTime() } : null }; });
+r.put("/brand/logo-en", { perm: "settings.write", summary: "Store the original English logo (raw PNG body). It is never altered" }, async (c, { http }) => { const b = await http.req.arrayBuffer(); if (sniff(new Uint8Array(b)) !== "image/png") throw bad("file_type_not_allowed"); if (b.byteLength > 2_000_000) throw bad("file_too_large"); await c.env.MEDIA.put(LOGO_EN, b, { httpMetadata: { contentType: "image/png" } }); await audit(c, "brand.logo_en", "brand", "logo_en", { size: b.byteLength, sha256: await sha256(b) }).run(); });
+r.del("/brand/logo-en", { perm: "settings.write", summary: "Remove the English logo" }, async (c) => { await c.env.MEDIA.delete(LOGO_EN); await audit(c, "brand.logo_en_removed", "brand", "logo_en").run(); });
+r.get("/public/brand/logo-en.png", { perm: "public", summary: "The English logo, or the Arabic one while it is missing" }, async (c, { http }) => { const o = await c.env.MEDIA.get(LOGO_EN); return o ? new Response(o.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=300" } }) : http.redirect("/brand/logo-180.png", 302); });
 
 /* ── Users and roles: nobody can hand out access they do not have ── */
 const isOwner = (c: Ctx) => c.actor.roles.includes("owner");

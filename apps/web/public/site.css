@@ -1,15 +1,15 @@
 @font-face{font-family:Plex;src:url(/fonts/plex-ar-400.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:Plex;src:url(/fonts/plex-ar-600.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:Plex;src:url(/fonts/plex-ar-700.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:Plex;src:url(/fonts/plex-la-400.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:Plex;src:url(/fonts/plex-la-600.woff2) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:Plex;src:url(/fonts/plex-la-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Inter;src:url(/fonts/inter-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Inter;src:url(/fonts/inter-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Inter;src:url(/fonts/inter-700.woff2) format("woff2");font-weight:700;font-display:swap}
 /* accent and heading colours sit on --bg; --hero and --deep are the two large coloured grounds, each with its own text colour */
 :root{--blue:#35559e;--navy:#172f59;--gold:#edbf69;--ink:#182230;--mute:#55627a;--line:#dbe2ee;--tint:#f3f6fb;--bg:#fff;--hero:#35559e;--on-hero:#fff;--soft:#e6ecf9;--edge:#ffffff70;--hover:#ffffff1f;--deep:#172f59;--cta:#edbf69;--on-cta:#172f59;--cta-2:#f5cf86;color-scheme:light}
 [data-theme=sand]{--blue:#7a5222;--navy:#4a3313;--ink:#33291b;--mute:#67573e;--line:#e3d4ba;--tint:#f5ecdb;--bg:#fdf9f1;--hero:#ead9b9;--on-hero:#3f2b10;--soft:#5a4322;--edge:#3f2b1066;--hover:#3f2b1014;--deep:#4a3313;--cta:#35559e;--on-cta:#fff;--cta-2:#2c4a8d;--gold:#c08a3a}
 [data-theme=pearl]{--blue:#35559e;--navy:#1d2b45;--ink:#1d1f23;--mute:#5a5d64;--line:#e1e1df;--tint:#f5f5f4;--bg:#fff;--hero:#efefed;--on-hero:#1d2b45;--soft:#4a5160;--edge:#1d2b4559;--hover:#1d2b4512;--deep:#22262f;--cta:#35559e;--on-cta:#fff;--cta-2:#2c4a8d;--gold:#c99a45}
 [data-theme=dark]{--blue:#a9c1f5;--navy:#e8edf7;--ink:#d5dcea;--mute:#a3b1cb;--line:#2a3957;--tint:#152036;--bg:#0e1626;--hero:#13213f;--on-hero:#fff;--soft:#c6d1e8;--deep:#0a101d;color-scheme:dark}
-*{box-sizing:border-box}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}body{margin:0;font:400 1.0625rem/1.75 Plex,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}body{margin:0;font:400 1.0625rem/1.75 Inter,Plex,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 a{color:var(--blue)}:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:4px}img{max-width:100%;height:auto}
 .wrap{width:min(1120px,100% - 2.5rem);margin-inline:auto}.skip{position:absolute;inset-inline-start:1rem;top:-4rem;background:var(--bg);padding:.5rem 1rem;z-index:9}.skip:focus{top:1rem}

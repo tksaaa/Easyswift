@@ -1,15 +1,15 @@
 @import "tailwindcss";
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-@font-face { font-family: Plex; src: url(/fonts/plex-la-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: Plex; src: url(/fonts/plex-la-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: Plex; src: url(/fonts/plex-la-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face{font-family:Inter;src:url(/fonts/inter-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face{font-family:Inter;src:url(/fonts/inter-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face{font-family:Inter;src:url(/fonts/inter-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: Plex; src: url(/fonts/plex-ar-400.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF; }
 @font-face { font-family: Plex; src: url(/fonts/plex-ar-600.woff2) format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF; }
 @font-face { font-family: Plex; src: url(/fonts/plex-ar-700.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF; }
 
 @theme inline {
-  --font-sans: Plex, system-ui, sans-serif;
+  --font-sans: Inter, Plex, system-ui, sans-serif;
   --color-bg: var(--bg); --color-panel: var(--panel); --color-sunk: var(--sunk); --color-line: var(--line); --color-ink: var(--ink); --color-mute: var(--mute);
   --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-tint: var(--tint); --color-gold: #edbf69; --color-nav: var(--nav);
   --color-good: var(--good); --color-warn: var(--warn); --color-bad: var(--bad); --color-bad-tint: var(--bad-tint); --color-warn-tint: var(--warn-tint); --color-good-tint: var(--good-tint);

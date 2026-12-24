@@ -8,7 +8,7 @@ function out(path, text) { let old = ""; try { old = readFileSync(path, "utf8");
 
 /* API: load the Worker's own route table */
 writeFileSync(`${tmp}/entry.ts`, 'import "../../apps/worker/src/index"; export { openapi, ROUTES } from "../../apps/worker/src/http"; export { PERMISSIONS, ROLES, ROLE_PERMISSIONS } from "@easyswift/shared/access";');
-await build({ entryPoints: [`${tmp}/entry.ts`], outfile: `${tmp}/api.mjs`, bundle: true, format: "esm", platform: "node", target: "node22", tsconfig: "tsconfig.json", loader: { ".ttf": "binary", ".bin": "binary" }, external: ["cloudflare:*"], logLevel: "error", banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' } });
+await build({ entryPoints: [`${tmp}/entry.ts`], outfile: `${tmp}/api.mjs`, bundle: true, format: "esm", platform: "node", target: "node22", tsconfig: "tsconfig.json", loader: { ".ttf": "binary", ".bin": "binary" }, external: ["cloudflare:*"], logLevel: "error", banner: { js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);' } });
 const { openapi, ROUTES, ROLES, ROLE_PERMISSIONS, PERMISSIONS } = await import(pathToFileURL(`${tmp}/api.mjs`).href), spec = openapi(), groups = Map.groupBy(ROUTES, (r) => r.path.split("/")[1]);
 out("docs/openapi.json", JSON.stringify(spec, null, 1) + "\n");
 const yes = (r, p) => (ROLE_PERMISSIONS[r].includes(p) ? "●" : "");

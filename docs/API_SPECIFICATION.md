@@ -11,7 +11,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 - Money is whole fils (1 AED = 100). Times are Unix milliseconds. Days are `YYYY-MM-DD` in Asia/Dubai.
 - Errors look like `{ "error": "code", "detail": …, "correlation_id": "…" }`. 401 not signed in, 403 not allowed, 404 not found, 409 conflict, 422 invalid fields, 429 slow down.
 
-## Endpoints (267)
+## Endpoints (296)
 
 "session" means any signed-in person. "public" means no session; those endpoints protect themselves in other ways (signature, one-time token, rate limit).
 
@@ -67,11 +67,25 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | GET | `/api/auth/sessions` | session | Own signed-in devices |
 | DELETE | `/api/auth/sessions/:id` | session | Sign out one device |
 
+### brand
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/brand` | settings.read | Which official logo files exist |
+| PUT | `/api/brand/logo-en` | settings.write | Store the original English logo (raw PNG body). It is never altered |
+| DELETE | `/api/brand/logo-en` | settings.write | Remove the English logo |
+
 ### campaigns
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
 | POST | `/api/campaigns/:id/send` | growth.write + flag `marketing_automation` | Send a campaign to customers who consented |
+
+### capacity
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/capacity` | orders.read | Cars each team can still take on a day |
 
 ### conversations
 
@@ -143,6 +157,12 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | GET | `/api/flags` | settings.read | Feature flags |
 | PUT | `/api/flags/:key` | settings.write | Turn a feature on or off |
 
+### fleet
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/fleet/performance` | workforce.read | What each service vehicle did, earned and cost |
+
 ### geo
 
 | Method | Path | Permission | Purpose |
@@ -165,6 +185,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 |---|---|---|---|
 | GET | `/api/imports` | data.import | Import history |
 | GET | `/api/imports/template/:kind` | data.import | CSV template |
+| POST | `/api/imports/read` | data.import | Read an Excel workbook (raw body) and suggest which column is which |
 | POST | `/api/imports/preview` | data.import | Validate a file without writing |
 | POST | `/api/imports` | data.import | Import a validated file |
 | POST | `/api/imports/:id/rollback` | data.import | Undo an import where it is safe |
@@ -236,7 +257,14 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | POST | `/api/orders/:id/schedule` | orders.write | Set or change the appointment |
 | POST | `/api/orders/:id/assign` | dispatch.write | Assign to a person or team |
 | POST | `/api/orders/:id/notes` | orders.write | Add an internal note |
-| POST | `/api/orders/:id/credit` | orders.write + flag `subscriptions` | Use a subscription credit for this order |
+| POST | `/api/orders/:id/credit` | orders.write + flag `subscriptions` | Reserve a subscription wash for one car. It is used when that car has been washed |
+| DELETE | `/api/orders/:id/credit/:car` | orders.write | Give a reserved subscription wash back |
+| POST | `/api/orders/:id/area` | orders.override | State where a visit is when the map cannot tell, with a reason |
+| POST | `/api/orders/:id/exception` | orders.override | Allow a visit with fewer cars than the area needs, or withdraw that |
+| GET | `/api/orders/:id/travel-fee` | orders.read | What the trip costs, as a suggestion. It changes nothing |
+| PUT | `/api/orders/:id/travel-fee` | orders.travel_fee | Set the travel fee of one booking, with a reason |
+| POST | `/api/orders/:id/vehicles/:car` | orders.write | Start or finish washing one car |
+| POST | `/api/orders/:id/vehicles/:car/skip` | orders.write | Take a car off the visit, with a reason |
 | POST | `/api/orders/:id/media` | orders.write | Upload a before or after photo (raw image body) |
 
 ### outstanding
@@ -252,6 +280,12 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | GET | `/api/payments` | finance.read | Payments received |
 | POST | `/api/payments` | finance.write | Record money received |
 | POST | `/api/payments/:id/refund` | finance.refund | Refund part or all of a payment |
+
+### public
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/public/brand/logo-en.png` | public | The English logo, or the Arabic one while it is missing |
 
 ### reconciliation
 
@@ -303,6 +337,20 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | POST | `/api/records/teams` | workforce.write | Create teams |
 | PATCH | `/api/records/teams/:id` | workforce.write | Edit teams |
 | DELETE | `/api/records/teams/:id` | workforce.write | Deactivate teams |
+| GET | `/api/records/fleet_vehicles` | workforce.read | List fleet_vehicles |
+| POST | `/api/records/fleet_vehicles` | workforce.write | Create fleet_vehicles |
+| PATCH | `/api/records/fleet_vehicles/:id` | workforce.write | Edit fleet_vehicles |
+| GET | `/api/records/fleet_maintenance` | workforce.read | List fleet_maintenance |
+| POST | `/api/records/fleet_maintenance` | workforce.write | Create fleet_maintenance |
+| PATCH | `/api/records/fleet_maintenance/:id` | workforce.write | Edit fleet_maintenance |
+| GET | `/api/records/work_breaks` | workforce.read | List work_breaks |
+| POST | `/api/records/work_breaks` | workforce.write | Create work_breaks |
+| PATCH | `/api/records/work_breaks/:id` | workforce.write | Edit work_breaks |
+| DELETE | `/api/records/work_breaks/:id` | workforce.write | Delete work_breaks |
+| GET | `/api/records/geo_rules` | geo.read | List geo_rules |
+| POST | `/api/records/geo_rules` | geo.write | Create geo_rules |
+| PATCH | `/api/records/geo_rules/:id` | geo.write | Edit geo_rules |
+| DELETE | `/api/records/geo_rules/:id` | geo.write | Deactivate geo_rules |
 | GET | `/api/records/team_members` | workforce.read | List team_members |
 | POST | `/api/records/team_members` | workforce.write | Create team_members |
 | PATCH | `/api/records/team_members/:id` | workforce.write | Edit team_members |
@@ -471,6 +519,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | GET | `/api/team/orders/:id` | team.portal | One of my orders |
 | POST | `/api/team/orders/:id/accept` | team.portal | Accept an assignment |
 | POST | `/api/team/orders/:id/advance` | team.portal | Move my order one step forward. Repeating a step is safe |
+| POST | `/api/team/orders/:id/vehicles/:car` | team.portal | Start or finish washing one car of my order |
 | POST | `/api/team/orders/:id/media` | team.portal | Upload a photo for my order |
 | POST | `/api/team/orders/:id/notes` | team.portal | Add a note |
 | POST | `/api/team/orders/:id/incident` | team.portal | Report a problem |
@@ -524,6 +573,9 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | growth.read | ● | ● | ● |  |  |  |  |  |
 | growth.write | ● | ● |  |  |  |  |  |  |
 | ai.use | ● | ● | ● |  |  |  |  |  |
+| ai.approve | ● |  |  |  |  |  |  |  |
+| ai.manage | ● |  |  |  |  |  |  |  |
+| orders.travel_fee | ● | ● | ● |  |  |  |  |  |
 | reports.read | ● | ● | ● |  |  | ● |  | ● |
 | reports.write | ● | ● |  |  |  | ● |  |  |
 | settings.read | ● | ● |  |  |  |  |  |  |

@@ -1,7 +1,7 @@
 import { LogOut, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { FEATURE_FLAGS, PERMISSIONS, type FeatureFlag } from "@easyswift/shared/access";
-import { SETTING_KEYS, SETTINGS, THEMES, type SettingDef, type SettingKey } from "@easyswift/shared/settings";
+import { CHOICES, SETTING_KEYS, SETTINGS, THEMES, type SettingDef, type SettingKey } from "@easyswift/shared/settings";
 import { api, useAction, useApi, type Row } from "../lib/api";
 import { useDebounced, useParams2 } from "../lib/hooks";
 import { useI18n, type Key } from "../lib/i18n";
@@ -11,7 +11,7 @@ import { DataTable } from "../components/data-table";
 import { MoneyInput, Pick, QuickForm } from "../components/form";
 import { Swatch } from "../components/theme";
 import { ResourceTable, Sel } from "../components/resource";
-import { Area, Btn, Check, Confirm, Empty, Field, IconBtn, Input, Load, Ltr, Modal, Note, Page, Panel, Tabs, Tag } from "../components/ui";
+import { Area, Btn, Check, Confirm, Empty, Field, IconBtn, Input, Load, Ltr, Modal, Note, Page, Panel, Select, Tabs, Tag } from "../components/ui";
 import { fieldErrors, fieldMessage } from "../lib/errors";
 
 const GROUPS = ["business", "operations", "finance", "geography", "growth", "website", "privacy"] as const, HUNDRED = new Set<SettingKey>(["vat_bp", "fuel_price_fils"]);
@@ -24,7 +24,7 @@ export function SettingsPage() {
       if (def.input === "methods") return <fieldset key={k}><legend className="text-sm font-semibold">{label}</legend>{["cash", "card", "bank_transfer"].map((m) => <Check key={m} label={i.o(m)} disabled={!write} checked={(val as string[]).includes(m)} onChange={(e) => put(e.target.checked ? [...(val as string[]), m] : (val as string[]).filter((x) => x !== m))} />)}{hint && <p className="text-sm">{hint}</p>}</fieldset>;
       if (k === "site_faq") return <Faq key={k} v={val as Row[]} on={put} label={label} write={write} />; if (k === "segment_rules") return <Rules key={k} v={val as Row} on={put} label={label} write={write} />;
       if (def.input === "theme") return <fieldset key={k}><legend className="text-sm font-semibold">{label}</legend><div className="mt-1 flex flex-wrap gap-x-5">{THEMES.map((x) => <label key={x} className="flex min-h-10 cursor-pointer items-center gap-2"><input type="radio" name={k} className="accent-(--brand)" disabled={!write} checked={val === x} onChange={() => put(x)} /><Swatch t={x} />{i.t(`u.th_${x}`)}</label>)}</div></fieldset>;
-      return <Field key={k} label={label} hint={hint} error={err}>{(x) => HUNDRED.has(k) ? <MoneyInput {...x} disabled={!write} value={val as number} suffix={k === "vat_bp" ? "%" : undefined} onChange={(n) => put(n ?? 0)} /> : def.input === "textarea" ? <Area {...x} rows={k.includes("prefill") ? 2 : 7} disabled={!write} dir={k.endsWith("_en") ? "ltr" : "rtl"} value={val as string} onChange={(e) => put(e.target.value)} /> : <Input {...x} disabled={!write} type={def.input === "int" || def.input === "real" ? "number" : def.input === "time" ? "time" : "text"} step={def.input === "real" ? "any" : undefined} dir={/_ar$|name|address/.test(k) ? "auto" : "ltr"} value={val as string} onChange={(e) => put(def.input === "int" || def.input === "real" ? Number(e.target.value) : e.target.value)} />}</Field>; })}
+      return <Field key={k} label={label} hint={hint} error={err}>{(x) => HUNDRED.has(k) || def.input === "money" ? <MoneyInput {...x} disabled={!write} value={val as number} suffix={k === "vat_bp" ? "%" : undefined} onChange={(n) => put(n ?? 0)} /> : def.input === "choice" ? <Select {...x} disabled={!write} value={val as string} onChange={(e) => put(e.target.value)}>{CHOICES[k]!.map((c) => <option key={c} value={c}>{i.o(c)}</option>)}</Select> : def.input === "textarea" ? <Area {...x} rows={k.includes("prefill") ? 2 : 7} disabled={!write} dir={k.endsWith("_en") ? "ltr" : "rtl"} value={val as string} onChange={(e) => put(e.target.value)} /> : <Input {...x} disabled={!write} type={def.input === "int" || def.input === "real" ? "number" : def.input === "time" ? "time" : "text"} step={def.input === "real" ? "any" : undefined} dir={/_ar$|name|address/.test(k) ? "auto" : "ltr"} value={val as string} onChange={(e) => put(def.input === "int" || def.input === "real" ? Number(e.target.value) : e.target.value)} />}</Field>; })}
       {write && <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-line bg-panel px-4 py-3"><Btn type="submit" kind="primary" busy={save.busy} disabled={!dirty}>{i.t("u.save")}</Btn>{dirty && <Btn onClick={() => { setV({}); setOk([]); }}>{i.t("u.cancel")}</Btn>}</div>}</form></Panel></Tabs></>}</Load></Page>;
 }
 function Rules({ v, on, label, write }: { v: Row; on: (v: Row) => void; label: string; write: boolean }) { const i = useI18n(); return <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="mb-2 text-sm font-semibold">{label}</legend>{(["new_days", "regular_orders", "inactive_days"] as const).map((k) => <Field key={k} label={i.t(`adm.r_${k}`)}>{(p) => <Input {...p} type="number" min={1} disabled={!write} value={v[k]} onChange={(e) => on({ ...v, [k]: Number(e.target.value) })} />}</Field>)}<Field label={i.t("adm.r_high_value_minor")}>{(p) => <MoneyInput {...p} disabled={!write} value={v.high_value_minor} onChange={(n) => on({ ...v, high_value_minor: n ?? 0 })} />}</Field></fieldset>; }

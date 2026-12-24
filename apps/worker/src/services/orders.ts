@@ -254,7 +254,7 @@ export async function listOrders(c: Ctx, f: OrderFilter & { limit: number; offse
 }
 export async function orderDetail(c: Ctx, id: string) {
   // two reads, because D1 allows at most 100 columns in one result
-  const [own, joined] = await Promise.all([one(c.env, "SELECT * FROM orders WHERE id=?", id), one(c.env, `SELECT ${ORDER_COLS},c.language customer_language,v.color,v.plate,vc.name_en category_en,vc.name_ar category_ar ${ORDER_FROM} LEFT JOIN vehicle_categories vc ON vc.id=o.vehicle_category_id WHERE o.id=?`, id)]);
+  const [own, joined] = await Promise.all([one(c.env, "SELECT * FROM orders WHERE id=?", id), one(c.env, `SELECT ${ORDER_COLS},c.language customer_language,v.color,v.plate,vc.name_en category_en,vc.name_ar category_ar,(SELECT name_en FROM fleet_vehicles f WHERE f.id=o.fleet_vehicle_id) fleet_en,(SELECT name_ar FROM fleet_vehicles f WHERE f.id=o.fleet_vehicle_id) fleet_ar ${ORDER_FROM} LEFT JOIN vehicle_categories vc ON vc.id=o.vehicle_category_id WHERE o.id=?`, id)]);
   if (!own || !joined) throw notFound(); const o = { ...own, ...joined } as Row;
   const [vehicles, decisions, fees, items, history, notes, media, payments, invoices, assignments, incidents] = await Promise.all([
     all(c.env, "SELECT x.*,v.make,v.model,v.color,v.plate,k.name_en category_en,k.name_ar category_ar FROM order_vehicles x LEFT JOIN vehicles v ON v.id=x.vehicle_id LEFT JOIN vehicle_categories k ON k.id=x.vehicle_category_id WHERE x.order_id=? ORDER BY x.position", id),

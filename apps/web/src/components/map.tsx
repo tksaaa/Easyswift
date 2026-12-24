@@ -27,8 +27,8 @@ export const statusSymbol = (s: string) => SYMBOL[s as OrderStatus] ?? "•";
 /** Icons are drawn here, so markers keep working when the tile provider or its fonts do not. */
 function draw(size: number, paint: (c: CanvasRenderingContext2D) => void) { const k = 2, el = document.createElement("canvas"); el.width = el.height = size * k; const c = el.getContext("2d")!; c.scale(k, k); c.textAlign = "center"; c.textBaseline = "middle"; paint(c); return c.getImageData(0, 0, size * k, size * k); }
 function image(id: string): ImageData | null {
-  const [kind, a, b] = id.split("|");
-  if (kind === "st") return draw(30, (c) => { c.beginPath(); c.arc(15, 15, 13, 0, 7); c.fillStyle = "#fff"; c.fill(); c.beginPath(); c.arc(15, 15, 11, 0, 7); c.fillStyle = b === "1" ? "#cf3a3a" : (STATUS_COLOR[a as OrderStatus] ?? "#7b8494"); c.fill(); c.fillStyle = "#fff"; c.font = "700 13px system-ui"; c.fillText(b === "1" ? "!" : statusSymbol(a!), 15, 15.5); });
+  const [kind, a, b, cars] = id.split("|"), many = Number(cars) > 1;
+  if (kind === "st") return draw(many ? 42 : 30, (c) => { if (many) c.translate(4, 8); c.beginPath(); c.arc(15, 15, 13, 0, 7); c.fillStyle = "#fff"; c.fill(); c.beginPath(); c.arc(15, 15, 11, 0, 7); c.fillStyle = b === "1" ? "#cf3a3a" : (STATUS_COLOR[a as OrderStatus] ?? "#7b8494"); c.fill(); c.fillStyle = "#fff"; c.font = "700 13px system-ui"; c.fillText(b === "1" ? "!" : statusSymbol(a!), 15, 15.5); if (many) { c.beginPath(); c.arc(28, 2, 8.5, 0, 7); c.fillStyle = "#edbf69"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#fff"; c.stroke(); c.fillStyle = "#172f59"; c.font = "700 11px system-ui"; c.fillText(cars!, 28, 2.5); } });
   if (kind === "cl") { const n = Number(a), r = n > 99 ? 22 : n > 9 ? 19 : 16, s = r * 2 + 4; return draw(s, (c) => { c.beginPath(); c.arc(s / 2, s / 2, r + 1, 0, 7); c.fillStyle = "#edbf69"; c.fill(); c.beginPath(); c.arc(s / 2, s / 2, r - 2, 0, 7); c.fillStyle = "#172f59"; c.fill(); c.fillStyle = "#fff"; c.font = "700 13px system-ui"; c.fillText(n > 999 ? "999+" : String(n), s / 2, s / 2 + 0.5); }); }
   return null;
 }
@@ -56,7 +56,7 @@ export default function MapView(p: MapProps) {
       add({ id: "ring-line", type: "line", source: "ring", paint: { "line-color": "#b97a10", "line-width": 2.5 } });
       add({ id: "clusters", type: "symbol", source: "points", filter: ["has", "point_count"], layout: { "icon-image": ["concat", "cl|", ["to-string", ["get", "point_count"]]], "icon-allow-overlap": true } });
       add({ id: "sel", type: "circle", source: "points", filter: ["==", ["get", "id"], ""], paint: { "circle-radius": 19, "circle-color": "rgba(237,191,105,.35)", "circle-stroke-color": "#edbf69", "circle-stroke-width": 3 } });
-      add({ id: "points", type: "symbol", source: "points", filter: ["!", ["has", "point_count"]], layout: { "icon-image": ["concat", "st|", ["get", "status"], "|", ["get", "issue"]], "icon-allow-overlap": true } });
+      add({ id: "points", type: "symbol", source: "points", filter: ["!", ["has", "point_count"]], layout: { "icon-image": ["concat", "st|", ["get", "status"], "|", ["get", "issue"], "|", ["to-string", ["get", "cars"]]], "icon-allow-overlap": true } });
       setReady((n) => n + 1);
     };
     m.on("style.load", setup);
@@ -80,7 +80,7 @@ export default function MapView(p: MapProps) {
 
   const put = (id: string, d: FeatureCollection) => ref.current?.getSource<ML.GeoJSONSource>(id)?.setData(d);
   useEffect(() => { if (ready) put("zones", fc((p.layers?.zones === false ? [] : (p.zones ?? [])).filter((z) => z.geometry).map((z) => ({ type: "Feature", geometry: z.geometry!, properties: { id: z.id, color: z.color, active: z.active } })))); }, [ready, p.zones, p.layers?.zones]);
-  useEffect(() => { if (!ready) return; const f = (p.points ?? []).filter((o) => o.lat != null).map((o): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [o.lng, o.lat] }, properties: { id: o.id, status: o.status, issue: o.late ? "1" : "0" } })); put("points", fc(p.layers?.points === false ? [] : f)); put("dens", fc(p.layers?.heatmap ? f : [])); }, [ready, p.points, p.layers?.points, p.layers?.heatmap]);
+  useEffect(() => { if (!ready) return; const f = (p.points ?? []).filter((o) => o.lat != null).map((o): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [o.lng, o.lat] }, properties: { id: o.id, status: o.status, issue: o.late ? "1" : "0", cars: o.vehicle_count ?? 1 } })); put("points", fc(p.layers?.points === false ? [] : f)); put("dens", fc(p.layers?.heatmap ? f : [])); }, [ready, p.points, p.layers?.points, p.layers?.heatmap]);
   useEffect(() => { if (ready) put("heat", p.heat ? fc(p.heat.features.map((f) => ({ ...f, properties: { ...f.properties, t: Math.max(0, Number(f.properties?.value)) / (p.heatMax || 1) } }))) : fc([])); }, [ready, p.heat, p.heatMax]);
   useEffect(() => { if (ready) put("lines", fc((p.lines ?? []).map((l) => ({ type: "Feature", geometry: l.geometry, properties: { color: l.color } })))); }, [ready, p.lines]);
   useEffect(() => { if (ready) ref.current?.setFilter("sel", ["==", ["get", "id"], p.selected ?? ""]); }, [ready, p.selected]);
