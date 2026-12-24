@@ -59,6 +59,6 @@ test.describe.serial("a booking from start to finish", () => {
   });
   test("refunds part of it once, however often the request repeats", async () => {
     const o = await get(page, `/orders/${order}`), id = o.payments[0].id, refund = () => call(page, "POST", `/payments/${id}/refund`, { amount_minor: 1000, reason: "test" }, "refund-once-key-1"), a = await refund(), b = await refund(); expect(a.status, a.text).toBe(200); expect([200, 409]).toContain(b.status);
-    expect((await get(page, `/orders/${order}`)).refunded_minor).toBe(1000); await page.goto(`/app/orders/${order}`); await status("o.partially_refunded" as K);
+    expect((await get(page, `/orders/${order}`)).refunded_minor).toBe(1000); await page.goto(`/app/orders/${order}`); await expect(page.locator("main").getByText(t("o.partial"), { exact: true }).first()).toBeVisible();
   });
 });

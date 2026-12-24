@@ -53,7 +53,7 @@ app.use("*", async (c, next) => {
   if (api && !hook) {
     if (!["GET", "HEAD"].includes(c.req.method)) {
       const o = c.req.header("origin"); // same-origin only, plus a header no cross-site form can add
-      if ((o && new URL(o).host !== url.host) || c.req.header("x-requested-with") !== "easyswift") throw new ApiError(403, "csrf");
+      if ((o && o.replace(/^https?:\/\//, "") !== url.host) || c.req.header("x-requested-with") !== "easyswift") throw new ApiError(403, "csrf");
     }
     const s = await readSession(c.env, getCookie(c, isLive(c.env) ? `__Host-${COOKIE}` : COOKIE), t0);
     if (s) {

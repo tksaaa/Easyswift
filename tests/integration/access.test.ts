@@ -52,6 +52,7 @@ describe("authorisation", () => {
 
 describe("requests", () => {
   it("refuses cross-site writes", async () => {
+    for (const origin of ["null", "https://evil.test"]) { const x = await raw("/api/auth/login", { method: "POST", headers: { origin, "x-requested-with": "easyswift", "content-type": "application/json" }, body: "{}" }); expect(x.status).toBe(403); await x.text(); }
     const h = { cookie: w.owner.cookie, "content-type": "application/json" }; for (const x of [{ ...h, origin: "https://evil.test", "x-requested-with": "easyswift" }, h]) { const r = await raw("/api/auth/logout", { method: "POST", headers: x, body: "{}" }); expect(r.status).toBe(403); await r.text(); } ok(await w.owner.get("/auth/me"));
   });
   it("returns field errors, refuses unknown fields and sends security headers", async () => {
