@@ -72,6 +72,14 @@ Source: [Meta, onboarding Business app users](https://developers.facebook.com/do
 5. Set the webhook URL and verify token in the Meta app. Subscribe to `messages`, and for coexistence also `smb_message_echoes`, `history` and `smb_app_state_sync`. The api host must be deployed first; today it is not.
 6. Submit the templates in Meta, then record each one's name and approval in the dashboard.
 
+## Separate office deployment
+
+The office serves the signed webhook. The website continues to price baskets and cannot receive messages. The default office release retains its two private hosts. After the owner authorizes the API hostname, render the office configuration with `node scripts/render-config.mjs production --office --webhooks`. Register `https://api.easyswift.online/api/webhooks/whatsapp` with the Meta app only after activation. Keep Access on the office and team hosts.
+
+Store `WHATSAPP_APP_SECRET`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_ACCESS_TOKEN` as Worker secrets on the office deployment. Keep their values out of Git, logs and client code. Set `WHATSAPP_ADAPTER=meta` when rendering the enabled configuration and retain `--webhooks` on later releases. For a pause, render with `WHATSAPP_ADAPTER=none` and keep the hostname. A disabled production adapter rejects both the handshake and incoming messages.
+
+The operations page opens on the orders board. Its live indicator describes the dashboard connection. The separate WhatsApp link reports the adapter configuration to staff with inbox access. Verify delivery independently with a signed test event and check that the same booking appears on two open screens. A configured adapter by itself does not prove the Meta subscription works.
+
 ## Verification
 
 With Meta's test number: send a text, a photo and a location; check one draft with a pin; reply; see delivered and read; block a token and see the health screen turn red. Repeat a webhook from Meta's console and see no second message.

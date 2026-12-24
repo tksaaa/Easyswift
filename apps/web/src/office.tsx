@@ -31,6 +31,6 @@ export default function Office() {
   if (me.data.user.must_change_password) return <ChangePassword forced />;
   const p = me.data.user.permissions; if (p.length === 1 && p[0] === "team.portal") { location.replace("/team"); return <Boot />; }
   const home = NAV.flatMap((g) => g.items).find((x) => x.perm && p.includes(x.perm))?.to ?? "/notifications";
-  return <SessionProvider value={me.data}><BrowserRouter basename="/app"><Shell><Crash><Suspense fallback={<Rows n={9} />}><Routes><Route path="/" element={<Navigate to={home} replace />} /><Route path="/live" element={<Navigate to="/operations" replace />} /><Route path="/analytics/assistant" element={<Navigate to="/ai" replace />} />{R.map(([path, C]) => <Route key={path} path={path} element={<C />} />)}<Route path="*" element={<Missing />} /></Routes></Suspense></Crash></Shell></BrowserRouter></SessionProvider>;
+  return <SessionProvider value={me.data}><BrowserRouter basename="/app"><Shell><Crash><Suspense fallback={<Rows n={9} />}><Routes><Route path="/" element={<Navigate to={home} replace />} /><Route path="/live" element={<Navigate to="/operations?tab=map" replace />} /><Route path="/analytics/assistant" element={<Navigate to="/ai" replace />} />{R.map(([path, C]) => <Route key={path} path={path} element={<C />} />)}<Route path="*" element={<Missing />} /></Routes></Suspense></Crash></Shell></BrowserRouter></SessionProvider>;
 }
 const Missing = () => { const i = useI18n(); return <Page title={i.t("u.not_found")}><Empty title={i.t("u.not_found_text")} /></Page>; };

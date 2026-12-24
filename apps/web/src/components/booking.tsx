@@ -1,4 +1,4 @@
-import { AlertTriangle, Car, ExternalLink, MapPin, MessageCircle, Navigation, UserRound, X } from "lucide-react";
+import { AlertTriangle, Car, Clock3, ExternalLink, MapPin, MessageCircle, Navigation, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { PAYMENT_METHODS } from "@easyswift/shared/orders";
@@ -37,14 +37,14 @@ export const tipLines = (i: I18n, o: Row): string[] => [o.customer_phone ?? o.re
 
 /* ── Card on the board ── */
 export function Card({ o, onOpen, drag }: { o: Row; onOpen: () => void; drag?: boolean }) {
-  const i = useI18n(), extra = addonText(i, o), alerts = (o.issues as Issue[]).slice(0, 3);
-  return <button type="button" draggable={drag} onDragStart={(e) => { e.dataTransfer.setData("text/id", o.id); e.dataTransfer.effectAllowed = "move"; }} onClick={onOpen} data-order={o.ref} className="grid w-full gap-1.5 rounded-xl border border-line bg-panel p-3.5 text-start shadow-sm transition-shadow hover:shadow-md">
-    <span className="flex items-start justify-between gap-2"><span className="min-w-0"><Ltr className="text-base font-semibold">{o.customer_phone ?? "—"}</Ltr>{o.customer_name && <span className="block truncate text-sm text-mute">{o.customer_name}</span>}</span><bdi className="shrink-0 font-semibold">{i.money(o.total_minor + o.plan_due_minor)}</bdi></span>
+  const i = useI18n(), can = useCan(), extra = addonText(i, o), alerts = (o.issues as Issue[]).slice(0, 3);
+  return <button type="button" draggable={drag} onDragStart={(e) => { e.dataTransfer.setData("text/id", o.id); e.dataTransfer.effectAllowed = "move"; }} onClick={onOpen} data-order={o.ref} className="grid w-full grid-cols-1 gap-2 rounded-2xl border border-line bg-panel p-4 text-start shadow-xs transition-[border-color,box-shadow] hover:border-brand/50 hover:shadow-md">
+    <span className="flex flex-wrap items-start justify-between gap-2"><span className="min-w-0"><Ltr className="text-base font-semibold">{o.customer_phone ?? o.ref}</Ltr>{o.customer_name && <span className="block truncate text-sm text-mute">{o.customer_name}</span>}</span><bdi className="rounded-lg bg-tint px-2 py-1 text-sm font-semibold text-brand-ink">{i.money(o.total_minor + o.plan_due_minor)}</bdi></span>
     <span className="leading-snug">{serviceText(i, o)}{extra && <span className="block text-sm text-mute">+ {extra}</span>}</span>
     <span className="flex items-center gap-1.5 text-sm text-mute"><Car size={15} aria-hidden className="shrink-0" />{carText(i, o)}</span>
     <span className="flex items-center gap-1.5 text-sm text-mute"><MapPin size={15} aria-hidden className="shrink-0" /><span className="truncate">{areaText(i, o)}</span></span>
-    <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-2 text-sm"><span className={cn("font-semibold", !o.when_at && "text-mute")}>{timeText(i, o)}</span>{(o.employee_name || o.team_name) && <span className="flex min-w-0 items-center gap-1 text-mute"><UserRound size={14} aria-hidden /><span className="truncate">{whoText(i, o)}</span></span>}</span>
-    <span className="flex flex-wrap gap-1.5 empty:hidden">{["on_the_way", "arrived"].includes(o.status) && <Tag tone="brand">{i.o(o.status)}</Tag>}{o.washed && o.stage === "washing" && <Tag tone="good">{i.t("ops.washed")}</Tag>}{o.stage !== "open" && <PayTag o={o} />}{o.stage === "open" && o.subscription && <Tag tone="brand">{i.t(o.subscription === "covered" ? "ops.sub_covered" : "ops.sub_requested")}</Tag>}{alerts.map((x) => <Tag key={x} tone="warn">{i.t(`iss.${x}`)}</Tag>)}{o.exceptions.length > 0 && <Tag tone="bad">{i.t("ops.review")}</Tag>}</span>
+    <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-2 text-sm"><span className={cn("inline-flex items-center gap-1.5 font-semibold", !o.when_at && "text-mute")}><Clock3 size={14} aria-hidden />{timeText(i, o)}</span>{(o.employee_name || o.team_name) && <span className="flex min-w-0 items-center gap-1 text-mute"><UserRound size={14} aria-hidden /><span className="truncate">{whoText(i, o)}</span></span>}</span>
+    <span className="flex flex-wrap gap-1.5 empty:hidden">{o.conversation_id && can("whatsapp.read") && <Tag tone="good"><MessageCircle className="me-1 inline" size={13} aria-hidden />{i.t("ops.wa")}</Tag>}{["on_the_way", "arrived"].includes(o.status) && <Tag tone="brand">{i.o(o.status)}</Tag>}{o.washed && o.stage === "washing" && <Tag tone="good">{i.t("ops.washed")}</Tag>}{o.stage !== "open" && <PayTag o={o} />}{o.stage === "open" && o.subscription && <Tag tone="brand">{i.t(o.subscription === "covered" ? "ops.sub_covered" : "ops.sub_requested")}</Tag>}{alerts.map((x) => <Tag key={x} tone="warn">{i.t(`iss.${x}`)}</Tag>)}{o.exceptions.length > 0 && <Tag tone="bad">{i.t("ops.review")}</Tag>}</span>
   </button>;
 }
 

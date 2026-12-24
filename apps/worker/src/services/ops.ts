@@ -50,7 +50,8 @@ export async function board(c: Ctx, f: BoardFilter) {
   const rows = await complete(c, found.slice(0, LIMIT)), count = (s: string) => rows.filter((o) => o.stage === s).length, q = f.q?.trim().toLowerCase(), digits = q?.replace(/\D/g, "").replace(/^(00971|0)/, "");
   const hit = (o: Row) => (f.stage ? o.stage === f.stage : o.stage !== "cancelled") && (["team", "employee", "zone", "district"] as const).every((k) => !f[k] || (f[k] === "none" ? !o[`${k}_id`] : o[`${k}_id`] === f[k])) && (!f.area || o.area_status === f.area) &&
     (!q || [o.ref, o.intent_ref, o.customer_name, o.address].some((x) => x?.toLowerCase().includes(q)) || (!!digits && digits.length >= 3 && o.customer_phone?.includes(digits)));
-  return { rows: rows.filter(hit), more: found.length > LIMIT, later: later?.n ?? 0, revision: live?.revision ?? 0, changed_at: live?.changed_at ?? 0, day: today, summary: { open: count("open"), washing: count("washing"), completed: count("completed"), cars_today: asked!.n, revenue_minor: money ? money.n : null, exceptions: ex!.n, issues: rows.filter((o) => o.issues.length).length } };
+  const whatsapp = can(c, "whatsapp.read") ? (c.env.WHATSAPP_ADAPTER === "meta" ? "configured" : c.env.WHATSAPP_ADAPTER === "dev" ? "test" : "off") : undefined;
+  return { whatsapp, rows: rows.filter(hit), more: found.length > LIMIT, later: later?.n ?? 0, revision: live?.revision ?? 0, changed_at: live?.changed_at ?? 0, day: today, summary: { open: count("open"), washing: count("washing"), completed: count("completed"), cars_today: asked!.n, revenue_minor: money ? money.n : null, exceptions: ex!.n, issues: rows.filter((o) => o.issues.length).length } };
 }
 /** One booking with where every automatic step came from. Message text is shown only to people who may read conversations. */
 export async function booking(c: Ctx, id: string) {

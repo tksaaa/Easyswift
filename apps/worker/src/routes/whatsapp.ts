@@ -9,6 +9,11 @@ import { onStaff } from "../services/automation";
 import { acceptWebhook, queueMessage, windowOpen } from "../services/whatsapp";
 
 export const webhooks = new Hono<App>();
+// A staged secret alone must never turn on live ingestion.
+webhooks.use("/webhooks/whatsapp", async (c, next) => {
+  if (isLive(c.env) && c.env.WHATSAPP_ADAPTER !== "meta") throw notFound();
+  await next();
+});
 /** Meta's subscription handshake. */
 webhooks.get("/webhooks/whatsapp", async (c) => {
   const q = c.req.query(), t = c.env.WHATSAPP_VERIFY_TOKEN;

@@ -1,6 +1,6 @@
 # Tracker
 
-**24 December 2026** — [The public site](https://easyswift.online) is live in Arabic and English. The office, team portal and integrations remain offline. See [deployment](CLOUDFLARE_DEPLOYMENT.md) and [current verification](audit/REMEDIATION_TRACKER.md) for the latest status.
+**24 December 2026** — [The public site](https://easyswift.online) is live in Arabic and English. The office and team portal are deployed behind Cloudflare Access. The WhatsApp adapter still needs Meta authorization and the API hostname. See [deployment](CLOUDFLARE_DEPLOYMENT.md) and [current verification](audit/REMEDIATION_TRACKER.md) for the latest status.
 
 Read this first when continuing the work.
 
@@ -10,7 +10,7 @@ Audit baseline is 81909f0 plus the previous uncommitted AI implementation. The t
 
 | Module | Code | Tested with | Waiting for |
 |---|---|---|---|
-| Sign-in, roles, audit | Done | Integration, browser | Access application |
+| Sign-in, roles, audit | Done | Integration, browser | Additional staff access |
 | Customers, vehicles, duplicates, erasure | Done | Integration, browser | — |
 | Services, prices | Done, published prices loaded | Unit, integration | — |
 | Several cars per visit, area rule, service vehicles | Done | Unit, integration, browser | Al Amrah boundary |

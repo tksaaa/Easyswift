@@ -41,9 +41,11 @@ test.describe.serial("from the website basket to a finished booking", () => {
 
   test("the sent message appears on two open screens without a refresh", async ({ browser }) => {
     const second = await open(browser, "dispatcher"), here = await ctx.newPage(), marks: number[] = [];
-    for (const p of [here, second.page]) { await p.goto("/app/operations?tab=board"); await expect(p.locator('[data-live="live"]')).toBeVisible(); }
+    for (const p of [here, second.page]) { await p.goto("/app/operations"); await expect(p.locator('[data-live="live"]')).toBeVisible(); }
     await expect(here.locator("[data-stage]")).toHaveCount(3); const sentAt = Date.now(); await say({ text: message, id: "wamid.ops.1" });
     await Promise.all([here, second.page].map(async (p) => { await expect(p.locator('[data-stage="open"] [data-order]').filter({ hasText: "889 0011" }).or(p.locator('[data-stage="open"] [data-order]').filter({ hasText: "8890011" }))).toBeVisible({ timeout: 20_000 }); marks.push(Date.now() - sentAt); }));
+    await expect(here.locator("[data-whatsapp=test]")).toHaveAttribute("href", "/app/whatsapp");
+    await expect(here.locator('[data-stage="open"] [data-order]').filter({ hasText: "8890011" }).or(here.locator('[data-stage="open"] [data-order]').filter({ hasText: "889 0011" }))).toContainText(t("ops.wa", undefined, "ar"));
     test.info().annotations.push({ type: "latency", description: marks.join(" ms, ") + " ms" }); if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/latency.txt`, marks.join("\n")); expect(Math.max(...marks)).toBeLessThan(15_000);
     await say({ text: message, id: "wamid.ops.1" }); await say({ lat: 24.2509, lng: 55.7355, id: "wamid.ops.2" }); await expect.poll(async () => (await row()).lat).toBeTruthy();
     const o = await row(); id = o.id; expect(o).toMatchObject({ intent_ref: ref, vehicle_count: 2, total_minor: expect.any(Number), customer_name: null, stage: "open" }); expect((await get(owner, `/ops/board?q=${FROM}`)).rows).toHaveLength(1);
@@ -65,10 +67,27 @@ test.describe.serial("from the website basket to a finished booking", () => {
 
 test("the operations page works in every theme, in both languages and on a phone", async ({ browser }) => {
   const { page, ctx } = await open(browser, "owner", { lang: "ar" }), crash: string[] = []; page.on("pageerror", (e) => crash.push(e.message));
-  await page.goto("/app/operations"); await expect(page.locator(".maplibregl-canvas")).toBeVisible(); await expect(page.getByRole("tab")).toHaveCount(2); await expect(page.locator("[data-total]")).toHaveCount(5); await page.waitForTimeout(2500); await accessible(page); await shot(page, "ops-map-ar");
-  await page.getByRole("tab").last().click(); await expect(page.locator("[data-stage]")).toHaveCount(3);
+  const tabs = page.getByRole("tab"), map = page.locator(".maplibregl-canvas");
+  await page.goto("/app/operations");
+  await expect(tabs).toHaveText([t("ops.board", undefined, "ar"), t("ops.map", undefined, "ar")]);
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-stage]")).toHaveCount(3);
+  await expect(map).toHaveCount(0);
+  await tabs.last().click();
+  await expect(page).toHaveURL(/tab=map/);
+  await page.reload(); await expect(map).toBeVisible(); await expect(page.getByRole("tab")).toHaveCount(2); await expect(page.locator("[data-total]")).toHaveCount(5); await page.waitForTimeout(2500); await accessible(page); await shot(page, "ops-map-ar");
+  await tabs.first().click(); await expect(page.locator("[data-stage]")).toHaveCount(3);
   for (const name of THEMES) { await page.evaluate((x) => { document.documentElement.dataset.theme = x; }, name); await page.waitForTimeout(400); await accessible(page); await shot(page, `ops-board-${name}`); }
   await page.setViewportSize({ width: 390, height: 844 }); await page.reload(); await expect(page.locator("[data-stage]")).toHaveCount(1); await fits(page); await accessible(page); await shot(page, "ops-board-mobile");
-  await page.goto("/app/operations"); await expect(page.locator(".maplibregl-canvas")).toBeVisible(); await fits(page); await page.waitForTimeout(1500); await shot(page, "ops-map-mobile");
-  await page.setViewportSize({ width: 1440, height: 900 }); await page.evaluate(() => localStorage.setItem("es.lang", "en")); await page.goto("/app/operations"); await expect(page.getByRole("heading", { name: t("nav.ops"), level: 1 })).toBeVisible(); await page.waitForTimeout(2000); await shot(page, "ops-map-en"); expect(crash).toEqual([]); await ctx.close();
+  await expect(page.locator('[data-live="live"]')).toBeVisible();
+  await ctx.setOffline(true);
+  await expect(page.locator('[data-live="offline"]')).toBeVisible();
+  await ctx.setOffline(false);
+  await expect(page.locator('[data-live="live"]')).toBeVisible();
+  await page.goto("/app/operations?stage=washing");
+  await expect(page.locator('[data-stage="washing"]')).toBeVisible();
+  await page.getByRole("group", { name: t("ops.stage", undefined, "ar") }).getByRole("button").first().click();
+  await expect(page.locator('[data-stage="open"]')).toBeVisible();
+  await page.goto("/app/live"); await expect(page.locator(".maplibregl-canvas")).toBeVisible(); await fits(page); await page.waitForTimeout(1500); await shot(page, "ops-map-mobile");
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.evaluate(() => localStorage.setItem("es.lang", "en")); await page.goto("/app/operations"); await expect(tabs.first()).toHaveText(t("ops.board")); await tabs.last().click(); await expect(map).toBeVisible(); await expect(page.getByRole("heading", { name: t("nav.ops"), level: 1 })).toBeVisible(); await page.waitForTimeout(2000); await shot(page, "ops-map-en"); expect(crash).toEqual([]); await ctx.close();
 });

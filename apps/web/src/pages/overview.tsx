@@ -1,3 +1,4 @@
+import { useLive } from "../lib/live";
 import { useState } from "react";
 import { ChevronLeft, Clock3, Tags, UserRoundCog, type LucideIcon } from "lucide-react";
 import { Link, useNavigate } from "react-router";
@@ -33,6 +34,7 @@ function Start() {
 /** The home page answers three things: what needs a person, how the business is doing, and what is booked today. */
 export function Dashboard() {
   const i = useI18n(), can = useCan(), { user } = useSession(), r = useRange("last30"), day = today(), money = can("finance.read"), orders = can("orders.read"), every = { refetchInterval: 30_000 };
+  useLive(orders);
   const o = useApi<{ current: Row; previous: Row; range: Row; previous_range: Row }>("/analytics/overview", r.q, { refetchInterval: 60_000 }), tr = useTrends(r, "day"), note = usePeriodNote(o.data);
   const now = useApi<{ rows: Row[]; total: number }>(orders ? "/orders" : null, { from: day, to: day, limit: 200, sort: "scheduled_start", dir: "asc" }, every), wait = useApi<{ total: number }>(orders ? "/orders" : null, { status: "draft,pending_confirmation", limit: 1 }, every), any = useApi<{ total: number }>(orders ? "/orders" : null, { limit: 1 });
   const rows = (now.data?.rows ?? []).filter((x) => x.status !== "cancelled"), late = rows.filter((x) => isLate(x)).length, free = rows.filter((x) => ["confirmed", "scheduled"].includes(x.status) && !x.team_id && !x.employee_id).length;

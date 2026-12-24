@@ -46,6 +46,11 @@ describe("identity and sessions", () => {
     const email = (await rows("SELECT email FROM users WHERE id=?", a.userId))[0]!.email as string, login = (password: string) => client().post("/auth/login", { email, password });
     expect((await login("wrong-password-here")).status).toBe(401); expect(await hash()).toBe(old); ok(await login(PASSWORD)); await expect.poll(hash, { timeout: 15_000 }).toMatch(/^scrypt\$/); ok(await login(PASSWORD)); expect((await login("wrong-password-here")).status).toBe(401);
   });
+  it("keeps the production WhatsApp endpoint closed until the Meta adapter is enabled", async () => {
+    const url = "https://api.example.test/api/webhooks/whatsapp";
+    expect((await prod(url + "?hub.mode=subscribe&hub.challenge=42")).status).toBe(404);
+    expect((await prod(url, { method: "POST", body: "{}" })).status).toBe(404);
+  });
   it("does not accept an identity from a request header, and closes every private route in production without Access", async () => {
     const h = { "cf-access-authenticated-user-email": "owner@example.test", "x-forwarded-user": "owner", "x-user-id": w.owner.userId, cookie: w.owner.cookie.replace("es_session", "__Host-es_session") };
     for (const p of ["/api/orders", "/api/auth/me", "/app", "/api/openapi.json", "/api/live"]) expect((await prod("https://app.example.test" + p, { headers: h })).status).toBe(403);

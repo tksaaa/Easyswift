@@ -94,3 +94,58 @@ nav :focus-visible { outline-color:currentColor }
   .desk-figures>div { padding:.85rem }
   .desk-figures dd>span:first-child { font-size:1.1rem }
 }
+
+/* Operations. The board supplies its own stage counts on narrow screens. */
+.ops-summary {
+  display:flex; flex-wrap:wrap; row-gap:1rem;
+  padding-block:1rem; background:var(--panel); border:1px solid var(--line);
+  border-radius:1rem; box-shadow:0 3px 12px color-mix(in srgb,var(--nav) 4%,transparent);
+}
+.ops-summary > div {
+  flex:1; position:relative; min-inline-size:0; padding-inline:1.25rem;
+  display:flex; flex-direction:column; justify-content:center; gap:.25rem;
+}
+.ops-summary > div + div { border-inline-start:1px solid var(--line) }
+.ops-summary > [data-total=money], .ops-summary > [data-total=cars] { flex-grow:1.35 }
+.ops-summary dt { color:var(--mute); font-size:.875rem; line-height:1.25; font-weight:600 }
+.ops-summary dt span { display:grid; place-items:center; position:absolute; inset-inline-start:1.15rem; inset-block-start:50%; transform:translateY(-50%); inline-size:2.6rem; block-size:2.6rem; border-radius:.85rem }
+.ops-summary dd { font-size:1.42rem; font-weight:700; line-height:1.25; overflow-wrap:anywhere }
+.ops-summary [data-total=money] dd { color:var(--brand-ink) }
+.ops-switch { display:flex; gap:.25rem; padding:.25rem; border-radius:.9rem; background:var(--sunk); border:1px solid var(--line) }
+.ops-switch button { display:flex; justify-content:center; align-items:center; gap:.5rem; color:var(--mute); font-weight:600; padding-inline:1.1rem; min-block-size:2.35rem; border-radius:.65rem; transition:background-color .16s,color .16s }
+.ops-switch button:hover { color:var(--ink) }
+.ops-switch [data-state=active], .ops-switch [data-state=active]:hover { background:var(--brand); color:white; box-shadow:0 2px 4px color-mix(in srgb,var(--nav) 12%,transparent) }
+.ops-column { display:flex; flex-direction:column; min-width:0; gap:.75rem }
+.ops-stages { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem }
+.ops-stages button { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:.2rem .5rem; padding:.55rem .2rem; border-radius:.85rem; background:var(--panel); border:1px solid var(--line); color:var(--mute) }
+.ops-stages [aria-pressed=true] { color:var(--brand-ink); border-color:var(--brand); background:var(--tint); box-shadow:inset 0 0 0 1px var(--brand) }
+.ops-stages strong { font-size:1.05rem; line-height:1.2 }
+@media(min-width:900px) {
+  .ops-column { background:var(--sunk); border-radius:1.1rem; padding:.75rem }
+}
+@media(min-width:1250px) { .ops-summary > div { padding-inline-start:4.4rem } }
+@media(max-width:1249px) { .ops-summary dt span { display:none } }
+@media(max-width:899px) {
+  .ops-summary.is-board > :nth-child(-n+3) { display:none }
+  .ops-summary > div { padding-inline:1rem }
+  .ops-summary > :nth-child(-n+3) { flex-basis:32% }
+  .ops-summary > [data-total=cars] { border-inline-start:0 }
+  .ops-summary dt span { display:grid }
+  .ops-summary > div { padding-inline-start:4.25rem }
+}
+@media(max-width:679px) {
+  .ops-switch { inline-size:100% }
+  .ops-switch button { flex:1; padding-inline:.25rem; font-size:.9rem }
+  .ops-summary { padding-block:.8rem }
+  .ops-summary > div { padding-inline:.8rem }
+  .ops-summary dt { font-size:.8rem }
+  .ops-summary dd { font-size:1.2rem }
+  .ops-summary dt span { display:none }
+  .ops-stages button { flex-direction:column }
+}
+@media(max-width:360px) { .ops-stages button span { font-size:.75rem; gap:.2rem } }
+
+@media(max-width:679px) {
+  .ops > header > div:first-child { flex-basis:100%; display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap }
+  .ops > header > [data-whatsapp], .ops > header > button { flex:auto; justify-content:center }
+}

@@ -1,3 +1,4 @@
+import { useLive } from "../lib/live";
 import { Columns3, Download, List, Map as MapIcon, Search, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -29,6 +30,7 @@ export function OrderFilters({ p, set, status = true }: { p: Record<string, stri
 }
 function Orders({ preset }: { preset: keyof typeof PRESET }) {
   const i = useI18n(), can = useCan(), go = useNavigate(), [p, set] = useParams2(), [q, setQ] = useState(p.q ?? ""), dq = useDebounced(q), [add, setAdd] = useState(false), [more, setMore] = useState(!!p.view || FILTERS.some((f) => p[f])), view = (p.view ?? "table") as "table" | "kanban" | "map" | "crew", offset = Number(p.page ?? 0) * 50;
+  useLive(can("orders.read"));
   const base = PRESET[preset]!, f = { ...Object.fromEntries(FILTERS.map((k) => [k, p[k]])), status: p.status ?? base.status, q: dq }, table = view === "table";
   const list = useApi<{ rows: Row[]; total: number }>(view === "map" || view === "crew" ? null : "/orders", { ...f, limit: table ? 50 : 200, offset: table ? offset : 0, sort: p.sort, dir: p.dir }, { refetchInterval: 15_000, placeholderData: (x) => x }), counts = useApi<Record<string, number>>(preset === "all" ? "/orders/counts" : null, { ...f, status: undefined }, { refetchInterval: 30_000 });
   const csv = async () => { try { await download("/orders/export.csv" + qs(f), "orders.csv"); } catch (e) { if (e instanceof ApiErr) toast(errorText(i, e), "bad"); } };
