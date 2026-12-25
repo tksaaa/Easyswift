@@ -11,7 +11,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 - Money is whole fils (1 AED = 100). Times are Unix milliseconds. Days are `YYYY-MM-DD` in Asia/Dubai.
 - Errors look like `{ "error": "code", "detail": …, "correlation_id": "…" }`. 401 not signed in, 403 not allowed, 404 not found, 409 conflict, 422 invalid fields, 429 slow down.
 
-## Endpoints (381)
+## Endpoints (383)
 
 "session" means any signed-in person. "public" means no session; those endpoints protect themselves in other ways (signature, one-time token, rate limit).
 
@@ -626,6 +626,8 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 |---|---|---|---|
 | GET | `/api/users` | users.manage | Users |
 | POST | `/api/users` | users.manage | Add a user. The temporary password is shown once |
+| GET | `/api/users/gate` | users.manage | Who would get no login code from Cloudflare Access |
+| POST | `/api/users/:id/gate` | users.manage | Allow this person's email in Cloudflare Access, so a login code reaches them |
 | PATCH | `/api/users/:id` | users.manage | Change roles, employee link or access |
 | POST | `/api/users/:id/reset` | users.manage | Issue a new temporary password |
 | DELETE | `/api/users/:id` | users.manage | Delete a user: the login and email are erased, past records keep the name |

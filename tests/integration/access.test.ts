@@ -1,5 +1,6 @@
 import storefront from "../../apps/worker/src/site/public";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { closeGate, openGate, setAccessFetch, shutOut } from "../../apps/worker/src/adapters/access";
 import { loadActor, verifyAccess } from "../../apps/worker/src/auth";
 import { configErrors, type Env } from "../../apps/worker/src/env";
 import { ROUTES } from "../../apps/worker/src/http";
@@ -146,4 +147,32 @@ it("only serves public documents on the standalone production hosts", async () =
   expect((await visit("/", "POST")).status).toBe(404);
   ok(await w.owner.put("/settings", { site_published: false }));
   expect(await (await visit("/?preview=1")).text()).toContain("noindex");
+});
+describe("the Cloudflare gate follows the office", () => {
+  // Cloudflare itself is simulated: only its documented request and response shapes are used.
+  const gated = { ...E, ACCESS_API_TOKEN: "synthetic-token", ACCESS_ACCOUNT_ID: "0".repeat(32), ACCESS_AUD: "aud-office" } as Env, mail = (email: string) => ({ email: { email } });
+  const fake = (reusable: boolean, include: unknown[], o: { status?: number } = {}) => {
+    const p = { id: "pol", name: "Office", decision: "allow", include, exclude: [], require: [{ geo: { country_code: "AE" } }], session_duration: "24h", precedence: 1, created_at: "x", updated_at: "x" }, puts: { path: string; body: Record<string, unknown> }[] = [], other = { id: "other", aud: "aud-other", policies: [{ ...p, id: "pol-other" }] };
+    setAccessFetch(async (url, init) => {
+      const path = String(url).split("/access")[1]!, say = (result: unknown) => Response.json({ success: !o.status, result: o.status ? null : result }, { status: o.status ?? 200 }); expect((init!.headers as Record<string, string>).authorization).toBe("Bearer synthetic-token");
+      if (init!.method === "PUT") { const body = JSON.parse(String(init!.body)); puts.push({ path, body }); p.include = body.include; return say(p); }
+      return say(path.startsWith("/apps?") ? [other, { id: "app", aud: "aud-office", policies: [p] }] : path.startsWith("/policies?") ? (reusable ? [p] : []) : p);
+    }); return { p, puts };
+  };
+  afterEach(() => setAccessFetch(null));
+  it("adds one address, keeps every other rule, and repeats change nothing", async () => {
+    for (const reusable of [true, false]) {
+      const f = fake(reusable, [mail("owner@example.test")]); expect(await shutOut(gated, ["owner@example.test", "new@example.test"])).toEqual(["new@example.test"]);
+      expect(await openGate(gated, "New@example.test")).toBe("done"); expect(await openGate(gated, "new@example.test")).toBe("done"); expect(f.puts.length).toBe(1); expect(f.puts[0]!.path).toBe(reusable ? "/policies/pol" : "/apps/app/policies/pol");
+      expect(f.puts[0]!.body).toEqual({ name: "Office", decision: "allow", include: [mail("owner@example.test"), mail("new@example.test")], exclude: [], require: [{ geo: { country_code: "AE" } }], session_duration: "24h", ...(reusable ? {} : { precedence: 1 }) });
+      expect(await closeGate(gated, "new@example.test")).toBe("done"); expect(f.p.include).toEqual([mail("owner@example.test")]);
+      expect(await closeGate(gated, "owner@example.test")).toBe("failed"); expect(f.p.include).toEqual([mail("owner@example.test")]); // the gate is never left empty
+    }
+  });
+  it("says so when Cloudflare refuses, when no policy fits, and when nothing is connected", async () => {
+    fake(true, [mail("owner@example.test")], { status: 403 }); expect(await openGate(gated, "new@example.test")).toBe("failed");
+    const f = fake(true, [{ group: { id: "g" } }]); expect(await openGate(gated, "new@example.test")).toBe("failed"); expect(f.puts).toEqual([]);
+    fake(true, []); expect(await openGate({ ...gated, ACCESS_AUD: "unknown" }, "new@example.test")).toBe("failed"); expect(await openGate(E, "new@example.test")).toBe("off");
+    const u = ok(await w.owner.post("/users", { email: "nogate@example.test", name: "No gate", roles: ["analyst"] })); expect(u.gate).toBe("off"); expect(ok(await w.owner.get("/users/gate"))).toEqual({ on: false, blocked: [] }); expect((await w.owner.post(`/users/${u.id}/gate`)).body.error).toBe("gate_off"); expect((await (await signIn("dispatcher")).post(`/users/${u.id}/gate`)).status).toBe(403);
+  });
 });

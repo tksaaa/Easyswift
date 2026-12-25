@@ -428,6 +428,75 @@
     }
    }
   },
+  "/api/users/gate": {
+   "get": {
+    "summary": "Who would get no login code from Cloudflare Access",
+    "tags": [
+     "users"
+    ],
+    "x-permission": "users.manage",
+    "parameters": [],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/users/{id}/gate": {
+   "post": {
+    "summary": "Allow this person's email in Cloudflare Access, so a login code reaches them",
+    "tags": [
+     "users"
+    ],
+    "x-permission": "users.manage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/users/{id}": {
    "patch": {
     "summary": "Change roles, employee link or access",

@@ -18,7 +18,9 @@ The owner authorized the office on the domain. A second Worker, `easyswift-produ
 
 Both hosts are behind one Cloudflare Access application that allows only the owner. The first owner exists and `needs_setup` is false, so no bootstrap token is set. Not done yet: a restore drill from a live backup, `api.easyswift.online` (needed for the WhatsApp webhook), `CREDENTIALS_KEY`, and staging.
 
-To add a member of staff: add their email to the Access policy, then create the user in the office with the same email. To remove one: delete the user in the office and take their email out of the Access policy.
+Access emails a login code only to addresses its policy names; others see "code sent" but get nothing. With `ACCESS_ACCOUNT_ID` in the configuration and the secret `ACCESS_API_TOKEN` (an API token with only **Access: Apps and Policies: Edit**), the office does this itself: adding a person allows their email, and switching off or deleting them removes it. It edits the one policy that already lists emails, changes nothing else in it, and never empties it. The users screen shows who would get no code.
+
+Without that token, to add a member of staff: add their email to the Access policy, then create the user in the office with the same email. To remove one: delete the user in the office and take their email out of the Access policy.
 
 ```sh
 export D1_DATABASE_ID=…  ACCESS_TEAM_DOMAIN=…  ACCESS_AUD=…
