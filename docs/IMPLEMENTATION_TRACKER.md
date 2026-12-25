@@ -37,7 +37,9 @@ Audit baseline is 81909f0 plus the previous uncommitted AI implementation. The t
 | Encrypted provider keys | Done | Integration | `CREDENTIALS_KEY` |
 | Import, CSV and Excel | Done | Integration, browser | Owner's files |
 | Office look: depth, 3D yard on the home page, phone dock | Released 25 December 2026 | Browser, viewed in four themes | — |
-| After linking WhatsApp: contacts, old chats, chat insights, first analysis | Built, not released | Unit, integration, browser; invented events and a stand-in for Meta | Meta app through a Tech Provider, secrets |
+| After linking WhatsApp: contacts, old chats, chat insights, first analysis | Released 2026-12-25, waiting for the WhatsApp link | Unit, integration, browser; invented events and a stand-in for Meta | Meta app through a Tech Provider, secrets |
+| Delete a user; new people allowed in Cloudflare Access by the office | Released 2026-12-25; the Access part is off until its token is set | Unit, integration, browser; Cloudflare simulated | Secret `ACCESS_API_TOKEN` |
+| AI model on Workers AI (DeepSeek V4.1 Flash), hard monthly budget of USD 20 | Enabled 2026-12-25 | Trial calls with invented figures before release; no live office question asked yet | None |
 | Public site, four themes | Done | Browser | Content, publishing |
 | Backup and restore | Done | Integration, local drill | Drill on Cloudflare |
 | Security audit of 24 December 2026 | Fixed and released | Unit, integration, browser | [Owner's steps](security/OWNER_SECURITY_ACTIONS.md) |
