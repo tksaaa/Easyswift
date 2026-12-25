@@ -11,7 +11,13 @@ export interface PaymentProvider { name: string; capture(i: { amount_minor: numb
 export const devProvider: PaymentProvider = { name: "dev", capture: async (i) => (i.amount_minor % 100 === 13 ? { ok: false, code: "declined" } : { ok: true, provider_ref: "dev_" + i.reference }) };
 
 export interface PaymentInput { order_id?: string; subscription_id?: string; amount_minor: number; method: string; received_at?: number; reference?: string | null; note?: string | null }
+// Manual receipts only. Adding an online provider to settings must not enable manual capture.
+function requireManualReceipt(i: PaymentInput) {
+  if (!["cash", "card", "bank_transfer"].includes(i.method)) throw bad("payment_method_disabled");
+  if (!Number.isSafeInteger(i.amount_minor) || i.amount_minor <= 0) throw bad("validation");
+}
 export async function recordPayment(c: Ctx, i: PaymentInput, key: string): Promise<{ id: string; duplicate?: boolean }> {
+  requireManualReceipt(i);
   const prior = await one(c.env, "SELECT id,order_id,subscription_id,amount_minor,method FROM payments WHERE idempotency_key=?", key);
   if (prior) { if (prior.amount_minor !== i.amount_minor || prior.method !== i.method || (prior.order_id ?? undefined) !== i.order_id || (prior.subscription_id ?? undefined) !== i.subscription_id) throw conflict("idempotency_mismatch"); return { id: prior.id, duplicate: true }; }
   if (!!i.order_id === !!i.subscription_id) throw bad("payment_target");
@@ -33,6 +39,7 @@ export async function recordPayment(c: Ctx, i: PaymentInput, key: string): Promi
 }
 /** The import path places these writes in the same batch as the new subscription. */
 export function subscriptionPayment(c: Ctx, sub: { id: string; customer_id: string } | Row, i: PaymentInput, id: string, when: number, key: string) {
+  requireManualReceipt(i);
   return [
     insert(c.env, "payments", { id, created_at: c.now, subscription_id: sub.id, customer_id: sub.customer_id,
       amount_minor: i.amount_minor, method: i.method, received_at: when, reference: i.reference, note: i.note,

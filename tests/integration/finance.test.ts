@@ -1,10 +1,20 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { assigned, complete, count, E, ok, order, rows, signIn, slot, world, type World } from "./helpers";
+import { recordPayment, subscriptionPayment } from "../../apps/worker/src/services/finance";
+import { assigned, complete, count, ctxFor, E, ok, order, rows, signIn, slot, world, type World } from "./helpers";
 let w: World; beforeAll(async () => { w = await world(); });
 const today = () => new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
 const confirmed = async (h: number, d = 1) => { const id = await order(w, { scheduled_start: slot(h, d) }); ok(await w.owner.post(`/orders/${id}/status`, { to: "confirmed" })); return id; };
 
 describe("payments", () => {
+  it("validates manual receipts before storing order payments or preparing subscription imports", async () => {
+    const c = await ctxFor(w.owner), sub = { id: "test-sub", customer_id: "test-customer" };
+    for (const amount of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, 100]) {
+      const i = { amount_minor: amount, method: amount === 100 ? "online" : "cash" };
+      const code = amount === 100 ? "payment_method_disabled" : "validation";
+      await expect(recordPayment(c, { ...i, order_id: "test-order" }, crypto.randomUUID())).rejects.toMatchObject({ code });
+      expect(() => subscriptionPayment(c, sub, i, "test-id", c.now, "test-key")).toThrow(expect.objectContaining({ code }));
+    }
+  });
   it("records a payment once however often it is submitted, and keeps payment status separate", async () => {
     const id = await confirmed(9), key = crypto.randomUUID(), b = { order_id: id, amount_minor: 3000, method: "cash" };
     const r = await Promise.all([1, 2, 3].map(() => w.owner.post("/payments", b, key))); expect(r.some((x) => x.status === 200)).toBe(true);

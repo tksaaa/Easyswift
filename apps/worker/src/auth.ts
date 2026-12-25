@@ -28,7 +28,11 @@ export async function loadActor(env: Env, userId: string): Promise<UserActor | n
   const u = await one(env, "SELECT id,name,email,locale,employee_id,must_change_password FROM users WHERE id=? AND active=1", userId);
   if (!u) return null;
   const rows = await all<{ role_id: string; permission_id: string | null }>(env, "SELECT ur.role_id, rp.permission_id FROM user_roles ur LEFT JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=?", userId);
-  return { id: u.id, name: u.name, email: u.email, locale: u.locale, employee_id: u.employee_id, must_change_password: u.must_change_password, roles: [...new Set(rows.map((r) => r.role_id))], permissions: new Set(rows.flatMap((r) => (r.permission_id ? [r.permission_id] : []))) };
+  const roles = [...new Set(rows.map(r => r.role_id))];
+  const permissions = new Set(rows.flatMap(r => r.permission_id ? [r.permission_id] : []));
+  // Apply the owner policy to sessions and to freshly loaded queue actors alike.
+  if (!roles.includes("owner")) permissions.delete("ai.approve");
+  return { id: u.id, name: u.name, email: u.email, locale: u.locale, employee_id: u.employee_id, must_change_password: u.must_change_password, roles, permissions };
 }
 export async function createSession(env: Env, userId: string, ua: string | undefined, now: number) {
   const token = randomToken();
@@ -57,7 +61,7 @@ export async function verifyAccess(env: Env, jwt: string | undefined, now: numbe
   if (parts.length !== 3) throw deny();
   let h: { alg?: string; kid?: string }, p: { iss?: string; aud?: string | string[]; exp?: number; nbf?: number; email?: string }, sig: Uint8Array;
   try { h = JSON.parse(new TextDecoder().decode(dec(parts[0]!))); p = JSON.parse(new TextDecoder().decode(dec(parts[1]!))); sig = dec(parts[2]!); } catch { throw deny(); }
-  if (h.alg !== "RS256") throw deny();
+  if (h?.alg !== "RS256" || typeof h.kid !== "string" || !h.kid || !p || typeof p !== "object") throw deny();
   const url = `${iss}/cdn-cgi/access/certs`;
   if (!jwks || jwks.url !== url || now - jwks.at > 3600_000 || (!jwks.keys.some((k) => k.kid === h.kid) && now - jwks.at > 60_000)) {
     const r = await fetcher(url); if (!r.ok) throw new ApiError(503, "access_unavailable");
@@ -67,7 +71,10 @@ export async function verifyAccess(env: Env, jwt: string | undefined, now: numbe
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sig as BufferSource, new TextEncoder().encode(`${parts[0]}.${parts[1]}`)))) throw deny();
   const s = now / 1000, aud = Array.isArray(p.aud) ? p.aud : [p.aud];
-  if (p.iss !== iss || !aud.includes(env.ACCESS_AUD) || !p.exp || p.exp <= s || (p.nbf ?? 0) > s + 60 || !p.email) throw deny();
+  if (p.iss !== iss || !aud.every(a => typeof a === "string") || !aud.includes(env.ACCESS_AUD) ||
+      typeof p.exp !== "number" || !Number.isFinite(p.exp) || p.exp <= s ||
+      (p.nbf !== undefined && (!Number.isFinite(p.nbf) || p.nbf > s + 60)) ||
+      typeof p.email !== "string" || !p.email.trim()) throw deny();
   return p.email.toLowerCase();
 }
 

@@ -1,6 +1,6 @@
 import storefront from "../../apps/worker/src/site/public";
 import { beforeAll, describe, expect, it } from "vitest";
-import { verifyAccess } from "../../apps/worker/src/auth";
+import { loadActor, verifyAccess } from "../../apps/worker/src/auth";
 import { configErrors, type Env } from "../../apps/worker/src/env";
 import { ROUTES } from "../../apps/worker/src/http";
 import { areaOf } from "../../apps/worker/src/index";
@@ -10,6 +10,17 @@ const emailOf = async (c: Client) => (await rows("SELECT email FROM users WHERE 
 const login = async (email: string, password = PASSWORD) => { const r = await raw("/api/auth/login", { method: "POST", headers: { "x-requested-with": "easyswift", "content-type": "application/json", "cf-connecting-ip": crypto.randomUUID() }, body: JSON.stringify({ email, password }) }); await r.text(); return r.headers.get("set-cookie")!; };
 
 describe("sign-in", () => {
+  it("reserves AI approval for owners even when a second role carries the permission", async () => {
+    const admin = await signIn("administrator");
+    await E.DB.prepare("INSERT INTO role_permissions(role_id,permission_id) VALUES ('administrator','ai.approve')").run();
+    try {
+      expect((await loadActor(E, admin.userId))!.permissions.has("ai.approve")).toBe(false);
+      expect(ok(await admin.get("/auth/me")).user.permissions).not.toContain("ai.approve");
+      expect((await loadActor(E, w.owner.userId))!.permissions.has("ai.approve")).toBe(true);
+    } finally {
+      await E.DB.prepare("DELETE FROM role_permissions WHERE role_id='administrator' AND permission_id='ai.approve'").run();
+    }
+  });
   it("sets a protected cookie, stores only a hash and signs out", async () => {
     const c = await login((await emailOf(await signIn("analyst"))).toUpperCase()); expect(c).toMatch(/HttpOnly/i); expect(c).toMatch(/SameSite=Strict/i);
     expect(await count("SELECT COUNT(*) n FROM sessions WHERE id=?", c.split(";")[0]!.split("=")[1]!)).toBe(0); const s = client(c.split(";")[0]); ok(await s.get("/auth/me")); ok(await s.post("/auth/logout")); expect((await s.get("/auth/me")).status).toBe(401);
@@ -77,6 +88,9 @@ describe("deployment safety", () => {
     const k = (await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"])) as CryptoKeyPair, jwk = { ...((await crypto.subtle.exportKey("jwk", k.publicKey)) as JsonWebKey), kid: "k1" };
     const make = async (p: object, h: object = { alg: "RS256", kid: "k1" }) => { const d = `${u(h)}.${u({ iss: "https://t.cloudflareaccess.com", aud: ["aud"], exp: Date.now() / 1000 + 60, email: "Owner@Example.test", ...p })}`; return `${d}.${safe(btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", k.privateKey, new TextEncoder().encode(d))))))}`; };
     const f = (async () => Response.json({ keys: [jwk] })) as unknown as typeof fetch, v = (t: string | undefined) => verifyAccess(live, t, Date.now(), f); expect(await v(await make({}))).toBe("owner@example.test");
+    for (const claims of [{ exp: "invalid" }, { nbf: "invalid" }, { email: true }, { email: " " }, { aud: ["aud", 1] }]) {
+      await expect(v(await make(claims))).rejects.toMatchObject({ code: "access_denied" });
+    }
     for (const t of [undefined, "a.b.c", await make({ aud: ["other"] }), await make({ exp: 1 }), await make({ iss: "https://evil.test" }), await make({}, { alg: "none", kid: "k1" }), (await make({})).slice(0, -12) + "AAAAAAAAAAAA"]) await expect(v(t)).rejects.toMatchObject({ code: "access_denied" });
   });
   it("serves the site as unpublished until the owner turns it on, and never leaks private pages", async () => {

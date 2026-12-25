@@ -1,4 +1,4 @@
-/** The owner alone approves what the AI agent sends or publishes and connects its accounts. "ai.approve" can be given to a custom role later. */
+/** AI approval requires both the owner role and the ai.approve permission. */
 /** Permission catalogue and the default role matrix. The backend enforces these; the UI only mirrors them. */
 export const PERMISSIONS = [
   "dashboard.read", "orders.read", "orders.write", "orders.override", "dispatch.write",
