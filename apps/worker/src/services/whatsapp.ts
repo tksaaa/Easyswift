@@ -3,6 +3,8 @@ import { normalizePhone } from "@easyswift/shared/phone";
 import { parseWebhook, whatsapp, type WaEvent, type WaHistory, type WaMessage } from "../adapters/whatsapp";
 import { ApiError, audit, bad, batch, conflict, insert, log, notFound, one, run, st, systemCtx, uid, update, type Ctx, type Row } from "../lib";
 import type { Env } from "../env";
+import { touched } from "./chats";
+import { applySync, applyUnlink, linkedAt } from "./whatsapp-sync";
 import { onCustomer, onStaff, onWithdrawn } from "./automation";
 import { storeMedia } from "./media";
 import { notice, notify } from "./notify";
@@ -26,7 +28,9 @@ export async function processWebhook(env: Env, id: string) {
   const c = systemCtx(env, w.correlation_id ?? undefined);
   try {
     const e = JSON.parse(w.payload) as WaEvent;
-    if (e.kind === "status") await applyStatus(c, e.status); else if (e.kind === "echo") await applyEcho(c, e.message); else if (e.kind === "history") await applyHistory(c, e.history); else if (e.kind === "contact") await applyContact(c, e.contact); else await applyMessage(c, e.message, e.name);
+    // Anything written before the number was linked belongs to the past, however Meta labels it: it is stored for reading and changes nothing.
+    const past = (e.kind === "message" || e.kind === "echo") && !e.message.revoke && !e.message.edit && Number(e.message.timestamp) * 1000 < (await linkedAt(env)) - 60_000 ? (e.kind === "message" ? e.message.from : e.message.to) : null;
+    if (past && "message" in e) await applyHistory(c, { with: past, messages: [e.message] }); else if (e.kind === "sync") await applySync(c, e.sync); else if (e.kind === "unlink") await applyUnlink(c, e.unlink); else if (e.kind === "status") await applyStatus(c, e.status); else if (e.kind === "echo") await applyEcho(c, e.message); else if (e.kind === "history") await applyHistory(c, e.history); else if (e.kind === "contact") await applyContact(c, e.contact); else await applyMessage(c, e.message, e.name);
     await run(env, "UPDATE webhook_events SET status='done', processed_at=?, attempts=attempts+1, error=NULL WHERE id=?", c.now, id);
     await health(env, "whatsapp", env.WHATSAPP_ADAPTER ?? "none", true, "webhook processed");
   } catch (err) {
@@ -36,8 +40,8 @@ export async function processWebhook(env: Env, id: string) {
     throw err;
   }
 }
-async function conversation(c: Ctx, phone: string, name?: string) {
-  await insert(c.env, "customers", { id: uid("cus"), name: (name || phone).slice(0, 200), phone, source: "whatsapp" }, "ON CONFLICT(phone) DO NOTHING").run();
+async function conversation(c: Ctx, phone: string, name?: string, since?: number) {
+  await insert(c.env, "customers", { id: uid("cus"), name: (name || phone).slice(0, 200), phone, ...(since ? { source: "whatsapp_history", created_at: since } : { source: "whatsapp" }) }, "ON CONFLICT(phone) DO NOTHING").run();
   const cust = (await one(c.env, "SELECT * FROM customers WHERE phone=?", phone))!;
   await insert(c.env, "conversations", { id: uid("cnv"), customer_id: cust.id, phone }, "ON CONFLICT(phone) DO NOTHING").run();
   return { cust, conv: (await one(c.env, "SELECT * FROM conversations WHERE phone=?", phone))! };
@@ -53,7 +57,7 @@ async function applyMessage(c: Ctx, m: WaMessage, name?: string) {
     await batch(c.env, [
       insert(c.env, "messages", { id: mid, created_at: c.now, conversation_id: conv.id, direction: "in", type: m.type, body: text, payload: m.location ? JSON.stringify(m.location) : null, provider_id: m.id, provider_at, status: "received" }),
       st(c.env, "UPDATE conversations SET unread=unread+1, last_message_at=?1, last_inbound_at=max(COALESCE(last_inbound_at,0),?2), last_preview=?3, status='open', updated_at=?1 WHERE id=?4", c.now, provider_at, (text ?? `[${m.type}]`).slice(0, 120), conv.id),
-      notice(c, { category: "message", permission: "whatsapp.read", link: `/whatsapp/${conv.id}`, dedupe: `msg:${conv.id}:${Math.floor(c.now / 600_000)}` }),
+      touched(c.env, conv.id), notice(c, { category: "message", permission: "whatsapp.read", link: `/whatsapp/${conv.id}`, dedupe: `msg:${conv.id}:${Math.floor(c.now / 600_000)}` }),
     ]);
   }
   const row = (await one(c.env, "SELECT id,media_id FROM messages WHERE provider_id=?", m.id))!, media = mediaOf(m);
@@ -77,16 +81,25 @@ async function applyEcho(c: Ctx, m: WaMessage) {
   if (withdrawn) return onWithdrawn(c, withdrawn);
   const phone = normalizePhone("+" + (m.to ?? "").replace(/\D/g, "")); if (!phone) return;
   const { cust, conv } = await conversation(c, phone), text = textOf(m)?.slice(0, 4096) ?? null, provider_at = Number(m.timestamp) * 1000 || c.now;
-  await batch(c.env, [insert(c.env, "messages", { id: uid("msg"), created_at: c.now, conversation_id: conv.id, direction: "out", type: m.type, body: text, provider_id: m.id, provider_at, status: "sent" }, "ON CONFLICT DO NOTHING"), st(c.env, "UPDATE conversations SET last_message_at=?, last_preview=? WHERE id=?", c.now, (text ?? `[${m.type}]`).slice(0, 120), conv.id)]);
+  await batch(c.env, [insert(c.env, "messages", { id: uid("msg"), created_at: c.now, conversation_id: conv.id, direction: "out", type: m.type, body: text, provider_id: m.id, provider_at, status: "sent" }, "ON CONFLICT DO NOTHING"), st(c.env, "UPDATE conversations SET last_message_at=?, last_preview=? WHERE id=?", c.now, (text ?? `[${m.type}]`).slice(0, 120), conv.id), touched(c.env, conv.id)]);
   const row = (await one(c.env, "SELECT id,idempotency_key FROM messages WHERE provider_id=?", m.id))!;
   if (!row.idempotency_key) await onStaff(c, { cust, conv, text, message_id: row.id, message_at: provider_at, conversation_id: conv.id }); // a message written in the office was already read when it was sent
 }
 /** Older chats shared when the phone app was connected. They are kept for reading only: an old message never creates or changes a booking. */
 async function applyHistory(c: Ctx, h: WaHistory) {
   const phone = normalizePhone("+" + h.with.replace(/\D/g, "")); if (!phone || !h.messages.length) return;
-  const { conv } = await conversation(c, phone), last = Math.max(...h.messages.map((m) => Number(m.timestamp) * 1000 || 0));
-  await batch(c.env, [...h.messages.map((m) => { const at = Number(m.timestamp) * 1000 || c.now, out = normalizePhone("+" + (m.from ?? "").replace(/\D/g, "")) !== phone; return insert(c.env, "messages", { id: uid("msg"), created_at: at, conversation_id: conv.id, direction: out ? "out" : "in", type: m.type, body: textOf(m)?.slice(0, 4096), payload: m.location ? JSON.stringify(m.location) : null, provider_id: m.id, provider_at: at, status: out ? "sent" : "received" }, "ON CONFLICT DO NOTHING"); }),
-    st(c.env, "UPDATE conversations SET last_message_at=max(COALESCE(last_message_at,0),?) WHERE id=?", last, conv.id)]);
+  const at = (m: WaMessage) => Number(m.timestamp) * 1000 || c.now, newest = h.messages.reduce((a, m) => (at(m) > at(a) ? m : a)), last = at(newest);
+  const { cust, conv } = await conversation(c, phone, undefined, Math.min(...h.messages.map(at)));
+  await batch(c.env, [...h.messages.map((m) => { const out = normalizePhone("+" + (m.from ?? "").replace(/\D/g, "")) !== phone; return insert(c.env, "messages", { id: uid("msg"), created_at: at(m), conversation_id: conv.id, direction: out ? "out" : "in", type: m.type, body: textOf(m)?.slice(0, 4096), payload: m.location ? JSON.stringify(m.location) : null, provider_id: m.id, provider_at: at(m), status: out ? "sent" : "received" },
+    "ON CONFLICT(provider_id) DO UPDATE SET type=excluded.type,body=COALESCE(excluded.body,messages.body) WHERE messages.type='media_placeholder' AND excluded.type<>'media_placeholder'"); }),
+    st(c.env, "UPDATE conversations SET last_preview=CASE WHEN ?1>=COALESCE(last_message_at,0) THEN ?2 ELSE last_preview END, last_message_at=max(COALESCE(last_message_at,0),?1) WHERE id=?3", last, (textOf(newest) ?? `[${newest.type}]`).slice(0, 120), conv.id),
+    st(c.env, "UPDATE customers SET created_at=min(created_at,?) WHERE id=? AND source='whatsapp_history'", Math.min(...h.messages.map(at)), cust.id), touched(c.env, conv.id)]);
+  if (cust.name === phone) await nameFromContacts(c, phone);
+}
+/** The address book usually arrives before the chats, so its events are looked up once the person has a chat. */
+async function nameFromContacts(c: Ctx, phone: string) {
+  const digits = phone.slice(1), e = await one(c.env, "SELECT payload FROM webhook_events WHERE provider='whatsapp' AND event_key>=? AND event_key<? AND payload IS NOT NULL ORDER BY event_key DESC LIMIT 1", `ct:${digits}:`, `ct:${digits};`);
+  if (e) await applyContact(c, (JSON.parse(e.payload) as Extract<WaEvent, { kind: "contact" }>).contact);
 }
 /** The phone's address book names people we already know. It never adds anyone, because it also holds private contacts. */
 async function applyContact(c: Ctx, x: { phone: string; name: string }) {
@@ -117,7 +130,7 @@ export async function queueMessage(c: Ctx, convId: string, i: SendInput, key: st
   const body = tpl ? tpl.body.replace(/\{\{(\d+)\}\}/g, (_: string, n: string) => params[Number(n) - 1] ?? "") : (i.text ?? null), id = uid("msg");
   try {
     await batch(c.env, [insert(c.env, "messages", { id, created_at: c.now, conversation_id: convId, direction: "out", type: tpl ? "template" : i.media_id ? "document" : "text", body, payload: JSON.stringify({ params, filename: i.filename }), template_id: tpl?.id, media_id: i.media_id, status: "queued", idempotency_key: key, author_id: c.actor.id, order_id: i.order_id }),
-      st(c.env, "UPDATE conversations SET last_message_at=?, last_preview=?, unread=0, updated_at=? WHERE id=?", c.now, (body ?? "[document]").slice(0, 120), c.now, convId), audit(c, "whatsapp.send", "conversation", convId, { type: tpl ? "template" : "message" })]);
+      st(c.env, "UPDATE conversations SET last_message_at=?, last_preview=?, unread=0, updated_at=? WHERE id=?", c.now, (body ?? "[document]").slice(0, 120), c.now, convId), touched(c.env, convId), audit(c, "whatsapp.send", "conversation", convId, { type: tpl ? "template" : "message" })]);
   } catch (error) {
     // Another consumer can win between the read and the atomic batch.
     // Return its receipt so a retry cannot mark a queued recipient skipped.

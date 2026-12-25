@@ -17,7 +17,8 @@ import { OUTPUT, schemaOf, TOOLS, toolsFor, type ToolCtx } from "./tools";
 
 /*
  * A task starts only when a signed-in person sends a message or presses retry. The queue carries it on after that, with that person's current permissions,
- * and it ends in one of the closed states. Nothing in this file, in the cron jobs or in a tool can start a new one.
+ * and it ends in one of the closed states. Nothing in this file or in a tool can start a new one.
+ * One task is asked for earlier than it runs: the owner's press on the WhatsApp connect screen, which says so, asks for a single analysis once the chats have arrived (whatsapp-sync.ts).
  */
 const OPEN = "('created','planning','running','waiting_approval','executing','verifying')", SLICE = 8 * 60_000, LEASE = 12 * 60_000, MAX_CALLS = 40, OUT_CHARS = 12_000;
 export interface Start { conversation_id?: string | null; text: string; attachments?: string[]; model?: string | null; web?: boolean; key: string; retry_of?: string | null; language?: "ar" | "en" }

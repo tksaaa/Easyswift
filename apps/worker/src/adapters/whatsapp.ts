@@ -60,14 +60,24 @@ export const verifySignature = async (secret: string | undefined, body: string, 
 export interface WaMessage { id: string; from: string; timestamp: string; type: string; text?: { body: string }; location?: { latitude: number; longitude: number; name?: string; address?: string }; image?: WaMedia; document?: WaMedia; audio?: WaMedia; video?: WaMedia; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } }; button?: { text: string }; to?: string; revoke?: { original_message_id: string }; edit?: { original_message_id: string } }
 export interface WaHistory { with: string; messages: WaMessage[] }
 interface WaMedia { id: string; mime_type?: string; caption?: string }
-export type WaEvent = { key: string; kind: "message" | "echo"; name?: string; message: WaMessage } | { key: string; kind: "history"; history: WaHistory } | { key: string; kind: "contact"; contact: { phone: string; name: string } } | { key: string; kind: "status"; status: { id: string; status: string; timestamp: string; errors?: { code: number }[] } };
+export type WaEvent = { key: string; kind: "message" | "echo"; name?: string; message: WaMessage } | { key: string; kind: "history"; history: WaHistory } | { key: string; kind: "contact"; contact: { phone: string; name: string } } | { key: string; kind: "sync"; sync: { progress: number | null; declined?: boolean } } | { key: string; kind: "unlink"; unlink: { account: string; at: number | null } } | { key: string; kind: "status"; status: { id: string; status: string; timestamp: string; errors?: { code: number }[] } };
 /** Splits a delivery into independent events, each with the key that makes processing it twice harmless. */
 export function parseWebhook(p: unknown, phoneNumberId: string | undefined): WaEvent[] {
-  const out: WaEvent[] = [], root = p as { object?: string; entry?: { changes?: { field?: string; value?: Record<string, unknown> }[] }[] };
+  const out: WaEvent[] = [], root = p as { object?: string; entry?: { id?: string; time?: number; changes?: { field?: string; value?: Record<string, unknown> }[] }[] };
   if (root?.object !== "whatsapp_business_account" || !Array.isArray(root.entry)) return out;
   for (const e of root.entry) for (const ch of e.changes ?? []) {
-    const v = (ch.value ?? {}) as { metadata?: { phone_number_id?: string }; contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: WaMessage[]; statuses?: { id: string; status: string; timestamp: string; errors?: { code: number }[] }[]; message_echoes?: WaMessage[]; history?: { threads?: { id?: string; context?: { wa_id?: string }; messages?: WaMessage[] }[] }[]; state_sync?: { type?: string; action?: string; contact?: { full_name?: string; first_name?: string; phone_number?: string }; metadata?: { timestamp?: string } }[] };
+    const v = (ch.value ?? {}) as { metadata?: { phone_number_id?: string }; contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: WaMessage[]; statuses?: { id: string; status: string; timestamp: string; errors?: { code: number }[] }[]; message_echoes?: WaMessage[]; event?: string; waba_info?: { waba_id?: string }; history?: { metadata?: { phase?: number; chunk_order?: number; progress?: number }; errors?: { code?: number }[]; threads?: { id?: string; context?: { wa_id?: string }; messages?: WaMessage[] }[] }[]; state_sync?: { type?: string; action?: string; contact?: { full_name?: string; first_name?: string; phone_number?: string }; metadata?: { timestamp?: string } }[] };
+    if (ch.field === "account_update") { // the owner disconnected the platform from the phone app; this event names the account, not the number
+      const account = v.waba_info?.waba_id ?? e.id; if (v.event === "PARTNER_REMOVED" && account) out.push({ key: `unlink:${account}:${e.time ?? ""}`, kind: "unlink", unlink: { account, at: e.time ? e.time * 1000 : null } }); continue;
+    }
     if (phoneNumberId && v.metadata?.phone_number_id !== phoneNumberId) continue;
+    if (ch.field === "history") { // photos of old chats arrive on their own, shaped like live messages. They are still old and must never be acted on.
+      for (const m of [...(v.messages ?? []), ...(v.message_echoes ?? [])]) { const who = v.messages?.includes(m) ? m.from : (m.to ?? v.contacts?.[0]?.wa_id); if (m.id && who) out.push({ key: `hist:${m.id}:${m.type}`, kind: "history", history: { with: who, messages: [m] } }); }
+      for (const h of v.history ?? []) {
+        const x = h.metadata, declined = !!h.errors?.length && !h.threads?.length; if (x || declined) out.push({ key: `hsync:${declined ? "declined" : `${x!.phase}:${x!.chunk_order}:${x!.progress}`}:${h.threads?.[0]?.messages?.[0]?.id ?? ""}`, kind: "sync", sync: { progress: x?.progress ?? null, ...(declined ? { declined } : {}) } });
+      }
+      delete v.messages; delete v.message_echoes;
+    }
     for (const m of v.messages ?? []) if (m.id && m.from) out.push({ key: `msg:${m.id}`, kind: "message", name: v.contacts?.find((c) => c.wa_id === m.from)?.profile?.name, message: m });
     for (const m of v.message_echoes ?? []) { // sent from the phone app while coexisting
       const to = m.to ?? v.contacts?.[0]?.wa_id; if (m.id && (to || m.revoke || m.edit)) out.push({ key: `echo:${m.id}`, kind: "echo", message: { ...m, to } });
@@ -75,7 +85,7 @@ export function parseWebhook(p: unknown, phoneNumberId: string | undefined): WaE
     for (const h of v.history ?? []) for (const t of h.threads ?? []) for (let i = 0, who = t.context?.wa_id ?? t.id; who && i < (t.messages?.length ?? 0); i += 40) { // small parts, so one long chat cannot hold up the rest
       const messages = t.messages!.slice(i, i + 40).filter((m) => m.id); if (messages.length) out.push({ key: `hist:${messages[0]!.id}:${messages.length}`, kind: "history", history: { with: who, messages } });
     }
-    for (const x of v.state_sync ?? []) { const phone = x.contact?.phone_number, name = (x.contact?.full_name || x.contact?.first_name)?.trim(); if (x.type === "contact" && x.action === "add" && phone && name) out.push({ key: `ct:${phone}:${x.metadata?.timestamp ?? ""}`, kind: "contact", contact: { phone, name } }); }
+    for (const x of v.state_sync ?? []) { const phone = x.contact?.phone_number, name = (x.contact?.full_name || x.contact?.first_name)?.trim(); if (x.type === "contact" && x.action === "add" && phone && name) out.push({ key: `ct:${phone.replace(/\D/g, "")}:${x.metadata?.timestamp ?? ""}`, kind: "contact", contact: { phone, name } }); }
     for (const s of v.statuses ?? []) if (s.id && s.status) out.push({ key: `st:${s.id}:${s.status}`, kind: "status", status: s });
   }
   return out;

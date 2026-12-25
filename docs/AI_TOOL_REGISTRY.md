@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:generate`. Do not edit by hand. Source:
 
 Every tool has a strict input schema, needs `ai.use` plus the permissions shown, and runs as the person who asked. A tool the person may not use is not offered to the model, and is refused if the model asks for it anyway. There is no tool for SQL, shell commands, files on a server, arbitrary addresses or Cloudflare.
 
-## Tools (66)
+## Tools (67)
 
 | Kind | Meaning |
 |---|---|
@@ -34,6 +34,7 @@ Every tool has a strict input schema, needs `ai.use` plus the permissions shown,
 | `get_team_availability` | Which teams are on, who is available, and their load on a day. | read | workforce.read |  | — |
 | `get_employee_performance` | Compares employees by completed visits, time and rating. | read | workforce.read, analytics.read |  | — |
 | `get_service_performance` | Which services sell most. | read | analytics.read |  | — |
+| `get_whatsapp_insights` | What customers write on WhatsApp, read by fixed rules: requests, price questions without a booking, services asked for, busy hours, regulars gone quiet, chats waiting for a reply and reply time. Totals only, no names or message text. These are not recorded sales. | read | whatsapp.read |  | — |
 | `get_demand_pattern` | Busiest weekdays in the last 90 days and a forecast. | read | analytics.read |  | — |
 | `get_service_catalog` | Current services, prices and subscription plans. The only source for prices. | read | catalog.read |  | — |
 | `get_business_configuration` | Hours, wash time, area rule, VAT and other rules from the settings. | read |  |  | — |

@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { open, seal } from "../ai/vault";
 import type { Env } from "../env";
-import { ApiError, audit, can, conflict, guard, guarded, one, run, sha256, st, type Ctx } from "../lib";
+import { ApiError, audit, batch, can, conflict, guard, guarded, one, run, sha256, st, type Ctx } from "../lib";
+import { enqueue } from "./jobs";
+import { clean, SYNC_WINDOW, syncStatus } from "./whatsapp-sync";
 import { getSettings } from "./settings";
 
 const digits = /^\d{1,32}$/;
@@ -42,7 +44,7 @@ export async function signupStatus(c: Ctx) {
   if (e.WHATSAPP_ADAPTER === "meta") return { state: "configured" } as const;
   if (!signupEnabled(e)) return { state: "setup" } as const;
   const r = await one(e, "SELECT verified,linked_at FROM whatsapp_link WHERE id='business' AND app_id=?", e.WHATSAPP_APP_ID!);
-  if (r?.linked_at) return { state: "configured" } as const;
+  if (r?.linked_at) return { state: "configured", sync: await syncStatus(c) } as const;
   if (!r || r.verified !== await verified(e)) return { state: "webhook" } as const;
   return { state: "ready", appId: e.WHATSAPP_APP_ID!, configId: e.WHATSAPP_SIGNUP_CONFIG_ID!, version: version(e) } as const;
 }
@@ -95,10 +97,11 @@ export async function finishSignup(c: Ctx, session: string, input: z.infer<typeo
     if (!(await one(c.env, "SELECT 1 FROM whatsapp_link WHERE id='business' AND attempt_hash=?", lock))) throw conflict("invalid_state");
     z.object({ success: z.literal(true) }).parse(await graph(input.waba + "/subscribed_apps", { method: "POST", headers }));
     await guarded(c.env, [guard(c.env, "SELECT 1 FROM whatsapp_link WHERE id='business' AND attempt_hash=? AND credential IS NULL", lock)], [
-      st(c.env, `UPDATE whatsapp_link SET attempt_hash=NULL,expires_at=NULL,credential=?,phone_id=?,waba_id=?,linked_at=?
-        WHERE id='business'`, credential, phone, input.waba, c.now),
+      st(c.env, `UPDATE whatsapp_link SET attempt_hash=NULL,expires_at=NULL,credential=?,phone_id=?,waba_id=?,linked_at=?,linked_by=?,${clean}
+        WHERE id='business'`, credential, phone, input.waba, c.now, c.actor.id),
       audit(c, "whatsapp.subscribed", "whatsapp", "business"),
     ]);
+    await enqueue(c, "wa_sync", {}, `wa_sync:${c.now}`); // the number is linked even if this waits; the sweep picks it up
     return { state: "configured" };
   } catch (e) {
     await run(c.env, "UPDATE whatsapp_link SET attempt_hash=NULL,expires_at=NULL WHERE id='business' AND attempt_hash=?", lock);
@@ -106,4 +109,12 @@ export async function finishSignup(c: Ctx, session: string, input: z.infer<typeo
     // Graph responses and authorization codes must never reach logs or the browser.
     throw e instanceof ApiError ? e : new ApiError(502, "whatsapp_signup_failed");
   }
+}
+/** Meta accepts each request once and only within a day of linking, so this repeats only what failed. */
+export async function retrySync(c: Ctx) {
+  owner(c);
+  if (!(await run(c.env, `UPDATE whatsapp_link SET sync_error=NULL,contacts_state=CASE WHEN contacts_state='failed' THEN NULL ELSE contacts_state END,history_state=CASE WHEN history_state='failed' THEN NULL ELSE history_state END
+    WHERE id='business' AND credential IS NOT NULL AND linked_at>? AND (contacts_state IS NULL OR contacts_state='failed' OR history_state IS NULL OR history_state='failed')`, c.now - SYNC_WINDOW))) throw conflict("whatsapp_sync_closed");
+  await batch(c.env, [audit(c, "whatsapp.sync_requested", "whatsapp", "business")]);
+  await enqueue(c, "wa_sync");
 }

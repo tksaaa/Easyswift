@@ -37,6 +37,7 @@ Audit baseline is 81909f0 plus the previous uncommitted AI implementation. The t
 | Encrypted provider keys | Done | Integration | `CREDENTIALS_KEY` |
 | Import, CSV and Excel | Done | Integration, browser | Owner's files |
 | Office look: depth, 3D yard on the home page, phone dock | Released 25 December 2026 | Browser, viewed in four themes | — |
+| After linking WhatsApp: contacts, old chats, chat insights, first analysis | Built, not released | Unit, integration, browser; invented events and a stand-in for Meta | Meta app through a Tech Provider, secrets |
 | Public site, four themes | Done | Browser | Content, publishing |
 | Backup and restore | Done | Integration, local drill | Drill on Cloudflare |
 | Security audit of 24 December 2026 | Fixed and released | Unit, integration, browser | [Owner's steps](security/OWNER_SECURITY_ACTIONS.md) |
@@ -47,7 +48,7 @@ Audit baseline is 81909f0 plus the previous uncommitted AI implementation. The t
 - Steps sent late from a crew phone carry the time they arrived.
 - The browser video needs the tab to stay open.
 - Email delivery of reports and alerts is not built.
-- History import and contact names for WhatsApp coexistence are built but were never tried with Meta.
+- The request for old chats, their import and contact names for WhatsApp coexistence are built but were never tried with Meta.
 - Equipment is not part of crew scoring.
 - Photos have no second copy.
 - District figures use the nearest point, not real boundaries.

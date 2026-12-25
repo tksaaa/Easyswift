@@ -67,6 +67,8 @@ it("accepts only the configured Coexistence phone, seals the token, and consumes
   const final = await payload();
   expect(await finishSignup(c, "first", final, graph)).toEqual({ state: "configured" });
   await expect(finishSignup(c, "first", final, graph)).rejects.toMatchObject({ status: 409 });
+  expect(await rows("SELECT COUNT(*) n FROM background_jobs WHERE kind='wa_sync'")).toEqual([{ n: 1 }]);
+  expect(await signupStatus(c)).toMatchObject({ state: "configured", sync: { contacts: null, history: null, analysis: null, can_retry: false } });
   expect((await withWhatsApp(env)).WHATSAPP_PHONE_NUMBER_ID).toBe("6789");
   expect((await withWhatsApp(env)).WHATSAPP_ACCESS_TOKEN).toBe("isolated-graph-token");
   expect(JSON.stringify(await rows("SELECT * FROM whatsapp_link"))).not.toContain("isolated-graph-token");

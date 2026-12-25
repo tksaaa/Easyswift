@@ -6,7 +6,8 @@ import { id, idem, pageQ, router, type App } from "../http";
 import { all, type Ctx, log, ApiError, audit, bad, batch, insert, like, notFound, one, rateLimit, readLimited, run, st, timingSafeEqual, uid } from "../lib";
 import { assistConversation } from "../services/ai";
 import { onStaff } from "../services/automation";
-import { finishSignup, noteVerification, signupEnabled, signupResult, signupStatus, startSignup } from "../services/whatsapp-connect";
+import { chatInsights, SPANS } from "../services/chats";
+import { finishSignup, noteVerification, retrySync, signupEnabled, signupResult, signupStatus, startSignup } from "../services/whatsapp-connect";
 import { acceptWebhook, queueMessage, windowOpen } from "../services/whatsapp";
 
 export const webhooks = new Hono<App>();
@@ -40,6 +41,8 @@ export const wa = router();
 wa.get("/whatsapp/connect", { perm: "settings.write", summary: "Owner only: WhatsApp Business app onboarding readiness", query: z.object({}) }, c => signupStatus(c));
 wa.post("/whatsapp/connect/start", { perm: "settings.write", summary: "Start one owner-bound WhatsApp signup", body: z.object({}) }, (c, { http }) => startSignup(c, http.get("session")));
 wa.post("/whatsapp/connect/finish", { perm: "settings.write", summary: "Verify the configured business number and subscribe to Meta events", body: signupResult }, (c, { http, body }) => finishSignup(c, http.get("session"), body));
+wa.post("/whatsapp/connect/sync", { perm: "settings.write", summary: "Owner only: ask Meta again for old chats when the first request failed", body: z.object({}) }, c => retrySync(c));
+wa.get("/whatsapp/insights", { perm: "whatsapp.read", summary: "What customers ask for in the chats, read by fixed rules", query: z.object({ days: z.coerce.number().int().refine((n) => (SPANS as readonly number[]).includes(n)).default(90) }) }, (c, { query }) => chatInsights(c, query.days));
 const r = wa, text = (n: number) => z.string().trim().max(n);
 r.get("/conversations", { perm: "whatsapp.read", summary: "Inbox", query: pageQ.extend({ status: z.enum(["open", "pending", "closed"]).optional(), filter: z.enum(["unread", "mine", "unassigned"]).optional() }) }, async (c, { query: f }) => {
   const w = ["1=1"], a: (string | null)[] = [];

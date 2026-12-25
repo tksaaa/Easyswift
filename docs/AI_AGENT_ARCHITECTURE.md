@@ -62,6 +62,8 @@ The model's private reasoning is never shown or stored. The screen shows the ste
 
 The five-minute timer only finishes work a person started: it resumes a task whose worker stopped, sends an already approved action again if the queue lost it, checks on a video being made, and expires old requests. It cannot create a task, campaign, post or report. A test runs the timers with an empty queue and checks that nothing appears.
 
+One task runs later than it was asked for. Pressing "Continue with Meta" on the WhatsApp connect screen asks for a single analysis once the old chats have arrived; the screen says so before the press. It runs once per link, with the permissions the owner has at that moment. It uses the built-in analyst unless the owner connected a model and gave it a budget. See [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md).
+
 ## If something fails
 
 | Failure | Result |

@@ -15,6 +15,7 @@ import { createOrder } from "./orders";
 import { generateReport, runSchedules } from "./reports";
 import { flagOn, getSettings } from "./settings";
 import { deliver, processWebhook, queueMessage } from "./whatsapp";
+import { chatJobs, requestSync, startChatJob } from "./whatsapp-sync";
 import { whatsapp } from "../adapters/whatsapp";
 import { customersInSegment } from "./analytics";
 
@@ -28,6 +29,7 @@ export async function enqueue(c: Ctx, kind: string, payload: Row = {}, dedupe?: 
 const AI: Partial<Record<JobMessage["kind"], (env: Env, id: string) => Promise<unknown>>> = { ai_task: runTask, ai_approval: executeApproval, ai_media: runMedia, ai_publish: (env, id) => (id.startsWith("aic_") ? runCampaign(env, id) : runPublication(env, id)) };
 const HANDLERS: Record<string, (c: Ctx, p: Row) => Promise<unknown>> = {
   backup: (c) => backup(c.env, c.now), aggregate: (c, p) => aggregate(c, p.day), report: (c, p) => generateReport(c, p.kind, p.language, { dedupe: p.dedupe }), campaign: (c, p) => sendCampaign(c, p.id), documents: (c, p) => issueDocuments(c, p.order_id, p.payment_id),
+  wa_sync: (c) => requestSync(c), chats: (c) => chatJobs(c),
 };
 async function runJob(env: Env, id: string) {
   const j = await one(env, "SELECT * FROM background_jobs WHERE id=?", id); if (!j || j.status === "done" || j.status === "dead") return;
@@ -55,7 +57,7 @@ export async function sweep(c: Ctx) {
   if (msgs.length) await c.env.JOBS.sendBatch(msgs.slice(0, 100));
   // stuck mid-send: it may have gone out, so mark it for a person rather than sending twice
   await run(c.env, "UPDATE messages SET status='failed', error='delivery_unknown' WHERE status='sending' AND created_at<?", c.now - 15 * 60_000);
-  await expireApprovals(c); await resumeTasks(c); await resendCampaigns(c);
+  await expireApprovals(c); await resumeTasks(c); await resendCampaigns(c); await startChatJob(c);
   return msgs.length;
 }
 export async function watch(c: Ctx) {

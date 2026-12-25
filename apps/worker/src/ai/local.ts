@@ -12,6 +12,7 @@ const period = (g: string): Period => (/امس|yesterday/.test(g) ? "yesterday" 
 const t = (name: string, args: Record<string, unknown> = {}) => ({ name, args }), title = (raw: string) => raw.replace(/\s+/g, " ").trim().slice(0, 80);
 const OFFER = (g: string) => (/اشتراك|باق|subscri|monthly package|plan/.test(g) ? "اشتراك" : undefined);
 const RULES: Rule[] = [
+  [/^(?!.*(حمله|campaign)).*(?:(حلل|تحليل|لخص|ملخص|analy[sz]e|summari[sz]e|insight).*(محادث|واتساب|واتس|whatsapp|chats?\b)|(محادث|واتساب|whatsapp|chats?\b).*(تحليل|ملخص|analysis|insight))/, (g) => [t("get_whatsapp_insights", { days: /180|6 (اشهر|شهور|months)|سته|six months|السنه|year/.test(g) ? 180 : /شهر|30|month/.test(g) ? 30 : 90 })]],
   [/(انشر|نشر|publish|post it).*(تيك ?توك|tiktok)/, (_g, x) => (x.last_project ? [t("publish_approved_tiktok_content", { project_id: x.last_project.id })] : [])],
   [/(انشر|نشر|publish|post it).*(انستغرام|انستقرام|انستا|instagram)/, (g, x) => (x.last_project ? [t("publish_approved_instagram_content", { project_id: x.last_project.id, account: /easy\.swiftae/.test(g) ? "easy.swiftae" : "easyswift.ae" })] : [])],
   [/فيديو|ريلز|video|reel/, (g, _x, raw) => { const n = Number(g.match(/(\d{1,2})\s*(ثاني|ثواني|sec|s\b|-second)/)?.[1] ?? 15); return [t("generate_storyboard", { title: title(raw), seconds: Math.min(60, Math.max(6, n)), ...(OFFER(g) ? { offer: OFFER(g) } : {}) })]; }],

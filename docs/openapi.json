@@ -26452,6 +26452,90 @@
     }
    }
   },
+  "/api/whatsapp/connect/sync": {
+   "post": {
+    "summary": "Owner only: ask Meta again for old chats when the first request failed",
+    "tags": [
+     "whatsapp"
+    ],
+    "x-permission": "settings.write",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/whatsapp/insights": {
+   "get": {
+    "summary": "What customers ask for in the chats, read by fixed rules",
+    "tags": [
+     "whatsapp"
+    ],
+    "x-permission": "whatsapp.read",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "schema": {
+       "default": 90,
+       "type": "integer",
+       "minimum": -9007199254740991,
+       "maximum": 9007199254740991
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/conversations": {
    "get": {
     "summary": "Inbox",

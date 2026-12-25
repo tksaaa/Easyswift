@@ -1,8 +1,8 @@
 # Database schema
 
-Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql, 0009_whatsapp_first.sql, 0010_live_sync.sql, 0011_hesitant_leopardon.sql).
+Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql, 0009_whatsapp_first.sql, 0010_live_sync.sql, 0011_hesitant_leopardon.sql, 0012_chunky_blackheart.sql).
 
-Cloudflare D1 (SQLite). 131 tables, 140 indexes, 44 triggers.
+Cloudflare D1 (SQLite). 132 tables, 141 indexes, 44 triggers.
 
 - Money columns end in `_minor` and hold whole fils. Percentages end in `_bp` and hold basis points.
 - Time columns hold Unix milliseconds; day columns (`day`, `*_on`) hold Dubai calendar days as text.
@@ -597,6 +597,24 @@ Indexes: attr_order_uq (order_id) unique.
 | notes | text |  |  |
 
 Indexes: camp_code_uq (tracking_code) unique.
+
+### chat_facts
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| conversation_id (key) | text | yes | conversations.id |
+| rev | integer | yes |  |
+| read_rev | integer | yes |  |
+| read_at | integer |  |  |
+| inbound | integer | yes |  |
+| outbound | integer | yes |  |
+| first_at | integer |  |  |
+| last_at | integer |  |  |
+| waiting_since | integer |  |  |
+| marks | text | yes |  |
+| replies | text | yes |  |
+
+Indexes: chat_unread_ix (rev).
 
 ### closures
 
@@ -2243,6 +2261,13 @@ Indexes: wa_acc_uq (phone_number_id) unique.
 | phone_id | text |  |  |
 | waba_id | text |  |  |
 | credential | text |  |  |
+| linked_by | text |  |  |
+| contacts_state | text |  |  |
+| history_state | text |  |  |
+| history_progress | integer | yes |  |
+| history_at | integer |  |  |
+| sync_error | text |  |  |
+| analysis_task | text |  |  |
 
 ### work_breaks
 

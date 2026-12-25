@@ -1,13 +1,14 @@
-import { CircleCheck, RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
+import { CircleAlert, CircleCheck, Clock, RefreshCw, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
-import { Btn, Load, Note } from "../components/ui";
-import { api, ApiErr, useApi } from "../lib/api";
+import { Btn, btn, Load, Note } from "../components/ui";
+import { api, ApiErr, useAction, useApi } from "../lib/api";
 import { useI18n, type Key } from "../lib/i18n";
 import { useSession } from "../lib/session";
 
 type Ready = { state: "ready"; appId: string; configId: string; version: string };
-type Status = Ready | { state: "setup" | "webhook" | "configured" };
+interface Sync { contacts: string | null; history: string | null; progress: number; error: string | null; chats: number; unread: number; analysis: string | null; conversation_id: string | null; can_retry: boolean }
+type Status = Ready | { state: "setup" | "webhook" | "configured"; sync?: Sync };
 type Facebook = {
   init: (options: object) => void;
   login: (cb: (r: { authResponse?: { code?: string } }) => void, options: object) => void;
@@ -53,6 +54,30 @@ function launch(fb: Facebook, config: Ready): Promise<void> {
   });
 }
 
+/** What follows the link, read from the server. Nothing here is shown as done before Meta or the server says so. */
+function Progress({ s, refresh }: { s: Sync; refresh: () => void }) {
+  const i = useI18n(), retry = useAction(() => api.post(endpoint + "/sync"), { done: refresh }), code = s.error ?? "—";
+  const state = (v: string | null) => i.t(v === null ? "linkwa.v_waiting" : v === "failed" ? "linkwa.v_failed" : v === "receiving" ? "linkwa.v_receiving" : v === "done" ? "linkwa.v_done" : v === "declined" ? "linkwa.v_declined" : "linkwa.v_requested", { n: s.progress, code });
+  const analysis: Key = s.analysis === null ? "linkwa.v_waiting" : s.analysis === "completed" ? "linkwa.v_completed" : s.analysis === "skipped" ? "linkwa.v_skipped" : ["failed", "cancelled"].includes(s.analysis) ? "linkwa.v_stopped" : "linkwa.v_started";
+  const steps: [Key, string, "ok" | "bad" | "wait"][] = [
+    ["linkwa.s_live", i.t("linkwa.v_live"), "ok"],
+    ["linkwa.s_contacts", state(s.contacts), s.contacts === "failed" ? "bad" : s.contacts ? "ok" : "wait"],
+    ["linkwa.s_history", state(s.history), s.history === "done" ? "ok" : s.history === "failed" || s.history === "declined" ? "bad" : "wait"],
+    ["linkwa.s_read", s.unread ? i.t("linkwa.v_left", { n: s.unread }) : s.chats ? i.t("linkwa.v_read", { n: s.chats }) : i.t("linkwa.v_waiting"), !s.unread && s.chats ? "ok" : "wait"],
+    ["linkwa.s_analysis", i.t(analysis), s.analysis === "completed" ? "ok" : analysis === "linkwa.v_skipped" || analysis === "linkwa.v_stopped" ? "bad" : "wait"],
+  ];
+  return <div className="grid gap-4">
+    <ol className="grid divide-y divide-line rounded-xl border border-line">{steps.map(([k, text, v]) => { const Icon = v === "ok" ? CircleCheck : v === "bad" ? CircleAlert : Clock; return <li key={k} className="flex items-start gap-3 px-4 py-3">
+      <Icon size={18} aria-hidden className={v === "ok" ? "mt-0.5 shrink-0 text-good" : v === "bad" ? "mt-0.5 shrink-0 text-bad" : "mt-0.5 shrink-0 text-mute"} />
+      <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-4"><span className="font-semibold">{i.t(k)}</span><span className="text-mute">{text}</span></span></li>; })}</ol>
+    {s.history === "receiving" && <div role="progressbar" aria-valuenow={s.progress} aria-valuemin={0} aria-valuemax={100} aria-label={i.t("linkwa.s_history")} className="h-2 overflow-hidden rounded-full bg-sunk"><div className="h-full rounded-full bg-brand" style={{ width: `${s.progress}%` }} /></div>}
+    <div className="flex flex-wrap gap-2">
+      <a href="/app/whatsapp/insights" className={btn("primary")}><Sparkles size={16} aria-hidden />{i.t("nav.chat_insights")}</a>
+      {s.conversation_id && <a href={`/app/ai/c/${s.conversation_id}`} className={btn()}>{i.t("linkwa.open_analysis")}</a>}
+      {s.can_retry && <Btn busy={retry.busy} onClick={() => retry.run()}>{i.t("linkwa.retry")}</Btn>}
+    </div></div>;
+}
+
 function Signup({ config, refresh }: { config: Ready; refresh: () => void }) {
   const i = useI18n(), [sdk, setSdk] = useState<Facebook>(), [busy, setBusy] = useState(false), [error, setError] = useState<Key>();
   useEffect(() => {
@@ -78,6 +103,7 @@ function Signup({ config, refresh }: { config: Ready; refresh: () => void }) {
     finally { setBusy(false); }
   };
   return <>
+    <Note>{i.t("linkwa.next")} {i.t("linkwa.share")}</Note>
     <Btn kind="primary" busy={busy} disabled={!sdk} onClick={connect}>{i.t(busy ? "linkwa.wait" : "linkwa.continue")}</Btn>
     {error && <Note tone="warn">{i.t(error)}</Note>}
   </>;
@@ -86,7 +112,7 @@ function Signup({ config, refresh }: { config: Ready; refresh: () => void }) {
 export default function WhatsAppConnect() {
   const i = useI18n(), session = useSession(), owner = session.user.roles.includes("owner");
   const q = useApi<Status>(owner ? endpoint : null, undefined, {
-    refetchInterval: query => query.state.data?.state === "ready" ? 8000 : false,
+    refetchInterval: query => query.state.data?.state === "ready" || (query.state.data?.state === "configured" && query.state.data.sync) ? 8000 : false,
   });
   if (!owner) return <main className="p-6">{i.t("linkwa.owner")}</main>;
   const link = new URL("/app/whatsapp/connect?phone=1", location.origin).href;
@@ -108,6 +134,7 @@ export default function WhatsAppConnect() {
           <span>{i.t("linkwa.callback")}</span>
           <code dir="ltr" className="select-all rounded-lg bg-sunk p-3 [overflow-wrap:anywhere]">https://easyswift.online/api/webhooks/whatsapp</code>
         </div>}
+        {data.state === "configured" && data.sync && <Progress s={data.sync} refresh={() => void q.refetch()} />}
         {data.state === "ready" && <Signup config={data} refresh={() => void q.refetch()} />}
         <Btn icon={<RefreshCw size={16} />} busy={q.isFetching} onClick={() => void q.refetch()}>{i.t("linkwa.refresh")}</Btn>
       </div>

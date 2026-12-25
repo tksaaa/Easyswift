@@ -11,7 +11,7 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 - Money is whole fils (1 AED = 100). Times are Unix milliseconds. Days are `YYYY-MM-DD` in Asia/Dubai.
 - Errors look like `{ "error": "code", "detail": …, "correlation_id": "…" }`. 401 not signed in, 403 not allowed, 404 not found, 409 conflict, 422 invalid fields, 429 slow down.
 
-## Endpoints (378)
+## Endpoints (380)
 
 "session" means any signed-in person. "public" means no session; those endpoints protect themselves in other ways (signature, one-time token, rate limit).
 
@@ -636,6 +636,8 @@ Generated from the route table by `npm run docs:generate`. Do not edit by hand. 
 | GET | `/api/whatsapp/connect` | settings.write | Owner only: WhatsApp Business app onboarding readiness |
 | POST | `/api/whatsapp/connect/start` | settings.write | Start one owner-bound WhatsApp signup |
 | POST | `/api/whatsapp/connect/finish` | settings.write | Verify the configured business number and subscribe to Meta events |
+| POST | `/api/whatsapp/connect/sync` | settings.write | Owner only: ask Meta again for old chats when the first request failed |
+| GET | `/api/whatsapp/insights` | whatsapp.read | What customers ask for in the chats, read by fixed rules |
 | GET | `/api/whatsapp/agents` | whatsapp.read | People who can take conversations |
 
 ## Default roles

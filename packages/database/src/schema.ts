@@ -50,6 +50,9 @@ export const settings = sqliteTable("settings", { key: id(), value: text().notNu
 export const whatsapp_link = sqliteTable("whatsapp_link", {
   id: id(), app_id: text().notNull(), verified: text().notNull(), verified_at: ts(),
   attempt_hash: text(), expires_at: integer(), linked_at: integer(), phone_id: text(), waba_id: text(), credential: text(),
+  // what happened after linking: Meta shares the address book and the last six months of chats once
+  linked_by: text(), contacts_state: text(), history_state: text(), // requested | receiving | done | declined | failed; null while not asked yet
+  history_progress: num(), history_at: integer(), sync_error: text(), analysis_task: text(), // the one first analysis the owner asked for by linking
 });
 export const feature_flags = sqliteTable("feature_flags", { key: id(), enabled: flag(0), updated_at: ts(), updated_by: text() });
 export const audit_logs = sqliteTable("audit_logs", {
@@ -294,6 +297,11 @@ export const messages = sqliteTable("messages", {
   status: text().notNull().default("received"), // received | queued | sending | sent | delivered | read | failed
   error: text(), attempts: num(), author_id: text(), provider_at: integer(), order_id: text(),
 }, (t) => [uniqueIndex("msg_provider_uq").on(t.provider_id), uniqueIndex("msg_idem_uq").on(t.idempotency_key), index("msg_conv_ix").on(t.conversation_id, t.created_at), index("msg_status_ix").on(t.status)]);
+/** What fixed rules read in each chat: moments and counts, never message text. A chat is read again when rev moves past read_rev. */
+export const chat_facts = sqliteTable("chat_facts", {
+  conversation_id: text().primaryKey().references(() => conversations.id, { onDelete: "cascade" }), rev: num(1), read_rev: num(), read_at: integer(),
+  inbound: num(), outbound: num(), first_at: integer(), last_at: integer(), waiting_since: integer(), marks: text().notNull().default("[]"), replies: text().notNull().default("[]"),
+}, (t) => [index("chat_unread_ix").on(t.rev).where(sql`${t.rev} > ${t.read_rev}`)]);
 export const message_events = sqliteTable("message_events", {
   id: id(), at: ts(), message_id: fk(() => messages.id).notNull(), status: text().notNull(), provider_at: integer(), detail: text(),
 }, (t) => [uniqueIndex("msg_event_uq").on(t.message_id, t.status)]);
