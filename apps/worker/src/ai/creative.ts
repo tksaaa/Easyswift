@@ -76,7 +76,9 @@ export const addAsset = async (c: Ctx, p: Row, a: { kind: string; media_id: stri
 };
 
 /* ── Poster: the logo file is placed as it is, and every word is set by us, not drawn by a model ── */
-let ready: Promise<void> | null = null;
+// A request must not wait for another request's promise, so each one that arrives early loads the renderer itself.
+let ready = false;
+const load = async () => { if (ready) return; try { await initWasm(resvgWasm as unknown as WebAssembly.Module); } catch (e) { if (!/already initialized/i.test(String(e))) throw e; } ready = true; };
 const esc = (s: string) => s.replace(/[<>&"]/g, (x) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[x]!), b64 = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 const LOOK = { blue: { bg: "#35559E", bg2: "#24407F", ink: "#FFFFFF", soft: "#DCE5F7", chip: "#EDBF69", chipInk: "#172F59" }, white: { bg: "#FFFFFF", bg2: "#E9EEF8", ink: "#172F59", soft: "#44536F", chip: "#EDBF69", chipInk: "#172F59" }, gold: { bg: "#EDBF69", bg2: "#E2AC45", ink: "#172F59", soft: "#2E3F63", chip: "#35559E", chipInk: "#FFFFFF" } } as const;
 export function posterSvg(x: Content, format: string, o: { logo: Uint8Array; background?: { bytes: Uint8Array; mime: string } | null }): string {
@@ -96,7 +98,7 @@ export function posterSvg(x: Content, format: string, o: { logo: Uint8Array; bac
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${out.join("")}</svg>`;
 }
 export async function renderJpeg(svg: string, width: number): Promise<{ bytes: Uint8Array; width: number; height: number }> {
-  await (ready ??= initWasm(resvgWasm as unknown as WebAssembly.Module)); const r = new Resvg(svg, { fitTo: { mode: "width", value: width }, font: { fontBuffers: [new Uint8Array(regular), new Uint8Array(semibold)], defaultFontFamily: "IBM Plex Sans Arabic", loadSystemFonts: false } as never }), img = r.render();
+  await load(); const r = new Resvg(svg, { fitTo: { mode: "width", value: width }, font: { fontBuffers: [new Uint8Array(regular), new Uint8Array(semibold)], defaultFontFamily: "IBM Plex Sans Arabic", loadSystemFonts: false } as never }), img = r.render();
   try { return { bytes: new Uint8Array(jpeg.encode({ data: img.pixels, width: img.width, height: img.height }, 90).data), width: img.width, height: img.height }; } finally { img.free(); r.free(); }
 }
 /** The English logo only if the owner uploaded the real file; otherwise the Arabic one is used in both languages. */

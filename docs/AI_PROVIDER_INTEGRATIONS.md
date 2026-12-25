@@ -1,6 +1,6 @@
 # AI and research providers
 
-**State of all of them: IMPLEMENTED and MOCK_VERIFIED.** The adapters were tested against invented answers. No real key has been used and nothing has been spent.
+**Workers AI was tried with real calls on 25 December 2026**, using invented figures and an Arabic question that needs a tool. DeepSeek V4.1 Flash and GPT-OSS 120B reported the figures correctly. GLM 4.7 Flash and Granite 4.0 Micro misread them and Llama 3.3 70B never answered, so those three start switched off. It was one question, not a broad test. **All other providers are IMPLEMENTED and MOCK_VERIFIED**: tested against invented answers, with no real key.
 
 | Provider | Used for | Credential | Notes |
 |---|---|---|---|

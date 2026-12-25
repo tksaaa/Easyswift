@@ -233,7 +233,7 @@ describe("provider adapters", () => {
     const binding = { run: async (model: string, body: Row) => {
       expect(model).toBe("m");
       expect(body.messages[0]).toEqual({ role: "system", content: "S" });
-      expect(body.tools[0].name).toBe("t");
+      expect(body.tools[0]).toMatchObject({ type: "function", function: { name: "t" } });
       return { tool_calls: [{ name: "t", arguments: { a: 4 } }], usage: { prompt_tokens: 7, completion_tokens: 2 } };
     } };
     const r = await workersAi(binding as unknown as Ai).ask(ask());

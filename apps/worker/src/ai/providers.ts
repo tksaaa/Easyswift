@@ -73,11 +73,11 @@ export const gemini = (key: string): TextProvider => ({ id: "gemini", async ask(
 } });
 
 export const workersAi = (ai: Ai): TextProvider => ({ id: "workers_ai", async ask(a) {
-  const messages: Row[] = [{ role: "system", content: a.system }, ...a.turns.flatMap((t): Row[] => (t.role === "user" ? [{ role: "user", content: t.parts.map((p) => (p.type === "text" ? p.text : "[image]")).join("\n") }] : t.role === "tools" ? t.results.map((r) => ({ role: "tool", name: r.name, tool_call_id: r.id, content: r.output })) : [{ role: "assistant", content: t.text || JSON.stringify(t.calls.map((x) => ({ name: x.name, arguments: x.args }))) }]))];
-  let r: Row; try { r = (await (ai.run as unknown as (m: string, i: unknown) => Promise<Row>)(a.model, { messages, tools: a.tools.map((t) => ({ name: t.name, description: t.description, parameters: t.schema })), max_tokens: a.max })); } catch (e) { throw fail("workers_ai", 500, (e as Error).message); }
+  const messages: Row[] = [{ role: "system", content: a.system }, ...a.turns.flatMap((t): Row[] => (t.role === "user" ? [{ role: "user", content: t.parts.map((p) => (p.type === "text" ? p.text : "[image]")).join("\n") }] : t.role === "tools" ? t.results.map((r) => ({ role: "tool", name: r.name, tool_call_id: r.id, content: r.output })) : [{ role: "assistant", content: t.text || "", ...(t.calls.length ? { tool_calls: t.calls.map((x) => ({ id: x.id, type: "function", function: { name: x.name, arguments: JSON.stringify(x.args) } })) } : {}) }]))];
+  let r: Row; try { r = (await (ai.run as unknown as (m: string, i: unknown) => Promise<Row>)(a.model, { messages, tools: a.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } })), max_tokens: a.max })); } catch (e) { throw fail("workers_ai", 500, (e as Error).message); }
   const text = typeof r.response === "string" ? r.response : (r.choices?.[0]?.message?.content ?? ""), list = (r.tool_calls ?? r.choices?.[0]?.message?.tool_calls ?? []) as Row[], calls = list.map((x, i) => ({ id: x.id ?? `wa_${a.turns.length}_${i}`, name: x.name ?? x.function?.name, args: parse(x.arguments ?? x.function?.arguments) }));
   if (text) a.onText?.(text);
-  return { text, calls, usage: r.usage?.prompt_tokens == null ? null : { input: r.usage.prompt_tokens, cached: 0, output: r.usage.completion_tokens ?? 0 }, stop: calls.length ? "tools" : "end" };
+  return { text, calls, usage: r.usage?.prompt_tokens == null ? null : { input: r.usage.prompt_tokens, cached: 0, output: r.usage.completion_tokens ?? 0 }, stop: calls.length ? "tools" : r.choices?.[0]?.finish_reason === "length" ? "length" : "end" };
 } });
 
 /* ── Which provider can be used now ── */

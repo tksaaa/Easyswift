@@ -509,6 +509,43 @@
       }
      }
     }
+   },
+   "delete": {
+    "summary": "Delete a user: the login and email are erased, past records keep the name",
+    "tags": [
+     "users"
+    ],
+    "x-permission": "users.manage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/api/users/{id}/reset": {

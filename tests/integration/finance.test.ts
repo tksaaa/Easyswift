@@ -78,6 +78,11 @@ it("issues invoice and receipt PDFs in both languages and keeps the file private
   expect(f.headers.get("content-type")).toBe("application/pdf"); expect(f.headers.get("cache-control")).toContain("no-store"); expect(f.text.slice(0, 5)).toBe("%PDF-");
   expect((await (await signIn("dispatcher")).get(`/files/${media.media_id}`)).status).toBe(404); expect((await E.MEDIA.list()).objects.length).toBeGreaterThanOrEqual(2);
 });
+it("makes several documents at the same moment without one waiting on another", async () => {
+  const ids: string[] = []; for (const h of [16, 18]) ids.push(await assigned(w, { scheduled_start: slot(h, 2) }));
+  const all = await Promise.all(Array.from({ length: 8 }, (_, i) => w.owner.post("/invoices", { order_id: ids[i % 2], language: i % 3 ? "ar" : "en" })));
+  expect(all.map((r) => r.status)).toEqual(Array(8).fill(200)); expect(new Set(all.map((r) => r.body.number)).size).toBe(8);
+});
 it("hides money from people without finance access", async () => {
   const d = await signIn("dispatcher"), k = ok(await d.get("/analytics/overview")).current; expect(Object.keys(k).filter((x) => x.endsWith("_minor"))).toEqual([]);
   for (const p of ["/payments", "/expenses", "/ledger", "/invoices", "/finance/integrity"]) expect((await d.get(p)).status).toBe(403);

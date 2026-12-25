@@ -40,7 +40,7 @@ test("chat insights show who to answer and what is asked for, on a computer and 
   const { page, ctx } = await open(browser, "owner", { lang: "ar" }), from = "971508880003"; await post(page, "/dev/whatsapp/inbound", { from, name: "Insight Test", text: "ابي حجز غسيل خارجي باجر", id: "wamid.e2e.ci" });
   await expect.poll(async () => (await get(page, `/conversations?q=${from}`)).rows.length, { timeout: 30_000 }).toBe(1);
   await page.goto("/app/whatsapp"); await page.getByRole("link", { name: t("nav.chat_insights", undefined, "ar") }).first().click(); await expect(page.getByRole("heading", { name: t("nav.chat_insights", undefined, "ar"), level: 1 })).toBeVisible(); await accessible(page);
-  await page.setViewportSize({ width: 390, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await ctx.close();
+  await page.setViewportSize({ width: 390, height: 844 }); await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await ctx.close(); // the layout settles a moment after the resize
 });
 test("after linking, each step shows what the server reports and never claims more", async ({ browser }) => {
   // The link itself needs Meta, so its status is simulated here. The server side is covered by whatsapp-sync.test.ts.

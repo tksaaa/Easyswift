@@ -54,6 +54,15 @@ describe("authorisation", () => {
     expect(d.orders.map((o: { id: string }) => o.id)).toEqual([mine]); expect(d.orders[0].customer_phone).toMatch(/^\+971/);
     for (const c of [me.get(`/team/orders/${other}`), me.post(`/team/orders/${other}/advance`, { to: "on_the_way" }), me.post(`/team/orders/${other}/notes`, { body: "x" }), me.post(`/team/orders/${other}/payment`, { amount_minor: 1, method: "cash" })]) expect((await c).status).toBe(404);
   });
+  it("deletes a person for good, keeps their history and frees the email", async () => {
+    const m = await signIn("administrator"), made = ok(await w.owner.post("/users", { email: "leaver@example.test", name: "Leaver", roles: ["customer_support"] })), gone = await signIn("customer_support"), email = await emailOf(gone), past = "SELECT COUNT(*) n FROM audit_logs WHERE entity_id=?";
+    expect((await gone.del(`/users/${made.id}`)).status).toBe(403); expect((await m.del(`/users/${w.owner.userId}`)).status).toBe(403); expect((await w.owner.del(`/users/${w.owner.userId}`)).body.error).toBe("cannot_change_self");
+    ok(await w.owner.del(`/users/${made.id}`)); expect((await w.owner.del(`/users/${made.id}`)).status).toBe(404); expect((await w.owner.patch(`/users/${made.id}`, { active: true })).status).toBe(404); expect((await w.owner.post(`/users/${made.id}/reset`)).status).toBe(404);
+    expect((await gone.get("/customers")).status).toBe(200); ok(await m.del(`/users/${gone.userId}`)); expect((await gone.get("/customers")).status).toBe(401);
+    expect((await rows("SELECT email,name,password_hash,active,(SELECT COUNT(*) FROM user_roles WHERE user_id=users.id)+(SELECT COUNT(*) FROM sessions WHERE user_id=users.id) left_over FROM users WHERE id=?", gone.userId))[0]).toEqual({ email: `${gone.userId}@deleted.invalid`, name: "Test customer_support", password_hash: null, active: 0, left_over: 0 });
+    expect(ok(await w.owner.get("/users")).rows.some((x: { id: string }) => [made.id, gone.userId].includes(x.id))).toBe(false); expect(await count(past, gone.userId)).toBeGreaterThan(0);
+    ok(await w.owner.post("/users", { email, name: "Back again", roles: ["dispatcher"] }));
+  });
   it("stops people granting more access than they hold, and protects the owner", async () => {
     const m = await signIn("administrator"), a = ok(await m.post("/users", { email: "new@example.test", name: "New", roles: ["dispatcher"] })); expect(a.temporary_password.length).toBeGreaterThan(12);
     expect((await m.post("/users", { email: "o@example.test", name: "Oo", roles: ["owner"] })).body.error).toBe("cannot_grant_more_than_own"); expect((await m.patch(`/users/${w.owner.userId}`, { active: false })).status).toBe(403); expect((await m.patch(`/users/${m.userId}`, { roles: ["owner"] })).status).toBe(403);

@@ -1,6 +1,6 @@
 # Database schema
 
-Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql, 0009_whatsapp_first.sql, 0010_live_sync.sql, 0011_hesitant_leopardon.sql, 0012_chunky_blackheart.sql).
+Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql, 0009_whatsapp_first.sql, 0010_live_sync.sql, 0011_hesitant_leopardon.sql, 0012_chunky_blackheart.sql, 0013_workers_ai_models.sql, 0014_public_quasimodo.sql).
 
 Cloudflare D1 (SQLite). 132 tables, 141 indexes, 44 triggers.
 
@@ -2182,6 +2182,7 @@ Indexes: travel_fee_order_ix (order_id, at).
 | must_change_password | integer | yes |  |
 | employee_id | text |  | employees.id |
 | last_login_at | integer |  |  |
+| deleted_at | integer |  |  |
 
 Indexes: users_email_uq (email) unique; users_employee_uq (employee_id) unique.
 

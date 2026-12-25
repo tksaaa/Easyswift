@@ -73,3 +73,11 @@ test("on a phone the dock reaches the main pages and starts a booking", async ({
   const { page, ctx } = await open(browser, "owner", { width: 390, height: 844 }), dock = page.getByRole("navigation", { name: t("u.dock") }); await page.goto("/app/overview"); await expect(dock.locator("[aria-current]")).toHaveText(t("nav.home"));
   await dock.getByRole("link", { name: t("nav.customers") }).click(); await expect(page).toHaveURL(/customers/); await dock.getByRole("button", { name: t("u.new_order") }).click(); await expect(page.getByRole("dialog")).toBeVisible(); await ctx.close();
 });
+test("the owner adds a person, is told about the second gate, then deletes them", async ({ browser }) => {
+  const { page, ctx } = await open(browser, "owner", { lang: "ar", width: 390, height: 844 }), ar = (k: K, p?: Parameters<typeof t>[1]) => t(k, p, "ar"), name = "موظف تجريبي", email = `leaver-${Date.now()}@example.test`; await page.goto("/app/admin/users");
+  await page.getByRole("button", { name: ar("adm.add_user") }).click(); const form = page.getByRole("dialog"); await form.getByLabel(ar("f.name")).first().fill(name); await form.locator("input[type=email]").fill(email); await form.getByRole("checkbox").nth(1).check(); await form.locator("button[type=submit]").click();
+  await expect(page.getByText(ar("adm.gate_note"))).toBeVisible(); await page.getByRole("button", { name: ar("adm.temp_done") }).click();
+  const list = async () => (await get(page, "/users")).rows.some((x: { email: string }) => x.email === email); expect(await list()).toBe(true); await fits(page); await page.screenshot({ path: ".wrangler/users.png", fullPage: true });
+  await page.locator("tr,li").filter({ hasText: email }).last().getByRole("button", { name: ar("u.delete"), exact: true }).click(); const ask = page.getByRole("alertdialog"); await expect(ask).toContainText(ar("adm.del_q", { x: name })); await page.waitForTimeout(400); await accessible(page); await ask.getByRole("button", { name: ar("u.delete"), exact: true }).click();
+  await expect(page.getByText(email)).toHaveCount(0); expect(await list()).toBe(false); await ctx.close();
+});

@@ -1,6 +1,6 @@
 # Agent costs and budgets
 
-**No budget has been set, because none was given.** The approved $5 a month is for Cloudflare hosting only and is not counted as an AI budget.
+The owner approved **$20 a month** on 25 December 2026. It is kept as 73.45 dirhams with a hard stop: at the limit, paid tasks are refused until the next month. The built-in analyst can still be chosen and costs nothing. The $5 a month for Cloudflare hosting is separate.
 
 ## Without a monthly budget
 

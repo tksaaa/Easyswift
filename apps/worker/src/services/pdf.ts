@@ -1,8 +1,8 @@
-import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { dayOf, timeOf } from "@easyswift/shared/time";
 import { t, type Lang, type Key } from "@easyswift/shared/i18n";
 import type { Env } from "../env";
+import fontkit from "./fontkit";
 import regular from "../../../../assets/fonts/IBMPlexSansArabic-Regular.ttf";
 import semibold from "../../../../assets/fonts/IBMPlexSansArabic-SemiBold.ttf";
 import logo from "../../../../assets/branding/logo-pdf.png.bin";

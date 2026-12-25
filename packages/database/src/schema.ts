@@ -27,6 +27,7 @@ export const users = sqliteTable("users", {
   must_change_password: flag(0),
   employee_id: fk(() => employees.id),
   last_login_at: integer(),
+  deleted_at: integer(), // the row stays so records still say who did what; the email and login are erased
 }, (t) => [uniqueIndex("users_email_uq").on(t.email), uniqueIndex("users_employee_uq").on(t.employee_id)]);
 export const roles = sqliteTable("roles", { id: id(), name_en: text().notNull(), name_ar: text().notNull(), system: flag(0), created_at: ts() });
 export const permissions = sqliteTable("permissions", { id: id(), area: text().notNull() });
