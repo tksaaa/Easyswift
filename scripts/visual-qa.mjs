@@ -19,7 +19,7 @@ async function visit(page, url, file, log) {
 }
 const watch = (page) => { const log = []; page.on("console", (m) => { if (m.type() === "error") log.push("console: " + m.text().slice(0, 220)); }); page.on("pageerror", (e) => log.push("crash: " + e.message.slice(0, 220))); page.on("response", (r) => { if (r.status() >= 400) log.push(`http ${r.status()} ${new URL(r.url()).pathname}`); }); return log; };
 if (!["localhost", "127.0.0.1"].includes(new URL(BASE).hostname)) throw new Error("Use a local test server");
-const login = async (page, area, email, password) => { await page.goto(`${BASE}/${area}`); await page.fill("input[type=email]", email); await page.fill("input[type=password]", password); await page.click("button[type=submit]"); await page.waitForSelector("nav", { timeout: 15000 }); };
+const login = async (page, area, email, password) => { await page.goto(`${BASE}/${area}`); await page.fill("input[type=email]", email); await page.fill("input[type=password]", password); await page.click("button[type=submit]"); await page.waitForSelector("#main h1, nav", { timeout: 15000 }); };
 for (const n of names) {
   console.log("Reviewing", n); mkdirSync(`${OUT}/${n}`, { recursive: true });
   if (V[n]) {

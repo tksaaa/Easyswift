@@ -61,3 +61,15 @@ test("sign-in survives one dropped connection, and an ended Access session reloa
   await page.unroute("**/api/auth/login"); await page.route("**/api/auth/login", (r) => r.fulfill({ status: 302, headers: { location: "https://access.example.test/login" } }));
   await attempt(); await expect.poll(() => loads).toBe(2);
 });
+test("the yard shows the same counts as Operations, opens a stage, and works without WebGL", async ({ browser }) => {
+  const { page, ctx } = await open(browser, "owner"), yard = page.getByRole("region", { name: t("yard.title") }), counts = async () => (await get(page, "/ops/board")).summary as Record<string, number>;
+  await page.goto("/app/overview"); await expect(yard).toHaveAttribute("data-ready", "true"); const s = await counts();
+  for (const k of ["open", "washing", "completed"] as const) await expect(yard.getByRole("link", { name: t(`ops.${k}`) }).locator("strong")).toHaveText(String(s[k]));
+  await accessible(page); await yard.getByRole("link", { name: t("ops.washing") }).click(); await expect(page).toHaveURL(/operations\?stage=washing/);
+  await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith("webgl") ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest); } as typeof get; });
+  await page.goto("/app/overview"); await expect(yard.getByRole("link")).toHaveCount(3); await expect(yard).not.toHaveAttribute("data-ready"); await expect(page.locator("main h1")).toBeVisible(); await ctx.close();
+});
+test("on a phone the dock reaches the main pages and starts a booking", async ({ browser }) => {
+  const { page, ctx } = await open(browser, "owner", { width: 390, height: 844 }), dock = page.getByRole("navigation", { name: t("u.dock") }); await page.goto("/app/overview"); await expect(dock.locator("[aria-current]")).toHaveText(t("nav.home"));
+  await dock.getByRole("link", { name: t("nav.customers") }).click(); await expect(page).toHaveURL(/customers/); await dock.getByRole("button", { name: t("u.new_order") }).click(); await expect(page.getByRole("dialog")).toBeVisible(); await ctx.close();
+});

@@ -11,6 +11,7 @@ import { Board, DayNav } from "../components/board";
 import { Bars, Figures, HourGrid, Trend, type Fig } from "../components/charts";
 import { isLate, services } from "../components/order-bits";
 import { OrdersMap } from "../components/orders-map";
+import { Yard } from "../components/yard";
 import { RangePicker, useRange, type RangeState } from "../components/range";
 import { Sel } from "../components/resource";
 import { Btn, Dl, Empty, Load, Page, Panel, Segmented, Status } from "../components/ui";
@@ -41,6 +42,7 @@ export function Dashboard() {
   const todo = ([["k.pending", wait.data?.total ?? 0, "/orders/new"], ["k.delayed", late, "/operations"], ["k.unassigned", free, can("dispatch.write") ? "/dispatch" : "/operations"]] as [Key, number, string][]).filter(([, n]) => n > 0);
   return <Page title={i.t("office.hello", { name: user.name })} intro={i.date(day, "long")} actions={<RangePicker r={r} />}><div className="grid gap-5">
     {todo.length > 0 && <ul aria-label={i.t("office.todo")} className="flex flex-wrap gap-2">{todo.map(([k, n, to]) => <li key={k}><Link to={to} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-warn-tint px-4 font-semibold text-warn hover:underline pointer-coarse:min-h-11">{i.t(k)}<bdi>{i.num(n)}</bdi></Link></li>)}</ul>}
+    {orders && <Yard />}
     <Load q={o}>{(d) => <div title={note}><Figures big className="desk-figures" items={figs(i, d, money ? ["revenue_minor", "net_profit_minor", "outstanding_minor", "cars_washed"] : ["orders", "completed", "cars_washed", "on_time_rate"])} /></div>}</Load>
     {any.data?.total === 0 && <Start />}
     <div className="grid items-start gap-5 xl:grid-cols-2">

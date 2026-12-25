@@ -1,4 +1,4 @@
-import { BarChart3, Table2 } from "lucide-react";
+import { Banknote, BarChart3, Car, CircleCheckBig, CircleX, ClipboardList, Clock3, HandCoins, Table2, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Row } from "../lib/api";
@@ -50,10 +50,11 @@ export function Cohorts({ rows }: { rows: { cohort: string; month: number; custo
 }
 
 /* ── Figures ── */
+const ICONS: Record<string, LucideIcon> = { revenue_minor: Banknote, collected_minor: Wallet, net_profit_minor: TrendingUp, outstanding_minor: HandCoins, cars_washed: Car, orders: ClipboardList, completed: CircleCheckBig, cancelled: CircleX, on_time_rate: Clock3 };
 export interface Fig { k: string; label?: string; value: string; now?: number | null; before?: number | null; good?: "up" | "down"; hint?: string }
 export function Delta({ now, before, good = "up" }: { now?: number | null; before?: number | null; good?: "up" | "down" }) {
   const i = useI18n(); if (now == null || !before) return null; const d = (now - before) / Math.abs(before); if (Math.abs(d) < 0.0005) return <span className="text-sm text-mute">{i.t("u.no_change")}</span>;
   return <span className={cn("text-sm font-semibold", d > 0 === (good === "up") ? "text-good" : "text-bad")}><span aria-hidden>{d > 0 ? "▲" : "▼"}</span> <span className="sr-only">{i.t(d > 0 ? "u.up" : "u.down")}</span>{i.pct(Math.abs(d))}</span>;
 }
 /** Figures sit in one ruled sheet instead of a wall of separate cards. */
-export const Figures = ({ items, big, className }: { items: Fig[]; big?: boolean; className?: string }) => { const i = useI18n(); return <dl className={cn("grid gap-px overflow-hidden rounded-lg border border-line bg-panel", big ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5", className)}>{items.map((f) => <div key={f.k} className={cn("flex min-w-0 flex-col justify-between gap-1 shadow-[0_0_0_1px_var(--line)]", big ? "px-4 py-4 sm:px-5" : "px-4 py-3")} title={f.hint}><dt className="text-sm text-mute">{f.label ?? i.t(`k.${f.k}` as Key)}</dt><dd className="flex flex-wrap items-baseline gap-x-2"><span className={cn("font-semibold", big ? "text-[1.35rem] sm:text-[1.7rem] leading-tight" : "text-lg")}><bdi>{f.value}</bdi></span><Delta now={f.now} before={f.before} good={f.good} /></dd></div>)}</dl>; };
+export const Figures = ({ items, big, className }: { items: Fig[]; big?: boolean; className?: string }) => { const i = useI18n(); return <dl className={cn("grid gap-px overflow-hidden rounded-lg border border-line bg-panel", big ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5", className)}>{items.map((f) => { const Icon = big ? ICONS[f.k] : undefined; return <div key={f.k} className={cn("flex min-w-0 flex-col justify-between gap-1 shadow-[0_0_0_1px_var(--line)]", big ? "px-4 py-4 sm:px-5" : "px-4 py-3")} title={f.hint}><dt className="flex items-center gap-2.5 text-sm text-mute">{Icon && <i aria-hidden className="raised hidden size-9 shrink-0 place-items-center rounded-md text-brand-ink sm:grid"><Icon size={18} /></i>}{f.label ?? i.t(`k.${f.k}` as Key)}</dt><dd className="flex flex-wrap items-baseline gap-x-2"><span className={cn("font-semibold", big ? "text-[1.35rem] sm:text-[1.7rem] leading-tight" : "text-lg")}><bdi>{f.value}</bdi></span><Delta now={f.now} before={f.before} good={f.good} /></dd></div>; })}</dl>; };

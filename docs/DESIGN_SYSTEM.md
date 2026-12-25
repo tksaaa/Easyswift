@@ -49,7 +49,32 @@ Chart colours were checked for colour-blind separation. A series keeps its colou
 
 - Inter for Latin and IBM Plex Sans Arabic for Arabic, served from our own files (OFL licence).
 - Body 15 px. Numbers use equal widths, so columns line up.
-- Radius 6 px for fields and 8 px for panels. Depth comes from borders, not shadows.
+- Radius about 10 px for fields and buttons, 19 px for panels, 26 px for the menu and the yard.
+
+## Depth
+
+One light from above. Shadows use the colour of the ground (`--cast`), so they stay warm in Sand and dark in Night.
+
+| Token or class | Use |
+|---|---|
+| `--e1` | Panels resting on the page |
+| `--e2` | Figures and menus that float |
+| `--e3` | The side menu, the dock, the yard, dialogs |
+| `solid` | Main actions. White text on `--face`, which defaults to `brand` |
+| `raised` | Secondary actions, the chosen segment, icon tiles |
+| `press` | Moves down slightly when pressed |
+
+Gold marks the page you are on and, on small screens, the new-booking button. Data charts stay flat: a 3D chart distorts the values.
+
+## Today's yard
+
+The home page opens with a 3D scene (`components/yard.tsx`, `components/yard-scene.ts`, drawn with three.js).
+
+- It reads `/ops/board`, the same list as Operations. One car per car booked. Dusty is open, foamed is washing, shiny is completed. A car moves to the next pad when its booking does.
+- The van is the business, not a booking, and is always there. Its side carries the owner's logo file unchanged. Car shape and colour show the stage only, not the customer's real vehicle.
+- A pad has limited spaces (6, 3 and 6 on a wide screen; 4, 2 and 4 on a phone). The label always gives the full count.
+- The labels are ordinary links, so the counts work without WebGL, with a keyboard and with a screen reader.
+- three.js is a separate file, loaded only on this page. Drawing stops when the scene is out of sight, and nothing moves when the device asks for reduced motion.
 
 ## Components
 
