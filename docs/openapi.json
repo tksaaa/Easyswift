@@ -26316,6 +26316,142 @@
     }
    }
   },
+  "/api/whatsapp/connect": {
+   "get": {
+    "summary": "Owner only: WhatsApp Business app onboarding readiness",
+    "tags": [
+     "whatsapp"
+    ],
+    "x-permission": "settings.write",
+    "parameters": [],
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/whatsapp/connect/start": {
+   "post": {
+    "summary": "Start one owner-bound WhatsApp signup",
+    "tags": [
+     "whatsapp"
+    ],
+    "x-permission": "settings.write",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/whatsapp/connect/finish": {
+   "post": {
+    "summary": "Verify the configured business number and subscribe to Meta events",
+    "tags": [
+     "whatsapp"
+    ],
+    "x-permission": "settings.write",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "nonce": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         },
+         "waba": {
+          "type": "string",
+          "pattern": "^\\d{1,32}$"
+         },
+         "code": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 4096
+         }
+        },
+        "required": [
+         "nonce",
+         "waba",
+         "code"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/conversations": {
    "get": {
     "summary": "Inbox",

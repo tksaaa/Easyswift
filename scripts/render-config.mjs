@@ -15,6 +15,10 @@ let text = readFileSync("infrastructure/wrangler.template.jsonc", "utf8").replac
 if (missing.length || bad.length) { console.error([missing.length && `Missing: ${[...new Set(missing)].join(", ")}`, bad.length && `Not allowed characters in: ${bad.join(", ")}`].filter(Boolean).join("\n")); process.exit(1); }
 if (env === "production" && (vars.WHATSAPP_ADAPTER || "none") === "dev") { console.error("The development WhatsApp adapter cannot be used in production."); process.exit(1); }
 const cfg = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ""));
+if (cfg.vars.WHATSAPP_ADAPTER === "embedded") {
+  if (!office || webhooks) throw new Error("Embedded Signup uses --office and the existing storefront relay only.");
+  if (!vars.WHATSAPP_API_VERSION) cfg.vars.WHATSAPP_API_VERSION = "v27.0";
+}
 const hosts = [vars.PUBLIC_HOST, vars.WWW_HOST, vars.APP_HOST, vars.TEAM_HOST, vars.API_HOST].filter(Boolean); if (new Set(hosts).size !== hosts.length) { console.error("Every hostname must be different."); process.exit(1); }
 cfg.routes = (office ? [vars.APP_HOST, vars.TEAM_HOST, ...(webhooks ? [vars.API_HOST] : [])] : hosts).map((pattern) => ({ pattern, custom_domain: true })); if ((vars.AI_ADAPTER || "rules") === "workers-ai") cfg.ai = { binding: "AI" };
 for (const [k, v] of Object.entries(cfg.vars)) if (v === "") delete cfg.vars[k];

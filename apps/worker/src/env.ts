@@ -1,5 +1,7 @@
 export interface JobMessage { kind: "webhook" | "wa_send" | "job" | "ai_task" | "ai_approval" | "ai_media" | "ai_publish"; id: string }
 export interface Env {
+  OFFICE?: Fetcher;
+  WHATSAPP_APP_ID?: string; WHATSAPP_SIGNUP_CONFIG_ID?: string;
   DB: D1Database; MEDIA: R2Bucket; BACKUPS: R2Bucket; JOBS: Queue<JobMessage>; AI_JOBS: Queue<JobMessage>; ASSETS: Fetcher; AI?: Ai;
   APP_ENV: "development" | "test" | "staging" | "production";
   PUBLIC_HOST?: string; WWW_HOST?: string; APP_HOST?: string; TEAM_HOST?: string; API_HOST?: string;
@@ -21,7 +23,7 @@ export function configErrors(e: Env): string[] {
   if (e.CREDENTIALS_KEY && !/^[A-Za-z0-9+/]{43}=$/.test(e.CREDENTIALS_KEY)) bad.push("CREDENTIALS_KEY");
   if (e.BOOTSTRAP_TOKEN && e.BOOTSTRAP_TOKEN.length < 24) bad.push("BOOTSTRAP_TOKEN");
   const one = (k: "WHATSAPP_ADAPTER" | "AI_ADAPTER" | "ROUTING_ADAPTER" | "GEOCODING_ADAPTER", ...ok: string[]) => { if (e[k] && !ok.includes(e[k])) bad.push(k); }; // a spelling mistake must not quietly pick another behaviour
-  one("WHATSAPP_ADAPTER", "none", "dev", "meta"); one("AI_ADAPTER", "rules", "workers-ai"); one("ROUTING_ADAPTER", "approximate", "osrm"); one("GEOCODING_ADAPTER", "districts", "nominatim");
+  one("WHATSAPP_ADAPTER", "none", "dev", "meta", "embedded"); one("AI_ADAPTER", "rules", "workers-ai"); one("ROUTING_ADAPTER", "approximate", "osrm"); one("GEOCODING_ADAPTER", "districts", "nominatim");
   if (isLive(e)) {
     for (const k of ["APP_HOST", "TEAM_HOST", "API_HOST", "PUBLIC_HOST", "WWW_HOST"] as const) if (e[k] && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(e[k])) bad.push(k);
     if (e.ACCESS_TEAM_DOMAIN && !/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(e.ACCESS_TEAM_DOMAIN)) bad.push("ACCESS_TEAM_DOMAIN");

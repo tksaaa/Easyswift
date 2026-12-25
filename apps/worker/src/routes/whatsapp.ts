@@ -6,18 +6,20 @@ import { id, idem, pageQ, router, type App } from "../http";
 import { all, type Ctx, log, ApiError, audit, bad, batch, insert, like, notFound, one, rateLimit, readLimited, run, st, timingSafeEqual, uid } from "../lib";
 import { assistConversation } from "../services/ai";
 import { onStaff } from "../services/automation";
+import { finishSignup, noteVerification, signupEnabled, signupResult, signupStatus, startSignup } from "../services/whatsapp-connect";
 import { acceptWebhook, queueMessage, windowOpen } from "../services/whatsapp";
 
 export const webhooks = new Hono<App>();
 // A staged secret alone must never turn on live ingestion.
 webhooks.use("/webhooks/whatsapp", async (c, next) => {
-  if (isLive(c.env) && c.env.WHATSAPP_ADAPTER !== "meta") throw notFound();
+  if (isLive(c.env) && c.env.WHATSAPP_ADAPTER !== "meta" && !(c.req.method === "GET" && signupEnabled(c.env))) throw notFound();
   await next();
 });
 /** Meta's subscription handshake. */
 webhooks.get("/webhooks/whatsapp", async (c) => {
   const q = c.req.query(), t = c.env.WHATSAPP_VERIFY_TOKEN;
   if (q["hub.mode"] !== "subscribe" || !t || !timingSafeEqual(q["hub.verify_token"] ?? "", t)) { await rateLimit(c.env, "badverify:" + (c.req.header("cf-connecting-ip") ?? "local"), 20, 600_000); throw new ApiError(403, "forbidden"); }
+  if (q["hub.challenge"]) await noteVerification(c.env);
   return c.text(q["hub.challenge"] ?? "");
 });
 webhooks.post("/webhooks/whatsapp", async (c) => {
@@ -35,6 +37,9 @@ async function readOwnMessage(c: Ctx, message: string) {
   } catch { log("warn", "own_message_unread", { cid: c.cid, message }); }
 }
 export const wa = router();
+wa.get("/whatsapp/connect", { perm: "settings.write", summary: "Owner only: WhatsApp Business app onboarding readiness", query: z.object({}) }, c => signupStatus(c));
+wa.post("/whatsapp/connect/start", { perm: "settings.write", summary: "Start one owner-bound WhatsApp signup", body: z.object({}) }, (c, { http }) => startSignup(c, http.get("session")));
+wa.post("/whatsapp/connect/finish", { perm: "settings.write", summary: "Verify the configured business number and subscribe to Meta events", body: signupResult }, (c, { http, body }) => finishSignup(c, http.get("session"), body));
 const r = wa, text = (n: number) => z.string().trim().max(n);
 r.get("/conversations", { perm: "whatsapp.read", summary: "Inbox", query: pageQ.extend({ status: z.enum(["open", "pending", "closed"]).optional(), filter: z.enum(["unread", "mine", "unassigned"]).optional() }) }, async (c, { query: f }) => {
   const w = ["1=1"], a: (string | null)[] = [];

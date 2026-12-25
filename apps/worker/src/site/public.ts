@@ -25,7 +25,24 @@ storefront.use("*", async (c, next) => {
   await next();
   c.res = await secure(c, c.res, "site");
 });
-/** The only write the storefront offers. It prices a basket and keeps it for a few days under a reference; no booking or customer is created. */
+// This single path is relayed over a private Worker binding, without a new public DNS record.
+// The office alone verifies the untouched bytes, stores the event and holds the Meta secrets.
+storefront.on(["GET", "POST"], "/api/webhooks/whatsapp", async c => {
+  if (!c.env.OFFICE || !c.env.API_HOST) return c.notFound();
+  const url = new URL("/api/webhooks/whatsapp", "https://" + c.env.API_HOST);
+  const headers = new Headers();
+  const ip = c.req.header("cf-connecting-ip");
+  if (ip) headers.set("cf-connecting-ip", ip);
+  if (c.req.method === "GET") {
+    for (const key of ["hub.mode", "hub.challenge", "hub.verify_token"]) url.searchParams.set(key, c.req.query(key) ?? "");
+  } else {
+    headers.set("x-hub-signature-256", c.req.header("x-hub-signature-256") ?? "");
+    headers.set("content-type", "application/json");
+  }
+  const r = await c.env.OFFICE.fetch(url, { method: c.req.method, headers, redirect: "manual", body: c.req.method === "POST" ? c.req.raw.body : null });
+  return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "text/plain", "cache-control": "no-store" } });
+});
+/** The storefront prices a basket and keeps it for a few days under a reference; no booking or customer is created. */
 storefront.post("/api/public/basket", async (c) => {
   if (c.req.header("origin") !== `https://${c.env.PUBLIC_HOST}` || c.req.header("x-requested-with") !== "easyswift") return c.json({ error: "csrf" }, 403);
   try { const raw = new TextDecoder().decode(await readLimited(c.req.raw, 20_000)); return c.json(await saveBasket({ env: c.env, actor: SYSTEM, cid: crypto.randomUUID(), now: Date.now() }, JSON.parse(raw), c.req.header("cf-connecting-ip") ?? "unknown"), 200, { "cache-control": "no-store" }); }

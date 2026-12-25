@@ -1,6 +1,6 @@
 # Tracker
 
-**24 December 2026** — [The public site](https://easyswift.online) is live in Arabic and English. The office and team portal are deployed behind Cloudflare Access. The WhatsApp adapter still needs Meta authorization and the API hostname. See [deployment](CLOUDFLARE_DEPLOYMENT.md) and [current verification](audit/REMEDIATION_TRACKER.md) for the latest status.
+**25 December 2026** — [The public site](https://easyswift.online) is live in Arabic and English. The office and team portal are deployed behind Cloudflare Access. [Owner QR setup](WHATSAPP_INTEGRATION.md) uses a private service binding on the existing domain. Meta credentials, eligibility and live acceptance remain pending. See [deployment](CLOUDFLARE_DEPLOYMENT.md) and [current verification](audit/REMEDIATION_TRACKER.md).
 
 Read this first when continuing the work.
 

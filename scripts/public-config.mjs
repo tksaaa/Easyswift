@@ -15,6 +15,7 @@ const cfg = {
   assets: { directory, binding: "ASSETS", run_worker_first: true, not_found_handling: "none" },
   routes: hosts.map((pattern) => ({ pattern, custom_domain: true })),
   d1_databases: [{ binding: "DB", database_name: "easyswift-production", database_id, migrations_dir: "migrations" }],
-  vars: { APP_ENV: "production", PUBLIC_HOST: hosts[0], WWW_HOST: hosts[1] },
+  services: [{ binding: "OFFICE", service: "easyswift-production-office" }],
+  vars: { APP_ENV: "production", PUBLIC_HOST: hosts[0], WWW_HOST: hosts[1], API_HOST: "api.easyswift.online" },
 };
 writeFileSync("wrangler.storefront.jsonc", JSON.stringify(cfg, null, 2) + "\n");

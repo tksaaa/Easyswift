@@ -24,11 +24,13 @@ const R: [string, React.ComponentType][] = [
   ["/inventory/materials", pick(iv, "Materials")], ["/inventory/equipment", pick(iv, "EquipmentPage")], ["/inventory/movements", pick(iv, "Movements")], ["/inventory/suppliers", pick(iv, "Suppliers")], ["/inventory/maintenance", pick(iv, "Maintenance")], ["/inventory/alerts", pick(iv, "Alerts")],
   ["/admin/settings", pick(ad, "SettingsPage")], ["/admin/rules", pick(fl, "RulesPage")], ["/admin/brand", pick(fl, "BrandPage")], ["/admin/services", pick(ad, "Catalog")], ["/admin/users", pick(ad, "UsersPage")], ["/admin/integrations", pick(ad, "Integrations")], ["/admin/flags", pick(ad, "Flags")], ["/admin/audit", pick(ad, "Audit")], ["/admin/security", pick(ad, "Security")], ["/admin/data", pick(() => import("./pages/data"), "DataPage")], ["/admin/health", pick(ad, "Health")],
 ];
+const Connect = lazy(() => import("./pages/whatsapp-connect"));
 export default function Office() {
   const me = useMe(); useTheme();
   if (me.error?.code === "unauthenticated" || me.error?.code === "invalid_credentials") return <BrowserRouter basename="/app"><Login area="app" /></BrowserRouter>;
   if (!me.data) return me.error ? <Failed e={me.error} retry={() => void me.refetch()} /> : <Boot />;
   if (me.data.user.must_change_password) return <ChangePassword forced />;
+  if (location.pathname === "/app/whatsapp/connect") return <SessionProvider value={me.data}><BrowserRouter basename="/app"><Crash><Suspense fallback={<Boot />}><Connect /></Suspense></Crash></BrowserRouter></SessionProvider>;
   const p = me.data.user.permissions; if (p.length === 1 && p[0] === "team.portal") { location.replace("/team"); return <Boot />; }
   const home = NAV.flatMap((g) => g.items).find((x) => x.perm && p.includes(x.perm))?.to ?? "/notifications";
   return <SessionProvider value={me.data}><BrowserRouter basename="/app"><Shell><Crash><Suspense fallback={<Rows n={9} />}><Routes><Route path="/" element={<Navigate to={home} replace />} /><Route path="/live" element={<Navigate to="/operations?tab=map" replace />} /><Route path="/analytics/assistant" element={<Navigate to="/ai" replace />} />{R.map(([path, C]) => <Route key={path} path={path} element={<C />} />)}<Route path="*" element={<Missing />} /></Routes></Suspense></Crash></Shell></BrowserRouter></SessionProvider>;

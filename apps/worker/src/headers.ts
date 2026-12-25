@@ -13,6 +13,13 @@ export async function secure(c: C, res: Response, kind: "api" | "app" | "site") 
   h.set("x-content-type-options", "nosniff"); h.set("referrer-policy", "strict-origin-when-cross-origin"); h.set("x-frame-options", "DENY"); h.set("cross-origin-opener-policy", "same-origin"); h.set("cross-origin-resource-policy", "same-origin"); h.set("permissions-policy", `${OFF}, camera=(${kind === "app" ? "self" : ""})`);
   if (isLive(c.env)) h.set("strict-transport-security", "max-age=31536000"); // this host only: other subdomains belong to other services
   h.set("content-security-policy", csp(kind, kind === "app" ? await mapOrigins(c.env) : ""));
+  // Only the standalone signup document may open the Meta login popup.
+  if (kind === "app" && c.env.WHATSAPP_ADAPTER === "embedded" && c.req.path === "/app/whatsapp/connect") {
+    h.set("cross-origin-opener-policy", "same-origin-allow-popups");
+    h.set("content-security-policy", h.get("content-security-policy")!
+      .replace("script-src 'self';", "script-src 'self' https://connect.facebook.net; frame-src https://www.facebook.com https://web.facebook.com https://staticxx.facebook.com;")
+      .replace("connect-src 'self'", "connect-src 'self' https://www.facebook.com https://graph.facebook.com https://connect.facebook.net"));
+  }
   if (kind !== "site") { h.set("x-robots-tag", "noindex, nofollow"); if (!h.has("cache-control")) h.set("cache-control", "no-store"); }
   return new Response(res.body, { status: res.status, headers: h });
 }

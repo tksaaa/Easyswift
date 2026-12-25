@@ -5,6 +5,7 @@ import { ApiError, rateLimit, type Ctx } from "./lib";
  * The first matching line applies. Ordinary reads have no line: they sit behind Cloudflare Access and a session.
  */
 export const LIMITS: { on: RegExp; name: string; limit: number; ms: number }[] = [
+  { on: /^post \/whatsapp\/connect\//, name: "wa_signup", limit: 12, ms: 600_000 },
   { on: /^get .*(\/export(\.csv)?|\/csv)$/, name: "export", limit: 20, ms: 600_000 },
   { on: /^get (\/live|.*\/stream)$/, name: "stream", limit: 60, ms: 60_000 },
   { on: /^get (\/search|\/lookup\/|\/geo\/search|\/ai\/documents\/search)/, name: "search", limit: 240, ms: 60_000 },

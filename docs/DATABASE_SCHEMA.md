@@ -1,8 +1,8 @@
 # Database schema
 
-Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql, 0009_whatsapp_first.sql, 0010_live_sync.sql).
+Generated from the migrations by `npm run docs:generate`. Do not edit by hand. Source: `packages/database/src/schema.ts` and `migrations/` (0000_init.sql, 0001_guards_and_reference.sql, 0002_roles.sql, 0003_wise_harpoon.sql, 0004_al_ain_catalogue.sql, 0005_business_rules.sql, 0006_business_seed.sql, 0007_ai_agent.sql, 0008_ai_seed.sql, 0009_whatsapp_first.sql, 0010_live_sync.sql, 0011_hesitant_leopardon.sql).
 
-Cloudflare D1 (SQLite). 130 tables, 140 indexes, 44 triggers.
+Cloudflare D1 (SQLite). 131 tables, 140 indexes, 44 triggers.
 
 - Money columns end in `_minor` and hold whole fils. Percentages end in `_bp` and hold basis points.
 - Time columns hold Unix milliseconds; day columns (`day`, `*_on`) hold Dubai calendar days as text.
@@ -2228,6 +2228,21 @@ Indexes: wh_key_uq (provider, event_key) unique; wh_status_ix (status, received_
 | active | integer | yes |  |
 
 Indexes: wa_acc_uq (phone_number_id) unique.
+
+### whatsapp_link
+
+| Column | Type | Required | Refers to |
+|---|---|:-:|---|
+| id (key) | text | yes |  |
+| app_id | text | yes |  |
+| verified | text | yes |  |
+| verified_at | integer | yes |  |
+| attempt_hash | text |  |  |
+| expires_at | integer |  |  |
+| linked_at | integer |  |  |
+| phone_id | text |  |  |
+| waba_id | text |  |  |
+| credential | text |  |  |
 
 ### work_breaks
 

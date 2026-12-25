@@ -2,6 +2,24 @@ import { expect, test } from "@playwright/test";
 import { accessible, call, get, open, post, t } from "./helpers";
 
 const FROM = "971508880001", ASK = "السلام عليكم، أريد غسيل كامل باجر الساعة 5 العصر لسيارة لاندكروزر";
+test("owner QR opens protected setup only and reports unavailable Meta credentials honestly", async ({ browser }) => {
+  const { page, ctx } = await open(browser, "owner", { lang: "ar", width: 390, height: 844 });
+  const external: string[] = [];
+  page.on("request", r => { if (r.url().includes("facebook.")) external.push(r.url()); });
+  await page.goto("/app/whatsapp");
+  await page.getByRole("link", { name: t("linkwa.title", undefined, "ar") }).click();
+  await expect(page.getByRole("status").filter({ hasText: t("linkwa.setup", undefined, "ar") })).toBeVisible();
+  await expect(page.locator("aside svg[role=img]")).toBeVisible();
+  await expect(page.getByText(t("linkwa.continue", undefined, "ar"))).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await accessible(page);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/connect.png", fullPage: true });
+  await page.goto("/app/whatsapp/connect?phone=1");
+  await expect(page.getByText(t("linkwa.setup", undefined, "ar"))).toBeVisible();
+  await expect(page.locator("aside svg[role=img]")).toHaveCount(0);
+  expect(external).toEqual([]);
+  await ctx.close();
+});
 test("a WhatsApp booking becomes one unconfirmed draft with the shared location, and repeats change nothing", async ({ browser }) => {
   const { page, ctx } = await open(browser, "owner"), say = (x: object) => post(page, "/dev/whatsapp/inbound", { from: FROM, name: "Chat Test", ...x }), find = async () => (await get(page, `/orders?q=${FROM}`)).rows;
   await say({ text: ASK, id: "wamid.e2e.1" }); await say({ text: ASK, id: "wamid.e2e.1" }); await expect.poll(async () => (await find()).length, { timeout: 30_000 }).toBe(1);

@@ -45,6 +45,12 @@ export const sessions = sqliteTable("sessions", {
 }, (t) => [index("sessions_user_ix").on(t.user_id), index("sessions_exp_ix").on(t.expires_at)]);
 export const rate_limits = sqliteTable("rate_limits", { key: id(), count: num(), reset_at: integer().notNull() });
 export const settings = sqliteTable("settings", { key: id(), value: text().notNull(), is_public: flag(0), updated_at: ts(), updated_by: text() });
+
+// One business, one connection. Store only sealed tokens and hashes of short-lived login attempts.
+export const whatsapp_link = sqliteTable("whatsapp_link", {
+  id: id(), app_id: text().notNull(), verified: text().notNull(), verified_at: ts(),
+  attempt_hash: text(), expires_at: integer(), linked_at: integer(), phone_id: text(), waba_id: text(), credential: text(),
+});
 export const feature_flags = sqliteTable("feature_flags", { key: id(), enabled: flag(0), updated_at: ts(), updated_by: text() });
 export const audit_logs = sqliteTable("audit_logs", {
   id: id(), at: ts(), actor_id: text(), action: text().notNull(), entity: text().notNull(), entity_id: text(), detail: text(), correlation_id: text(),

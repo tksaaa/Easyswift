@@ -20,6 +20,7 @@ import { records } from "./routes/records";
 import { team } from "./routes/team";
 import { wa, webhooks } from "./routes/whatsapp";
 import { consume, scheduled } from "./services/jobs";
+import { withWhatsApp } from "./services/whatsapp-connect";
 import { site } from "./site/site";
 
 const app = new Hono<App>();
@@ -93,4 +94,11 @@ app.get("*", async (c) => {
   return secure(c, await site(c), "site");
 });
 
-export default { fetch: app.fetch, queue: (b: MessageBatch<JobMessage>, env: Env) => consume(b, env), scheduled: (e: ScheduledController, env: Env) => scheduled(e.cron, env) } satisfies ExportedHandler<Env, JobMessage>;
+export default {
+  async fetch(req, env, ctx) {
+    const path = new URL(req.url).pathname;
+    return app.fetch(req, path.startsWith("/api/") && !path.startsWith("/api/public/") && path !== "/api/live" ? await withWhatsApp(env) : env, ctx);
+  },
+  async queue(b, env) { await consume(b, await withWhatsApp(env)); },
+  async scheduled(e, env) { await scheduled(e.cron, await withWhatsApp(env)); },
+} satisfies ExportedHandler<Env, JobMessage>;

@@ -63,7 +63,18 @@ With coexistence: linked devices are signed out at onboarding, sending is limite
 
 Source: [Meta, onboarding Business app users](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users), read 24 Dec 2026.
 
-## Activation
+## Owner setup on the existing domain
+
+The owner opens `/app/whatsapp/connect` from the inbox. The QR code points to that protected page with `?phone=1` and contains no credentials. Scan it with the phone camera. It does not pair WhatsApp Web. Meta controls the final phone verification. This is for eligible WhatsApp Business app numbers through a Meta Tech Provider or Solution Partner.
+
+1. Apply the generated D1 migrations. Keep the storefront and office separate. The storefront forwards only GET and POST at `https://easyswift.online/api/webhooks/whatsapp` through its private `OFFICE` service binding. The internal API host selects the handler. It needs no public DNS entry.
+2. Configure [Embedded Signup v4](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/implementation) for the owner origin and the full setup page URL in the authorized Meta app. Use a configuration enabled for WhatsApp Business app onboarding. Confirm the number in EasySwift business settings.
+3. Set `WHATSAPP_APP_ID`, `WHATSAPP_SIGNUP_CONFIG_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` and a stable `CREDENTIALS_KEY` as office Worker secrets. Never replace an existing vault key. Render with `WHATSAPP_ADAPTER=embedded` and `node scripts/render-config.mjs production --office`. Keep Access on both private hosts. Deploy the office then the storefront, using `scripts/public-config.mjs` for the latter.
+4. Verify the storefront callback in Meta using the same verify token. Subscribe to `messages` and the [Coexistence fields](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users). Verify the provider's requirements for contacts and history before onboarding. No past conversation import is requested automatically.
+5. In the owner screen, refresh readiness, continue with Meta and confirm on the phone. The server checks the authorized account for exactly one matching Coexistence number before subscribing the app. It never calls the number registration API. The token is encrypted in D1. Check a new inbound booking and its location in the inbox and on the board before relying on delivery.
+6. If an attempt expires or fails before completion, start again. To suspend the connection, deploy the office with `WHATSAPP_ADAPTER=none` and remove the subscription in Meta if required. Stored credentials are not erased by suspension.
+
+## Alternative manual activation with a dedicated API hostname
 
 1. Create a Meta Business portfolio and app, add WhatsApp, verify the business.
 2. Create a system user token with `whatsapp_business_messaging` and `whatsapp_business_management`.
